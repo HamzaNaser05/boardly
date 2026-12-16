@@ -24,6 +24,23 @@ docker compose ps         # all services should be "running" / "healthy"
 
 Stop with `docker compose down`. Add `-v` to also delete the database data.
 
+### Backend API
+
+You need [uv](https://docs.astral.sh/uv/). With the services above running:
+
+```bash
+cd apps/api
+uv sync                                  # install the libraries
+uv run alembic upgrade head              # apply database migrations
+uv run uvicorn app.main:app --reload     # start the API
+```
+
+- http://localhost:8000/health/live — is the API running?
+- http://localhost:8000/health/ready — can it reach PostgreSQL and Redis?
+- http://localhost:8000/docs — interactive API documentation
+
+Run the checks with `uv run pytest`, `uv run ruff check .` and `uv run mypy app tests migrations`.
+
 ### Emails
 
 By default every email goes to **Mailpit** and stays on your computer: open http://localhost:8025 to read it. To send real emails through Gmail, follow the comments in `.env` (you need a Gmail App Password). See [ADR 0014](docs/adr/0014-email-mailpit-and-gmail.md).

@@ -24,12 +24,12 @@ Boardly is a Trello-style Kanban app (boards → lists → cards) where every ch
 
 | Area | Choice |
 |---|---|
-| Backend | Python 3.12+, FastAPI, Pydantic v2, SQLAlchemy 2.0 (async, asyncpg), Alembic, pydantic-settings |
+| Backend | Python 3.12+, FastAPI, uvicorn (server), Pydantic v2, SQLAlchemy 2.0 (async, asyncpg), Alembic, pydantic-settings, redis (Python client) |
 | Data | PostgreSQL 16, Redis (cache, rate limits, pub/sub for live events, verification tokens) |
 | Realtime | WebSockets in FastAPI + Redis pub/sub |
 | Frontend | Vite, React, TypeScript (strict), React Router, TanStack Query (server state), Zustand (client state), react-hook-form + zod, dnd-kit |
 | UI kit | Tailwind + shadcn/ui (to confirm with Hamza before setting up) |
-| Tooling | uv, ruff, mypy, pytest; ESLint, Prettier, Vitest, MSW, Playwright; openapi-typescript (frontend types from the API's OpenAPI schema); gitleaks (secret scanning in CI) |
+| Tooling | uv, ruff, mypy, pytest, httpx (test client); ESLint, Prettier, Vitest, MSW, Playwright; openapi-typescript (frontend types from the API's OpenAPI schema); gitleaks (secret scanning in CI) |
 | Local dev | docker compose: postgres, redis, mailpit (catches emails locally). **This is the only target for now.** |
 | Email | SMTP, chosen by `.env` (ADR 0014): Mailpit by default (tests, CI, fresh clones); Gmail with an App Password for real inboxes. Tests must never send real emails. |
 | Cloud | **Later, only when Hamza asks** (ADR 0011). Planned: AWS ECS Fargate, ECR, RDS, a hosted Redis, S3 + CloudFront, CloudWatch, email through Gmail (or SES with a domain); deploy with GitHub Actions using OIDC. Do not add AWS code or config until then. |
@@ -92,3 +92,12 @@ Add the real commands here as they are created (e.g. `make test`, `make lint`, `
 - `docker compose ps` — check they are running and healthy
 - `docker compose down` — stop (add `-v` to also delete the data)
 - Mailpit inbox: http://localhost:8025
+
+Backend (run inside `apps/api/`):
+
+- `uv sync` — install the exact versions from `uv.lock`
+- `uv run uvicorn app.main:app --reload` — start the API on http://localhost:8000 (docs at `/docs`)
+- `uv run pytest` — tests
+- `uv run ruff check .` and `uv run ruff format --check .` — lint and formatting
+- `uv run mypy app tests migrations` — type checks
+- `uv run alembic upgrade head` — apply migrations; `uv run alembic revision --autogenerate -m "..."` — new migration
