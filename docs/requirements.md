@@ -283,7 +283,7 @@ Each quality requirement has a number or a pass/fail check, so it can be verifie
 | NFR-MNT-04 | Event types and permission keys are defined in one place. | Python enums for activity events (board and admin events) and permissions, generated into the frontend types. An unknown event or permission key fails validation. |
 | NFR-MNT-05 | Business logic is tested. | At least 80% line coverage on backend services. |
 | NFR-MNT-06 | Main user journeys work end to end. | 5 Playwright tests, including a live card move between two browsers and an invitation accepted by a verified user. |
-| NFR-MNT-07 | Decisions and history are traceable. | Conventional Commits, one issue per PR, and an ADR for each major decision. |
+| NFR-MNT-07 | Decisions and history are traceable. | Conventional Commits, one small PR per change that lists the requirement IDs it covers, and an ADR for each major decision. |
 
 ### Usability and accessibility
 

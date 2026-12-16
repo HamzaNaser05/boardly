@@ -19,11 +19,11 @@ Everything runs locally with Docker Compose. AWS deployment is not planned yet; 
 ## M0 checklist
 
 1. First commit on `main`: README, .gitignore (Python + Node), .editorconfig, CLAUDE.md, docs/.
-2. GitHub setup (done by Hamza on github.com): protect `main`, project board, issues.
+2. GitHub setup (done by Hamza on github.com): protect `main`.
 3. Folder structure: `apps/api`, `apps/web`, `.github/workflows`.
 4. `docker-compose.yml` with postgres, redis, mailpit + `.env.example`.
 5. Backend skeleton: uv project, FastAPI app, `/health/live` and `/health/ready`, pydantic-settings, ruff, mypy, pytest, Alembic initialised (no tables yet).
 6. Frontend skeleton: Vite + React + TS strict, ESLint, Prettier, empty home page.
 7. CI: `api-ci.yml` (lint, typecheck, tests), `web-ci.yml` (lint, typecheck, build) and gitleaks secret scanning.
-8. PR template and issue templates.
+8. PR template.
 9. Tag `v0.1.0`.

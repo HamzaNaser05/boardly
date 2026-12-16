@@ -4,7 +4,7 @@ Boardly is a Trello-style Kanban app (boards → lists → cards) where every ch
 
 ## Read these before working on a feature
 
-- `docs/requirements.md` — all functional (FR-*) and non-functional (NFR-*) requirements, with IDs and Must/Should/Could priorities. Reference the IDs in issues, PRs and tests.
+- `docs/requirements.md` — all functional (FR-*) and non-functional (NFR-*) requirements, with IDs and Must/Should/Could priorities. Reference the IDs in PRs and tests.
 - `docs/data-model.md` — every table and field, plus the ERD.
 - `docs/permissions.md` — how roles and permission checks work.
 - `docs/adr/` — why the big decisions were made. Add a new ADR for any new major decision.
@@ -14,7 +14,7 @@ Boardly is a Trello-style Kanban app (boards → lists → cards) where every ch
 ## Working with Hamza
 
 - Hamza is an intern and must be able to explain every line in the live review. Prefer clear, simple code over clever code. After each change, explain briefly what you did and why.
-- Work in small steps: one issue → one branch → one small PR.
+- Work in small steps: one change → one branch → one small PR. The project does not use GitHub issues or a project board; the roadmap is the plan.
 - Ask before: adding a dependency that is not in the stack below, changing the data model or permissions design, or anything that is hard to undo.
 - Never commit, push or open a PR unless Hamza asks.
 - Hamza may write in Arabic or English. Reply in the language he uses. Code, comments, commit messages and docs are always in English.
@@ -39,7 +39,7 @@ Boardly is a Trello-style Kanban app (boards → lists → cards) where every ch
 apps/api/        FastAPI backend
 apps/web/        React + TypeScript frontend
 docs/            requirements, data model, permissions, roadmap, ADRs, images
-.github/         workflows, PR and issue templates
+.github/         workflows, PR template
 docker-compose.yml
 ```
 
@@ -66,9 +66,9 @@ Frontend: one folder per feature under `src/features/` (auth, boards, board-view
 
 ## Conventions
 
-- **Branches:** `<type>/<issue>-<short-desc>`, types: `feat`, `fix`, `chore`, `docs`, `refactor`, `test`, `ci`, `infra`. Example: `feat/12-card-drag-drop`.
+- **Branches:** `<type>/<short-desc>`, types: `feat`, `fix`, `chore`, `docs`, `refactor`, `test`, `ci`, `infra`. Example: `feat/card-drag-drop`.
 - **Commits:** Conventional Commits with a scope: `feat(api): ...`, `fix(web): ...`, scopes `api`, `web`, `infra`, `ci`, `docs`.
-- **PRs:** squash merge into `main`; `main` is protected; PR description links the issue (`Closes #12`) and the requirement IDs.
+- **PRs:** squash merge into `main`; `main` is protected; PR description says what changed and why, the roadmap milestone (e.g. M1), and the requirement IDs it covers (e.g. FR-AUTH-01).
 - **Naming:** Python `snake_case`, classes `PascalCase`; schemas `XCreate` / `XUpdate` / `XRead`; tables plural `snake_case`; URLs `/api/v1/...` plural nouns; React components `PascalCase.tsx`, hooks `useX.ts`; events `resource.action` (e.g. `card.moved`).
 - **Errors:** one JSON shape everywhere: `{"error": {"code", "message", "details", "request_id"}}`.
 - **Times:** stored in UTC (`timestamptz`). Due dates are the exception (`date`).
