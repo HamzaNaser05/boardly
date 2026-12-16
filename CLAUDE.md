@@ -31,7 +31,8 @@ Boardly is a Trello-style Kanban app (boards → lists → cards) where every ch
 | UI kit | Tailwind + shadcn/ui (to confirm with Hamza before setting up) |
 | Tooling | uv, ruff, mypy, pytest; ESLint, Prettier, Vitest, MSW, Playwright; openapi-typescript (frontend types from the API's OpenAPI schema); gitleaks (secret scanning in CI) |
 | Local dev | docker compose: postgres, redis, mailpit (catches emails locally). **This is the only target for now.** |
-| Cloud | **Later, only when Hamza asks** (ADR 0011). Planned: AWS ECS Fargate, ECR, RDS, a hosted Redis, S3 + CloudFront, SES, CloudWatch; deploy with GitHub Actions using OIDC. Do not add AWS code or config until then. |
+| Email | SMTP, chosen by `.env` (ADR 0014): Mailpit by default (tests, CI, fresh clones); Gmail with an App Password for real inboxes. Tests must never send real emails. |
+| Cloud | **Later, only when Hamza asks** (ADR 0011). Planned: AWS ECS Fargate, ECR, RDS, a hosted Redis, S3 + CloudFront, CloudWatch, email through Gmail (or SES with a domain); deploy with GitHub Actions using OIDC. Do not add AWS code or config until then. |
 
 ## Repository layout (planned)
 
@@ -84,4 +85,10 @@ Frontend: one folder per feature under `src/features/` (auth, boards, board-view
 
 ## Commands
 
-None yet — the repo is empty. Add the real commands here as they are created (e.g. `make dev`, `make test`, `make lint`, `make migrate`, `make seed`).
+Add the real commands here as they are created (e.g. `make test`, `make lint`, `make migrate`, `make seed`).
+
+- `cp .env.example .env` — first-time setup
+- `docker compose up -d` — start postgres, redis, mailpit
+- `docker compose ps` — check they are running and healthy
+- `docker compose down` — stop (add `-v` to also delete the data)
+- Mailpit inbox: http://localhost:8025

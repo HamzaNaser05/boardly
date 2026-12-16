@@ -104,7 +104,7 @@ There are 69 functional requirements across 9 areas. 54 are Must: the capstone s
 | --- | --- | --- |
 | FR-COL-01 | An Admin can invite a person by email as Editor or Viewer. Only the Owner or a Super Admin can invite someone as Admin. Nobody can be invited as Owner. | Must |
 | FR-COL-02 | Only verified users can send invitations. | Must |
-| FR-COL-03 | The invitation is a real email. Locally it is caught by Mailpit; once the app is deployed it is sent through AWS SES. It shows who sent it, who it is for, the board name, the role offered, the date sent, the expiry date and how long it is valid (for example, "valid for 7 days"). | Must |
+| FR-COL-03 | The invitation is a real email. By default it is caught by Mailpit; with Gmail configured it reaches the real inbox (ADR 0014). It shows who sent it, who it is for, the board name, the role offered, the date sent, the expiry date and how long it is valid (for example, "valid for 7 days"). | Must |
 | FR-COL-04 | The link is single-use and expires 7 days after it is sent. A pending invitation past its expiry date counts as expired. | Must |
 | FR-COL-05 | To accept, the recipient must be signed in with a verified account that matches the invited email. Someone new signs up, verifies, then accepts. | Must |
 | FR-COL-06 | Inviting an existing member, or someone who already has a pending invitation, is rejected with a clear message. | Must |
@@ -340,7 +340,7 @@ Verification tokens are kept in Redis with a 24-hour expiry rather than in a tab
 - Up to about 50 users online at once during the demo and testing. The targets above are set for that load.
 - Boards hold at most a few hundred cards, so the whole board can load in one request.
 - English only, desktop and tablet browsers.
-- Invitation and verification emails are real emails. Locally, Mailpit catches them. Once deployed they go through AWS SES. New SES accounts start in a sandbox that only delivers to verified addresses, so production access is requested before deploying.
+- Invitation and verification emails are sent over SMTP (ADR 0014). Mailpit catches them by default, for coding, tests and fresh clones. With a Gmail App Password in `.env` they reach real inboxes, locally or on AWS. AWS SES is an option only if a domain is bought: new SES accounts start in a sandbox that only delivers to verified addresses, and a free address like Gmail as sender often lands in spam.
 - Times are shown in the time zone from the user's settings, or the browser's time zone if none is set.
 
 ## Out of scope and stretch goals
