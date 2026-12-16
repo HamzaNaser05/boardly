@@ -2,7 +2,7 @@
 
 A Trello-style Kanban app where teams share boards, lists and cards, and every change appears live for everyone on the board.
 
-Internship capstone project (GoIT): FastAPI, PostgreSQL, Redis, React + TypeScript, AWS.
+Internship capstone project (Reconess): FastAPI, PostgreSQL, Redis, React + TypeScript.
 
 > Work in progress. Setup instructions will be added as the project is built.
 
