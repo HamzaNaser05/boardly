@@ -4,7 +4,29 @@ A Trello-style Kanban app where teams share boards, lists and cards, and every c
 
 Internship capstone project (Reconess): FastAPI, PostgreSQL, Redis, React + TypeScript.
 
-> Work in progress. Setup instructions will be added as the project is built.
+> Work in progress. Setup instructions grow as the project is built.
+
+## Run locally
+
+You need [Docker](https://docs.docker.com/get-docker/) with Docker Compose.
+
+```bash
+cp .env.example .env      # first time only
+docker compose up -d      # start PostgreSQL, Redis and Mailpit
+docker compose ps         # all services should be "running" / "healthy"
+```
+
+| Service | Address |
+|---|---|
+| PostgreSQL | `localhost:5432` (user, password and database from `.env`) |
+| Redis | `localhost:6379` |
+| Mailpit inbox | http://localhost:8025 |
+
+Stop with `docker compose down`. Add `-v` to also delete the database data.
+
+### Emails
+
+By default every email goes to **Mailpit** and stays on your computer: open http://localhost:8025 to read it. To send real emails through Gmail, follow the comments in `.env` (you need a Gmail App Password). See [ADR 0014](docs/adr/0014-email-mailpit-and-gmail.md).
 
 ## Documentation
 
