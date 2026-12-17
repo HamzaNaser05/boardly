@@ -11,7 +11,7 @@ The handlers below turn those, and FastAPI's own errors, into that shape.
 from collections.abc import Mapping
 from typing import Any
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -22,7 +22,7 @@ from app.core.request_id import get_request_id
 class AppError(Exception):
     """Base class for errors we raise on purpose. Subclasses set the status and code."""
 
-    status_code = 400
+    status_code = status.HTTP_400_BAD_REQUEST
     code = "bad_request"
 
     def __init__(self, message: str, details: Any = None) -> None:
@@ -34,28 +34,28 @@ class AppError(Exception):
 class UnauthorizedError(AppError):
     """The user is not logged in, or the token is invalid."""
 
-    status_code = 401
+    status_code = status.HTTP_401_UNAUTHORIZED
     code = "unauthorized"
 
 
 class ForbiddenError(AppError):
     """The user is logged in but lacks the permission."""
 
-    status_code = 403
+    status_code = status.HTTP_403_FORBIDDEN
     code = "forbidden"
 
 
 class NotFoundError(AppError):
     """The thing does not exist, or the user may not know it exists."""
 
-    status_code = 404
+    status_code = status.HTTP_404_NOT_FOUND
     code = "not_found"
 
 
 class ConflictError(AppError):
     """The request clashes with the current state, e.g. an email already in use."""
 
-    status_code = 409
+    status_code = status.HTTP_409_CONFLICT
     code = "conflict"
 
 
@@ -93,13 +93,18 @@ async def handle_validation_error(request: Request, exc: Exception) -> JSONRespo
         {"field": ".".join(str(part) for part in error["loc"]), "message": error["msg"]}
         for error in exc.errors()
     ]
-    return error_response(422, "validation_error", "Some fields are invalid.", details)
+    return error_response(
+        status.HTTP_422_UNPROCESSABLE_CONTENT,
+        "validation_error",
+        "Some fields are invalid.",
+        details,
+    )
 
 
 # Status codes FastAPI raises by itself, e.g. for a URL that does not exist.
 HTTP_ERROR_CODES = {
-    404: "not_found",
-    405: "method_not_allowed",
+    status.HTTP_404_NOT_FOUND: "not_found",
+    status.HTTP_405_METHOD_NOT_ALLOWED: "method_not_allowed",
 }
 
 
@@ -114,7 +119,11 @@ async def handle_http_error(request: Request, exc: Exception) -> JSONResponse:
 
 def internal_error_response() -> JSONResponse:
     """A bug we did not expect. The user gets a general message, never the details."""
-    return error_response(500, "internal_error", "Something went wrong on our side.")
+    return error_response(
+        status.HTTP_500_INTERNAL_SERVER_ERROR,
+        "internal_error",
+        "Something went wrong on our side.",
+    )
 
 
 def register_error_handlers(app: FastAPI) -> None:

@@ -18,6 +18,10 @@ from app.core.request_id import REQUEST_ID_HEADER, choose_request_id, request_id
 
 logger = logging.getLogger("app.request")
 
+MS_PER_SECOND = 1000
+# Decimal places kept in duration_ms, e.g. 12.3.
+DURATION_DECIMALS = 1
+
 
 async def request_context_middleware(
     request: Request, call_next: RequestResponseEndpoint
@@ -33,7 +37,7 @@ async def request_context_middleware(
             logger.exception("unhandled error")
             response = internal_error_response()
 
-        duration_ms = round((time.perf_counter() - start) * 1000, 1)
+        duration_ms = round((time.perf_counter() - start) * MS_PER_SECOND, DURATION_DECIMALS)
         logger.info(
             "request",
             extra={
