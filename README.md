@@ -41,6 +41,18 @@ uv run uvicorn app.main:app --reload     # start the API
 
 Run the checks with `uv run pytest`, `uv run ruff check .` and `uv run mypy app tests migrations`.
 
+### Frontend
+
+You need [Node.js](https://nodejs.org/) 22 or newer.
+
+```bash
+cd apps/web
+npm ci          # install the libraries
+npm run dev     # start the app on http://localhost:5173
+```
+
+Run the checks with `npm run lint`, `npm run typecheck`, `npm run format:check` and `npm run build`.
+
 ### Emails
 
 By default every email goes to **Mailpit** and stays on your computer: open http://localhost:8025 to read it. To send real emails through Gmail, follow the comments in `.env` (you need a Gmail App Password). See [ADR 0014](docs/adr/0014-email-mailpit-and-gmail.md).
