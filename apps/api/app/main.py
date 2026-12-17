@@ -14,9 +14,13 @@ from app.core.errors import register_error_handlers
 from app.core.logging_config import setup_logging
 from app.core.middleware import request_context_middleware
 from app.core.redis import get_redis
-from app.routers import health
+from app.routers import auth, health
 
 setup_logging()
+
+# Every feature endpoint lives under this prefix. Health checks do not (they are for
+# Docker and load balancers, not for the frontend).
+API_V1_PREFIX = "/api/v1"
 
 
 @asynccontextmanager
@@ -32,3 +36,4 @@ app = FastAPI(title="Boardly API", version="0.1.0", lifespan=lifespan)
 register_error_handlers(app)
 app.add_middleware(BaseHTTPMiddleware, dispatch=request_context_middleware)
 app.include_router(health.router)
+app.include_router(auth.router, prefix=API_V1_PREFIX)

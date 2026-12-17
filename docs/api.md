@@ -2,6 +2,13 @@
 
 Rules every endpoint follows. The code lives in `apps/api/app/core/`.
 
+## URLs
+
+- Every feature endpoint starts with `/api/v1`. The health checks (`/health/live`, `/health/ready`) do not: they are for Docker and load balancers.
+- Resources are plural nouns, e.g. `/api/v1/boards/{board_id}`.
+- **Exception:** auth endpoints are actions, grouped under `/api/v1/auth/`: `sign-up`, and later `login`, `refresh` and `logout`.
+- Public endpoints (no log-in needed): the health checks and `POST /api/v1/auth/sign-up`. Every other endpoint will need a logged-in user.
+
 ## Errors
 
 Every error response has the same shape:
@@ -32,11 +39,12 @@ Every error response has the same shape:
 | 403 | `forbidden` | Logged in, but without the permission. |
 | 404 | `not_found` | The thing does not exist, the URL does not exist, or the user may not know it exists (non-members of a board get 404, not 403). |
 | 405 | `method_not_allowed` | The URL exists, but not with this method. The `Allow` header lists the methods. |
-| 409 | `conflict` | The request clashes with the current state, e.g. an email already in use or a stale card version. |
+| 409 | `conflict` | The request clashes with the current state, e.g. a stale card version. |
+| 409 | `email_taken` | Sign-up with an email that already has an account, in any upper/lower case. |
 | 422 | `validation_error` | The input is invalid. `details` lists each wrong field. Sent values are never echoed back. |
 | 500 | `internal_error` | A bug on the server. The message is general; the details are only in the logs. |
 
-New codes are added here when a feature needs one, e.g. `email_taken` in M1.
+New codes are added here when a feature needs one.
 
 In the backend, services raise the classes from `app/core/errors.py`, e.g. `raise NotFoundError("Board not found.")`. They never build error responses themselves.
 
