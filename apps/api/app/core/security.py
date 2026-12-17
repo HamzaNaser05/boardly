@@ -5,6 +5,8 @@ typed password the same way and compare. argon2 is slow on purpose, so someone w
 steals the hashes cannot try billions of guesses quickly.
 """
 
+import secrets
+
 from anyio import to_thread
 from argon2 import PasswordHasher
 from argon2.exceptions import InvalidHashError, VerificationError
@@ -16,6 +18,11 @@ PASSWORD_MAX_LENGTH = 128
 # argon2id with the library's recommended settings. Each hash gets its own random
 # "salt", so two users with the same password still get different hashes.
 _hasher = PasswordHasher()
+
+# The hash of a random password nobody knows. At log-in with an unknown email we still
+# check the password against it, so the answer takes as long as for a real account.
+# Otherwise the faster answer would reveal that the email has no account.
+DUMMY_PASSWORD_HASH = _hasher.hash(secrets.token_urlsafe())
 
 
 async def hash_password(password: str) -> str:

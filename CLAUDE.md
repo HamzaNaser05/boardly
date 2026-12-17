@@ -25,7 +25,7 @@ Boardly is a Trello-style Kanban app (boards → lists → cards) where every ch
 
 | Area | Choice |
 |---|---|
-| Backend | Python 3.12+, FastAPI, uvicorn (server), Pydantic v2, SQLAlchemy 2.0 (async, asyncpg), Alembic, pydantic-settings, redis (Python client), argon2-cffi (password hashing), email-validator (email format, used by Pydantic's `EmailStr`) |
+| Backend | Python 3.12+, FastAPI, uvicorn (server), Pydantic v2, SQLAlchemy 2.0 (async, asyncpg), Alembic, pydantic-settings, redis (Python client), argon2-cffi (password hashing), PyJWT (access tokens), email-validator (email format, used by Pydantic's `EmailStr`) |
 | Data | PostgreSQL 16, Redis (cache, rate limits, pub/sub for live events, verification tokens) |
 | Realtime | WebSockets in FastAPI + Redis pub/sub |
 | Frontend | npm, Vite, React, TypeScript (strict; 6.0 until typescript-eslint supports 7), React Router, TanStack Query (server state), Zustand (client state), react-hook-form + zod, dnd-kit |
