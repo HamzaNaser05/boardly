@@ -27,7 +27,7 @@ Boardly is a Trello-style Kanban app (boards → lists → cards) where every ch
 | Backend | Python 3.12+, FastAPI, uvicorn (server), Pydantic v2, SQLAlchemy 2.0 (async, asyncpg), Alembic, pydantic-settings, redis (Python client) |
 | Data | PostgreSQL 16, Redis (cache, rate limits, pub/sub for live events, verification tokens) |
 | Realtime | WebSockets in FastAPI + Redis pub/sub |
-| Frontend | Vite, React, TypeScript (strict), React Router, TanStack Query (server state), Zustand (client state), react-hook-form + zod, dnd-kit |
+| Frontend | npm, Vite, React, TypeScript (strict; 6.0 until typescript-eslint supports 7), React Router, TanStack Query (server state), Zustand (client state), react-hook-form + zod, dnd-kit |
 | UI kit | Tailwind + shadcn/ui (to confirm with Hamza before setting up) |
 | Tooling | uv, ruff, mypy, pytest, httpx (test client); ESLint, Prettier, Vitest, MSW, Playwright; openapi-typescript (frontend types from the API's OpenAPI schema); gitleaks (secret scanning in CI) |
 | Local dev | docker compose: postgres, redis, mailpit (catches emails locally). **This is the only target for now.** |
@@ -101,3 +101,12 @@ Backend (run inside `apps/api/`):
 - `uv run ruff check .` and `uv run ruff format --check .` — lint and formatting
 - `uv run mypy app tests migrations` — type checks
 - `uv run alembic upgrade head` — apply migrations; `uv run alembic revision --autogenerate -m "..."` — new migration
+
+Frontend (run inside `apps/web/`):
+
+- `npm ci` — install the exact versions from `package-lock.json`
+- `npm run dev` — start the app on http://localhost:5173
+- `npm run lint` — ESLint
+- `npm run typecheck` — TypeScript
+- `npm run format:check` — Prettier (`npm run format` fixes the formatting)
+- `npm run build` — production build into `dist/`
