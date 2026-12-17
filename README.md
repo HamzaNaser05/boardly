@@ -1,5 +1,9 @@
 # Boardly
 
+[![API CI](https://github.com/HamzaNaser05/boardly/actions/workflows/api-ci.yml/badge.svg)](https://github.com/HamzaNaser05/boardly/actions/workflows/api-ci.yml)
+[![Web CI](https://github.com/HamzaNaser05/boardly/actions/workflows/web-ci.yml/badge.svg)](https://github.com/HamzaNaser05/boardly/actions/workflows/web-ci.yml)
+[![Secret scan](https://github.com/HamzaNaser05/boardly/actions/workflows/gitleaks.yml/badge.svg)](https://github.com/HamzaNaser05/boardly/actions/workflows/gitleaks.yml)
+
 A Trello-style Kanban app where teams share boards, lists and cards, and every change appears live for everyone on the board.
 
 Internship capstone project (Reconess): FastAPI, PostgreSQL, Redis, React + TypeScript.

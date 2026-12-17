@@ -1,0 +1,38 @@
+# Secret scanning: looks for passwords, API keys and tokens in the code
+# and in the whole git history. Free for personal repos (no license needed).
+name: Secret scan
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+# Read-only: this workflow can read the code and the PR's commit list,
+# but cannot change anything.
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gitleaks:
+    name: gitleaks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # fetch-depth: 0 downloads the whole history, so old commits are scanned too.
+      - name: Get the code
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Scan for secrets
+        uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Comments on PRs would need write access; the result shows as the check instead.
+          GITLEAKS_ENABLE_COMMENTS: false
