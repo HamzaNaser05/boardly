@@ -101,7 +101,8 @@ Backend (run inside `apps/api/`):
 - `uv run pytest` — tests (need `docker compose up -d`; they recreate the `boardly_test` database on every run and roll back each test; `TEST_DATABASE_URL` overrides the connection)
 - `uv run ruff check .` and `uv run ruff format --check .` — lint and formatting
 - `uv run mypy app tests migrations` — type checks
-- `uv run alembic upgrade head` — apply migrations; `uv run alembic revision --autogenerate -m "..."` — new migration
+- `uv run alembic upgrade head` — apply migrations; `uv run alembic revision --autogenerate -m "..."` — new migration (then review it by hand; a migration never imports from `app/`)
+- `uv run alembic check` — fails if a model changed without a migration (also run by the tests)
 
 Frontend (run inside `apps/web/`):
 

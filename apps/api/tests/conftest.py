@@ -15,10 +15,7 @@ How it works:
 
 import os
 import re
-import subprocess
-import sys
 from collections.abc import AsyncIterator
-from pathlib import Path
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -43,13 +40,11 @@ os.environ["REDIS_URL"] = TEST_REDIS_URL
 from app.core.database import get_engine, get_session  # noqa: E402  (after the env is set)
 from app.core.redis import get_redis  # noqa: E402
 from app.main import app  # noqa: E402
+from tests.alembic_runner import run_alembic  # noqa: E402
 
 # We delete this database at the start of every run, so its name must end in "_test".
 # That way a wrong TEST_DATABASE_URL can never delete a real database.
 _TEST_DATABASE_NAME = re.compile(r"[a-z0-9_]+_test")
-
-# The folder with alembic.ini (apps/api).
-API_DIR = Path(__file__).resolve().parent.parent
 
 
 @pytest.fixture(scope="session")
@@ -81,17 +76,10 @@ async def recreate_test_database() -> None:
 
 
 def run_migrations() -> None:
-    """Build the tables with our Alembic migrations, like `uv run alembic upgrade head`.
-
-    It runs as a separate process, so Alembic's own logging setup and event loop
-    cannot interfere with the tests. It inherits DATABASE_URL, set above.
-    """
-    subprocess.run(
-        [sys.executable, "-m", "alembic", "upgrade", "head"],
-        cwd=API_DIR,
-        check=True,
-        capture_output=True,
-    )
+    """Build the tables with our Alembic migrations, like `uv run alembic upgrade head`."""
+    result = run_alembic("upgrade", "head")
+    if result.returncode != 0:
+        pytest.exit(f"The migrations failed:\n{result.stderr}", returncode=1)
 
 
 @pytest.fixture(scope="session")
