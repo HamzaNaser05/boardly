@@ -98,7 +98,7 @@ Backend (run inside `apps/api/`):
 
 - `uv sync` — install the exact versions from `uv.lock`
 - `uv run uvicorn app.main:app --reload` — start the API on http://localhost:8000 (docs at `/docs`)
-- `uv run pytest` — tests
+- `uv run pytest` — tests (need `docker compose up -d`; they recreate the `boardly_test` database on every run and roll back each test; `TEST_DATABASE_URL` overrides the connection)
 - `uv run ruff check .` and `uv run ruff format --check .` — lint and formatting
 - `uv run mypy app tests migrations` — type checks
 - `uv run alembic upgrade head` — apply migrations; `uv run alembic revision --autogenerate -m "..."` — new migration

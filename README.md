@@ -45,6 +45,8 @@ uv run uvicorn app.main:app --reload     # start the API
 
 Run the checks with `uv run pytest`, `uv run ruff check .` and `uv run mypy app tests migrations`.
 
+The tests use the real PostgreSQL and Redis, so start them first with `docker compose up -d`. They use their own database, `boardly_test`, which is created fresh on every run: your `boardly` data is never touched. To use other connection details, set `TEST_DATABASE_URL`.
+
 ### Frontend
 
 You need [Node.js](https://nodejs.org/) 22 or newer.
