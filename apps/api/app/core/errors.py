@@ -1,0 +1,124 @@
+"""One error format for the whole API.
+
+Every error response has this shape (see docs/api.md):
+
+    {"error": {"code": "...", "message": "...", "details": ..., "request_id": "..."}}
+
+Services raise our own errors, e.g. `raise NotFoundError("Board not found.")`.
+The handlers below turn those, and FastAPI's own errors, into that shape.
+"""
+
+from collections.abc import Mapping
+from typing import Any
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from app.core.request_id import get_request_id
+
+
+class AppError(Exception):
+    """Base class for errors we raise on purpose. Subclasses set the status and code."""
+
+    status_code = 400
+    code = "bad_request"
+
+    def __init__(self, message: str, details: Any = None) -> None:
+        super().__init__(message)
+        self.message = message
+        self.details = details
+
+
+class UnauthorizedError(AppError):
+    """The user is not logged in, or the token is invalid."""
+
+    status_code = 401
+    code = "unauthorized"
+
+
+class ForbiddenError(AppError):
+    """The user is logged in but lacks the permission."""
+
+    status_code = 403
+    code = "forbidden"
+
+
+class NotFoundError(AppError):
+    """The thing does not exist, or the user may not know it exists."""
+
+    status_code = 404
+    code = "not_found"
+
+
+class ConflictError(AppError):
+    """The request clashes with the current state, e.g. an email already in use."""
+
+    status_code = 409
+    code = "conflict"
+
+
+def error_response(
+    status_code: int,
+    code: str,
+    message: str,
+    details: Any = None,
+    headers: Mapping[str, str] | None = None,
+) -> JSONResponse:
+    """Build a response in our one error format."""
+    body = {
+        "error": {
+            "code": code,
+            "message": message,
+            "details": details,
+            "request_id": get_request_id(),
+        }
+    }
+    return JSONResponse(status_code=status_code, content=body, headers=headers)
+
+
+async def handle_app_error(request: Request, exc: Exception) -> JSONResponse:
+    """Our own errors (AppError and its subclasses)."""
+    assert isinstance(exc, AppError)
+    return error_response(exc.status_code, exc.code, exc.message, exc.details)
+
+
+async def handle_validation_error(request: Request, exc: Exception) -> JSONResponse:
+    """Invalid input: wrong type, missing field, too long..."""
+    assert isinstance(exc, RequestValidationError)
+    # Only the field and the reason. Pydantic also gives the input value,
+    # but we leave it out: it could be a password (NFR-OBS-02).
+    details = [
+        {"field": ".".join(str(part) for part in error["loc"]), "message": error["msg"]}
+        for error in exc.errors()
+    ]
+    return error_response(422, "validation_error", "Some fields are invalid.", details)
+
+
+# Status codes FastAPI raises by itself, e.g. for a URL that does not exist.
+HTTP_ERROR_CODES = {
+    404: "not_found",
+    405: "method_not_allowed",
+}
+
+
+async def handle_http_error(request: Request, exc: Exception) -> JSONResponse:
+    """Errors FastAPI raises by itself, e.g. unknown URL (404) or wrong method (405)."""
+    assert isinstance(exc, StarletteHTTPException)
+    code = HTTP_ERROR_CODES.get(exc.status_code, "http_error")
+    message = exc.detail if isinstance(exc.detail, str) else "Request failed."
+    # Keep headers such as "Allow" on a 405 response.
+    return error_response(exc.status_code, code, message, headers=exc.headers)
+
+
+def internal_error_response() -> JSONResponse:
+    """A bug we did not expect. The user gets a general message, never the details."""
+    return error_response(500, "internal_error", "Something went wrong on our side.")
+
+
+def register_error_handlers(app: FastAPI) -> None:
+    """Connect the handlers above to the app."""
+    app.add_exception_handler(AppError, handle_app_error)
+    app.add_exception_handler(RequestValidationError, handle_validation_error)
+    app.add_exception_handler(StarletteHTTPException, handle_http_error)
