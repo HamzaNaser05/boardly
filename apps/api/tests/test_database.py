@@ -5,6 +5,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_engine, get_session
+from tests.alembic_runner import run_alembic
 
 pytestmark = pytest.mark.anyio
 
@@ -38,3 +39,10 @@ async def test_get_session_gives_a_working_session(db_session: AsyncSession) -> 
     # db_session is here only to make sure the test database exists.
     async for session in get_session():
         assert await session.scalar(text("SELECT 1 + 1")) == 2
+
+
+async def test_the_models_match_the_migrations(test_database: None) -> None:
+    # `alembic check` fails if a model changed but no migration was written for it.
+    result = run_alembic("check")
+
+    assert result.returncode == 0, result.stdout + result.stderr
