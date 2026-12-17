@@ -7,6 +7,7 @@ Boardly is a Trello-style Kanban app (boards → lists → cards) where every ch
 - `docs/requirements.md` — all functional (FR-*) and non-functional (NFR-*) requirements, with IDs and Must/Should/Could priorities. Reference the IDs in PRs and tests.
 - `docs/data-model.md` — every table and field, plus the ERD.
 - `docs/permissions.md` — how roles and permission checks work.
+- `docs/api.md` — API conventions: error format and codes, request IDs, logs.
 - `docs/adr/` — why the big decisions were made. Add a new ADR for any new major decision.
 
 @docs/roadmap.md
@@ -71,7 +72,7 @@ Frontend: one folder per feature under `src/features/` (auth, boards, board-view
 - **Commits:** Conventional Commits with a scope: `feat(api): ...`, `fix(web): ...`, scopes `api`, `web`, `infra`, `ci`, `docs`.
 - **PRs:** squash merge into `main`; `main` is protected; PR description says what changed and why, the roadmap milestone (e.g. M1), and the requirement IDs it covers (e.g. FR-AUTH-01).
 - **Naming:** Python `snake_case`, classes `PascalCase`; schemas `XCreate` / `XUpdate` / `XRead`; tables plural `snake_case`; URLs `/api/v1/...` plural nouns; React components `PascalCase.tsx`, hooks `useX.ts`; events `resource.action` (e.g. `card.moved`).
-- **Errors:** one JSON shape everywhere: `{"error": {"code", "message", "details", "request_id"}}`.
+- **Errors:** one JSON shape everywhere: `{"error": {"code", "message", "details", "request_id"}}`. Services raise the classes in `app/core/errors.py`; codes are listed in `docs/api.md`.
 - **Times:** stored in UTC (`timestamptz`). Due dates are the exception (`date`).
 
 ## Definition of done for any change
