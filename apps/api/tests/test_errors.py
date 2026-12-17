@@ -5,10 +5,11 @@ the real app (same handlers, same middleware). One test also checks the real app
 """
 
 import uuid
+from collections.abc import AsyncIterator
 
 import pytest
 from fastapi import FastAPI
-from fastapi.testclient import TestClient
+from httpx import ASGITransport, AsyncClient
 from pydantic import BaseModel, Field
 from starlette.middleware.base import BaseHTTPMiddleware
 
@@ -20,6 +21,8 @@ from app.core.errors import (
     register_error_handlers,
 )
 from app.core.middleware import request_context_middleware
+
+pytestmark = pytest.mark.anyio
 
 
 class SignUpForm(BaseModel):
@@ -61,8 +64,11 @@ def build_test_app() -> FastAPI:
 
 
 @pytest.fixture
-def test_client() -> TestClient:
-    return TestClient(build_test_app())
+async def test_client() -> AsyncIterator[AsyncClient]:
+    """A client for the small test app. It needs no database."""
+    transport = ASGITransport(app=build_test_app())
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        yield client
 
 
 def assert_error_shape(body: dict[str, object]) -> dict[str, object]:
@@ -83,10 +89,10 @@ def assert_error_shape(body: dict[str, object]) -> dict[str, object]:
         ("/conflict", 409, "conflict", "Email already in use."),
     ],
 )
-def test_app_errors_use_the_error_format(
-    test_client: TestClient, path: str, status: int, code: str, message: str
+async def test_app_errors_use_the_error_format(
+    test_client: AsyncClient, path: str, status: int, code: str, message: str
 ) -> None:
-    response = test_client.get(path)
+    response = await test_client.get(path)
 
     assert response.status_code == status
     error = assert_error_shape(response.json())
@@ -94,22 +100,24 @@ def test_app_errors_use_the_error_format(
     assert error["message"] == message
 
 
-def test_error_details_are_returned(test_client: TestClient) -> None:
-    error = assert_error_shape(test_client.get("/conflict").json())
+async def test_error_details_are_returned(test_client: AsyncClient) -> None:
+    error = assert_error_shape((await test_client.get("/conflict")).json())
 
     assert error["details"] == {"field": "email"}
 
 
-def test_error_body_has_the_same_request_id_as_the_header(test_client: TestClient) -> None:
-    response = test_client.get("/not-found")
+async def test_error_body_has_the_same_request_id_as_the_header(test_client: AsyncClient) -> None:
+    response = await test_client.get("/not-found")
 
     error = assert_error_shape(response.json())
     assert error["request_id"] == response.headers["X-Request-ID"]
     uuid.UUID(str(error["request_id"]))  # fails if it is not a valid UUID
 
 
-def test_invalid_input_lists_each_wrong_field(test_client: TestClient) -> None:
-    response = test_client.post("/sign-up", json={"email": "a@b.c", "password": "ok", "age": "old"})
+async def test_invalid_input_lists_each_wrong_field(test_client: AsyncClient) -> None:
+    response = await test_client.post(
+        "/sign-up", json={"email": "a@b.c", "password": "ok", "age": "old"}
+    )
 
     assert response.status_code == 422
     error = assert_error_shape(response.json())
@@ -120,10 +128,10 @@ def test_invalid_input_lists_each_wrong_field(test_client: TestClient) -> None:
     assert isinstance(details[0]["message"], str)
 
 
-def test_invalid_input_never_echoes_the_values(test_client: TestClient) -> None:
+async def test_invalid_input_never_echoes_the_values(test_client: AsyncClient) -> None:
     # The password is too long, so the password field itself is the error.
     # Pydantic knows the value, but it must not come back in the response (NFR-OBS-02).
-    response = test_client.post(
+    response = await test_client.post(
         "/sign-up", json={"email": "a@b.c", "password": "hunter2-secret", "age": 30}
     )
 
@@ -135,8 +143,8 @@ def test_invalid_input_never_echoes_the_values(test_client: TestClient) -> None:
     assert "hunter2-secret" not in response.text
 
 
-def test_unknown_url_on_the_real_app(client: TestClient) -> None:
-    response = client.get("/does-not-exist")
+async def test_unknown_url_on_the_real_app(client: AsyncClient) -> None:
+    response = await client.get("/does-not-exist")
 
     assert response.status_code == 404
     error = assert_error_shape(response.json())
@@ -144,16 +152,16 @@ def test_unknown_url_on_the_real_app(client: TestClient) -> None:
     assert "X-Request-ID" in response.headers
 
 
-def test_wrong_method_keeps_the_allow_header(client: TestClient) -> None:
-    response = client.post("/health/live")
+async def test_wrong_method_keeps_the_allow_header(client: AsyncClient) -> None:
+    response = await client.post("/health/live")
 
     assert response.status_code == 405
     assert assert_error_shape(response.json())["code"] == "method_not_allowed"
     assert response.headers["Allow"] == "GET"
 
 
-def test_unexpected_bug_returns_500_without_details(test_client: TestClient) -> None:
-    response = test_client.get("/bug")
+async def test_unexpected_bug_returns_500_without_details(test_client: AsyncClient) -> None:
+    response = await test_client.get("/bug")
 
     assert response.status_code == 500
     error = assert_error_shape(response.json())

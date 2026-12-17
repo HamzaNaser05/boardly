@@ -1,21 +1,161 @@
-"""Shared test setup. pytest loads this file automatically before the tests."""
+"""Shared test setup. pytest loads this file automatically before the tests.
+
+Tests that use the database or Redis need the containers: `docker compose up -d`.
+
+How it works:
+- Tests use their own database, `boardly_test`, never your real `boardly` database.
+  It is deleted and created again at the start of every run, then our Alembic
+  migrations build the tables (so the migrations are tested too).
+- Each test runs inside a transaction that is rolled back at the end, so nothing a
+  test writes is left for the next test.
+- Tests use Redis database 15 (the app uses 0), emptied after each test.
+- All tests and fixtures share one event loop. The database and Redis connections
+  belong to the loop that opened them, so they cannot move between loops.
+"""
 
 import os
-from collections.abc import Iterator
+import re
+import subprocess
+import sys
+from collections.abc import AsyncIterator
+from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import text
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.pool import NullPool
 
 # Tests must not depend on anyone's .env file. Real environment variables win over
 # .env, so we set test values here, before the app is imported.
-os.environ["DATABASE_URL"] = "postgresql+asyncpg://test:test@localhost:5432/test"
-os.environ["REDIS_URL"] = "redis://localhost:6379/15"
+# The defaults match .env.example and the CI containers. TEST_DATABASE_URL can change them.
+TEST_DATABASE_URL = os.environ.get(
+    "TEST_DATABASE_URL", "postgresql+asyncpg://boardly:boardly@localhost:5432/boardly_test"
+)
+TEST_REDIS_DB = 15
+TEST_REDIS_URL = f"redis://localhost:6379/{TEST_REDIS_DB}"
 
-from app.main import app  # noqa: E402  (must come after the environment is set)
+os.environ["DATABASE_URL"] = TEST_DATABASE_URL
+os.environ["REDIS_URL"] = TEST_REDIS_URL
+
+from app.core.database import get_engine, get_session  # noqa: E402  (after the env is set)
+from app.core.redis import get_redis  # noqa: E402
+from app.main import app  # noqa: E402
+
+# We delete this database at the start of every run, so its name must end in "_test".
+# That way a wrong TEST_DATABASE_URL can never delete a real database.
+_TEST_DATABASE_NAME = re.compile(r"[a-z0-9_]+_test")
+
+# The folder with alembic.ini (apps/api).
+API_DIR = Path(__file__).resolve().parent.parent
+
+
+@pytest.fixture(scope="session")
+def anyio_backend() -> str:
+    """Run async tests with asyncio. Session scope: one event loop for the whole run."""
+    return "asyncio"
+
+
+async def recreate_test_database() -> None:
+    """Delete the test database if it exists, then create it empty."""
+    url = make_url(TEST_DATABASE_URL)
+    name = url.database
+    if name is None or not _TEST_DATABASE_NAME.fullmatch(name):
+        raise ValueError(f"The test database name must end in '_test', got {name!r}.")
+
+    # CREATE/DROP DATABASE cannot run inside a transaction, hence AUTOCOMMIT.
+    # We connect to the built-in "postgres" database, because we cannot drop the
+    # database we are connected to.
+    admin_engine = create_async_engine(
+        url.set(database="postgres"), isolation_level="AUTOCOMMIT", poolclass=NullPool
+    )
+    try:
+        async with admin_engine.connect() as connection:
+            # WITH (FORCE) closes connections left open by an earlier run that crashed.
+            await connection.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
+            await connection.execute(text(f'CREATE DATABASE "{name}"'))
+    finally:
+        await admin_engine.dispose()
+
+
+def run_migrations() -> None:
+    """Build the tables with our Alembic migrations, like `uv run alembic upgrade head`.
+
+    It runs as a separate process, so Alembic's own logging setup and event loop
+    cannot interfere with the tests. It inherits DATABASE_URL, set above.
+    """
+    subprocess.run(
+        [sys.executable, "-m", "alembic", "upgrade", "head"],
+        cwd=API_DIR,
+        check=True,
+        capture_output=True,
+    )
+
+
+@pytest.fixture(scope="session")
+async def test_database() -> AsyncIterator[None]:
+    """Create the test database once per run, and close all connections at the end."""
+    try:
+        await recreate_test_database()
+    except (OSError, SQLAlchemyError) as error:
+        pytest.exit(
+            f"Cannot reach PostgreSQL for the tests ({error}).\n"
+            "Is it running? Start it with: docker compose up -d",
+            returncode=1,
+        )
+    run_migrations()
+
+    yield
+
+    await get_engine().dispose()
+    await get_redis().aclose()
 
 
 @pytest.fixture
-def client() -> Iterator[TestClient]:
-    """A test client that calls the app directly, without a real server."""
-    with TestClient(app) as test_client:
-        yield test_client
+async def db_session(test_database: None) -> AsyncIterator[AsyncSession]:
+    """A database session whose changes are all rolled back after the test.
+
+    We open a connection and start a transaction. The session works inside it.
+    When code calls session.commit(), SQLAlchemy only ends a "savepoint" (a step
+    inside our transaction), so nothing is really saved. At the end we roll the
+    whole transaction back.
+    """
+    async with get_engine().connect() as connection:
+        transaction = await connection.begin()
+        session = AsyncSession(
+            bind=connection, join_transaction_mode="create_savepoint", expire_on_commit=False
+        )
+        try:
+            yield session
+        finally:
+            await session.close()
+            await transaction.rollback()
+
+
+@pytest.fixture
+async def clean_redis(test_database: None) -> AsyncIterator[None]:
+    """Empty the test Redis database (number 15 only) after the test."""
+    yield
+    await get_redis().flushdb()
+
+
+@pytest.fixture
+async def client(db_session: AsyncSession, clean_redis: None) -> AsyncIterator[AsyncClient]:
+    """A client that calls the real app directly, without a real server.
+
+    The app's database dependency is replaced by db_session, so everything the app
+    writes during the test is rolled back too.
+    """
+
+    async def use_test_session() -> AsyncIterator[AsyncSession]:
+        yield db_session
+
+    app.dependency_overrides[get_session] = use_test_session
+    try:
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as test_client:
+            yield test_client
+    finally:
+        app.dependency_overrides.clear()

@@ -6,22 +6,24 @@ import sys
 import uuid
 
 import pytest
-from fastapi.testclient import TestClient
+from httpx import AsyncClient
 
 from app.core.logging_config import JsonFormatter
 from app.core.request_id import MAX_REQUEST_ID_LENGTH, choose_request_id, request_id_var
 
+pytestmark = pytest.mark.anyio
 
-def test_every_response_gets_a_new_request_id(client: TestClient) -> None:
-    first = client.get("/health/live").headers["X-Request-ID"]
-    second = client.get("/health/live").headers["X-Request-ID"]
+
+async def test_every_response_gets_a_new_request_id(client: AsyncClient) -> None:
+    first = (await client.get("/health/live")).headers["X-Request-ID"]
+    second = (await client.get("/health/live")).headers["X-Request-ID"]
 
     uuid.UUID(first)  # fails if it is not a valid UUID
     assert first != second
 
 
-def test_a_safe_request_id_from_the_client_is_kept(client: TestClient) -> None:
-    response = client.get("/health/live", headers={"X-Request-ID": "abc-123"})
+async def test_a_safe_request_id_from_the_client_is_kept(client: AsyncClient) -> None:
+    response = await client.get("/health/live", headers={"X-Request-ID": "abc-123"})
 
     assert response.headers["X-Request-ID"] == "abc-123"
 
@@ -48,9 +50,11 @@ def test_a_request_id_at_the_length_limit_is_kept() -> None:
     assert choose_request_id(longest) == longest
 
 
-def test_one_log_line_per_request(client: TestClient, caplog: pytest.LogCaptureFixture) -> None:
+async def test_one_log_line_per_request(
+    client: AsyncClient, caplog: pytest.LogCaptureFixture
+) -> None:
     with caplog.at_level(logging.INFO, logger="app.request"):
-        client.get("/health/live?token=secret-value")
+        await client.get("/health/live?token=secret-value")
 
     records = [r for r in caplog.records if r.name == "app.request"]
     assert len(records) == 1

@@ -21,6 +21,35 @@ jobs:
     name: api checks
     runs-on: ubuntu-latest
     timeout-minutes: 10
+
+    # Real PostgreSQL and Redis for the tests, the same versions as docker-compose.yml.
+    # The user and password match the defaults in tests/conftest.py. The tests create
+    # their own database (boardly_test) on this server.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: boardly
+          POSTGRES_PASSWORD: boardly
+          POSTGRES_DB: boardly
+        ports:
+          - 5432:5432
+        # Start the tests only when PostgreSQL accepts connections.
+        options: >-
+          --health-cmd "pg_isready -U boardly -d boardly"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
     defaults:
       run:
         working-directory: apps/api
