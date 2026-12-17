@@ -13,9 +13,12 @@ REQUEST_ID_HEADER = "X-Request-ID"
 # None outside a request (e.g. while the app starts).
 request_id_var: ContextVar[str | None] = ContextVar("request_id", default=None)
 
+MAX_REQUEST_ID_LENGTH = 64
+
 # What we accept from a client's X-Request-ID header: letters, digits, "-", "_" and ".",
-# at most 64 characters. Anything else could break or fake our log lines, so we replace it.
-_SAFE_REQUEST_ID = re.compile(r"[A-Za-z0-9._-]{1,64}")
+# at most MAX_REQUEST_ID_LENGTH characters. Anything else could break or fake our log lines,
+# so we replace it.
+_SAFE_REQUEST_ID = re.compile(rf"[A-Za-z0-9._-]{{1,{MAX_REQUEST_ID_LENGTH}}}")
 
 
 def get_request_id() -> str | None:

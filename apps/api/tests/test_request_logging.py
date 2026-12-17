@@ -9,7 +9,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core.logging_config import JsonFormatter
-from app.core.request_id import choose_request_id, request_id_var
+from app.core.request_id import MAX_REQUEST_ID_LENGTH, choose_request_id, request_id_var
 
 
 def test_every_response_gets_a_new_request_id(client: TestClient) -> None:
@@ -30,7 +30,7 @@ def test_a_safe_request_id_from_the_client_is_kept(client: TestClient) -> None:
     "unsafe",
     [
         "",  # empty
-        "a" * 65,  # too long
+        "a" * (MAX_REQUEST_ID_LENGTH + 1),  # one character too long
         'x", "level": "fake',  # tries to inject JSON into the log line
         "has space",
     ],
@@ -40,6 +40,12 @@ def test_an_unsafe_request_id_is_replaced(unsafe: str) -> None:
 
     assert chosen != unsafe
     uuid.UUID(chosen)
+
+
+def test_a_request_id_at_the_length_limit_is_kept() -> None:
+    longest = "a" * MAX_REQUEST_ID_LENGTH
+
+    assert choose_request_id(longest) == longest
 
 
 def test_one_log_line_per_request(client: TestClient, caplog: pytest.LogCaptureFixture) -> None:
