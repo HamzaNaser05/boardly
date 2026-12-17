@@ -36,6 +36,8 @@ TEST_REDIS_URL = f"redis://localhost:6379/{TEST_REDIS_DB}"
 
 os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 os.environ["REDIS_URL"] = TEST_REDIS_URL
+# Only for tests. Real keys live in .env and are never committed.
+os.environ["JWT_SECRET"] = "test-only-jwt-secret-never-use-for-real"
 
 from app.core.database import get_engine, get_session  # noqa: E402  (after the env is set)
 from app.core.redis import get_redis  # noqa: E402

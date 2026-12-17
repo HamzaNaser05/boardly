@@ -1,13 +1,23 @@
-"""Business rules for accounts: sign-up now; log-in, refresh and log-out later."""
+"""Business rules for accounts: sign-up and log-in now; refresh and log-out later."""
+
+import uuid
 
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import EmailTakenError
-from app.core.security import hash_password
+from app.core.errors import (
+    AccountDisabledError,
+    EmailTakenError,
+    InvalidCredentialsError,
+    UnauthorizedError,
+)
+from app.core.security import DUMMY_PASSWORD_HASH, hash_password, verify_password
 from app.models.user import User
-from app.repositories.users import create_user, get_user_by_email
+from app.repositories.users import create_user, get_user_by_email, get_user_by_id
+from app.schemas.auth import LoginRequest
 from app.schemas.user import UserCreate
+
+ACCOUNT_DISABLED_MESSAGE = "This account has been deactivated."
 
 # The name of the unique rule on users.email (from the naming rules in models/base.py).
 EMAIL_UNIQUE_CONSTRAINT = "uq_users_email"
@@ -33,4 +43,37 @@ async def sign_up(session: AsyncSession, data: UserCreate) -> User:
         if EMAIL_UNIQUE_CONSTRAINT in str(error.orig):
             raise EmailTakenError("An account with this email already exists.") from None
         raise
+    return user
+
+
+async def log_in(session: AsyncSession, data: LoginRequest) -> User:
+    """Check the email and password, and return the user (FR-AUTH-03).
+
+    The router then makes the access token.
+    """
+    user = await get_user_by_email(session, data.email)
+
+    # Always check a password, even when the email is unknown (then against a fake
+    # hash), so both cases take the same time and give the same answer.
+    password_hash = user.password_hash if user is not None else DUMMY_PASSWORD_HASH
+    password_ok = await verify_password(password_hash, data.password)
+
+    if user is None or not password_ok:
+        raise InvalidCredentialsError("Wrong email or password.")
+    if not user.is_active:
+        raise AccountDisabledError(ACCOUNT_DISABLED_MESSAGE)
+    return user
+
+
+async def get_active_user(session: AsyncSession, user_id: uuid.UUID) -> User:
+    """Return the user a valid token belongs to, if the account still exists and is active.
+
+    Checked on every request, so a deleted or deactivated user is stopped at once,
+    even while their token has not expired yet.
+    """
+    user = await get_user_by_id(session, user_id)
+    if user is None:
+        raise UnauthorizedError("Your session is no longer valid. Please log in again.")
+    if not user.is_active:
+        raise AccountDisabledError(ACCOUNT_DISABLED_MESSAGE)
     return user

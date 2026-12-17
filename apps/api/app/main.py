@@ -9,12 +9,13 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from starlette.middleware.base import BaseHTTPMiddleware
 
+from app.core.config import get_settings
 from app.core.database import get_engine
 from app.core.errors import register_error_handlers
 from app.core.logging_config import setup_logging
 from app.core.middleware import request_context_middleware
 from app.core.redis import get_redis
-from app.routers import auth, health
+from app.routers import auth, health, users
 
 setup_logging()
 
@@ -26,6 +27,9 @@ API_V1_PREFIX = "/api/v1"
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     # Code before "yield" runs at startup, code after it runs at shutdown.
+    # Read the settings now, so a missing or invalid setting (e.g. a JWT_SECRET that
+    # is too short) stops the server at startup instead of failing the first request.
+    get_settings()
     yield
     # Close open connections cleanly when the server stops.
     await get_engine().dispose()
@@ -37,3 +41,4 @@ register_error_handlers(app)
 app.add_middleware(BaseHTTPMiddleware, dispatch=request_context_middleware)
 app.include_router(health.router)
 app.include_router(auth.router, prefix=API_V1_PREFIX)
+app.include_router(users.router, prefix=API_V1_PREFIX)

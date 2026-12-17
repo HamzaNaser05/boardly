@@ -24,6 +24,8 @@ class AppError(Exception):
 
     status_code = status.HTTP_400_BAD_REQUEST
     code = "bad_request"
+    # Extra response headers, if this kind of error needs any.
+    headers: Mapping[str, str] | None = None
 
     def __init__(self, message: str, details: Any = None) -> None:
         super().__init__(message)
@@ -36,6 +38,14 @@ class UnauthorizedError(AppError):
 
     status_code = status.HTTP_401_UNAUTHORIZED
     code = "unauthorized"
+    # The HTTP standard asks a 401 to say how to log in: here, with a Bearer token.
+    headers = {"WWW-Authenticate": "Bearer"}
+
+
+class InvalidCredentialsError(UnauthorizedError):
+    """Log-in with a wrong email or password. Both get the same answer."""
+
+    code = "invalid_credentials"
 
 
 class ForbiddenError(AppError):
@@ -43,6 +53,12 @@ class ForbiddenError(AppError):
 
     status_code = status.HTTP_403_FORBIDDEN
     code = "forbidden"
+
+
+class AccountDisabledError(ForbiddenError):
+    """The account was deactivated by a Super Admin."""
+
+    code = "account_disabled"
 
 
 class NotFoundError(AppError):
@@ -87,7 +103,7 @@ def error_response(
 async def handle_app_error(request: Request, exc: Exception) -> JSONResponse:
     """Our own errors (AppError and its subclasses)."""
     assert isinstance(exc, AppError)
-    return error_response(exc.status_code, exc.code, exc.message, exc.details)
+    return error_response(exc.status_code, exc.code, exc.message, exc.details, exc.headers)
 
 
 async def handle_validation_error(request: Request, exc: Exception) -> JSONResponse:

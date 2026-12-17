@@ -2,7 +2,11 @@
 
 from functools import lru_cache
 
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+# A short key is easy to guess, and whoever knows the key can make valid tokens.
+JWT_SECRET_MIN_LENGTH = 32
 
 
 class Settings(BaseSettings):
@@ -12,6 +16,9 @@ class Settings(BaseSettings):
 
     database_url: str  # e.g. postgresql+asyncpg://user:password@localhost:5432/boardly
     redis_url: str  # e.g. redis://localhost:6379/0
+
+    # The key that signs access tokens. SecretStr hides it when printed or logged.
+    jwt_secret: SecretStr = Field(min_length=JWT_SECRET_MIN_LENGTH)
 
 
 @lru_cache
