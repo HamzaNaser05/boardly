@@ -1,12 +1,12 @@
 # Boardly — Functional and Non-Functional Requirements
 
-Author: Hamza Nasser · Last updated: Dec 16, 2026 · Source of truth: this file (exported from the Claude Doc)
+Author: Hamza Nasser · Last updated: Dec 17, 2026 · Source of truth: this file (exported from the Claude Doc)
 
 ## Overview and scope
 
 Boardly is a Trello-style Kanban app where a team shares boards, lists and cards, and every member sees changes, including card moves, live without refreshing.
 
-It is the end-to-end capstone for my GoIT internship. It is graded through a code review and a live review.
+It is the end-to-end capstone for my Reconess internship. It is graded through a code review and a live review.
 
 **Stack:** FastAPI (Python), PostgreSQL with SQLAlchemy and Alembic, Redis, React with TypeScript. It runs locally with Docker Compose; deployment to AWS comes later (ADR 0011).
 

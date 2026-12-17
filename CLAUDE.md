@@ -1,6 +1,6 @@
 # Boardly — project guide for Claude
 
-Boardly is a Trello-style Kanban app (boards → lists → cards) where every change on a board appears live for everyone viewing it. It is Hamza's end-to-end internship capstone (GoIT), graded by a **code review** and a **live review**. The repo, its history and its docs are part of the grade.
+Boardly is a Trello-style Kanban app (boards → lists → cards) where every change on a board appears live for everyone viewing it. It is Hamza's end-to-end internship capstone (Reconess), graded by a **code review** and a **live review**. The repo, its history and its docs are part of the grade.
 
 ## Read these before working on a feature
 
