@@ -2,7 +2,9 @@
 
 from collections.abc import AsyncIterator
 from functools import lru_cache
+from typing import Annotated
 
+from fastapi import Depends
 from sqlalchemy.ext.asyncio import (
     AsyncEngine,
     AsyncSession,
@@ -37,3 +39,7 @@ async def get_session() -> AsyncIterator[AsyncSession]:
     """
     async with get_session_factory()() as session:
         yield session
+
+
+# Use this as a parameter type in a router: `session: SessionDep`.
+SessionDep = Annotated[AsyncSession, Depends(get_session)]

@@ -53,10 +53,16 @@ class NotFoundError(AppError):
 
 
 class ConflictError(AppError):
-    """The request clashes with the current state, e.g. an email already in use."""
+    """The request clashes with the current state, e.g. a stale card version."""
 
     status_code = status.HTTP_409_CONFLICT
     code = "conflict"
+
+
+class EmailTakenError(ConflictError):
+    """Sign-up with an email that already has an account (FR-AUTH-02)."""
+
+    code = "email_taken"
 
 
 def error_response(
