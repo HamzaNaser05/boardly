@@ -278,7 +278,7 @@ Each quality requirement has a number or a pass/fail check, so it can be verifie
 | ID | Requirement | Target and how it is checked |
 | --- | --- | --- |
 | NFR-MNT-01 | Code follows a layered structure. | Routers, services and repositories are separate. No database access in routers. |
-| NFR-MNT-02 | Code is clean and typed. | Zero lint and type errors (ruff, mypy, ESLint, tsc) on main. CI blocks merging otherwise. |
+| NFR-MNT-02 | Code is clean and typed. | Zero lint and type errors (ruff, mypy, ESLint, tsc) on main. CI runs these on every PR, and a PR is merged only when CI is green. |
 | NFR-MNT-03 | Frontend and backend agree on the API. | TypeScript types are generated from the OpenAPI schema with openapi-typescript. CI fails if they are out of date. |
 | NFR-MNT-04 | Event types and permission keys are defined in one place. | Python enums for activity events (board and admin events) and permissions, generated into the frontend types. An unknown event or permission key fails validation. |
 | NFR-MNT-05 | Business logic is tested. | At least 80% line coverage on backend services. |
