@@ -36,12 +36,14 @@ PostgreSQL, 13 tables. Every `id` is a UUID. All times are `timestamptz` in UTC.
 | Field | Type | Notes |
 |---|---|---|
 | id | uuid | PK |
-| user_id | uuid | FK → users |
-| token_hash | text | unique; the token itself is never stored |
+| user_id | uuid | FK → users, ON DELETE CASCADE (deleting a user deletes their tokens); indexed |
+| token_hash | text | unique; SHA-256 of the token, which itself is never stored |
 | expires_at | timestamptz | 7 days after creation |
-| revoked_at | timestamptz | null while active |
-| replaced_by | uuid | FK → refresh_tokens; the token issued when this one was rotated |
-| created_at | timestamptz | |
+| revoked_at | timestamptz | null while active; set when the token is used, at log-out, or by the reuse alarm |
+| replaced_by | uuid | FK → refresh_tokens, ON DELETE SET NULL; the token issued when this one was rotated |
+| created_at | timestamptz | no `updated_at`: a token only changes when it is revoked |
+
+Rows are kept after use, so a reused token can be recognised (NFR-SEC-03).
 
 Email verification tokens are not a table: they live in Redis with a 24-hour expiry. The Redis key is the SHA-256 hash of the token, never the token itself, and the value is the user ID. Using the link deletes the key, so it works only once.
 

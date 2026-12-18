@@ -6,14 +6,29 @@ Rules every endpoint follows. The code lives in `apps/api/app/core/`.
 
 - Every feature endpoint starts with `/api/v1`. The health checks (`/health/live`, `/health/ready`) do not: they are for Docker and load balancers.
 - Resources are plural nouns, e.g. `/api/v1/boards/{board_id}`.
-- **Exception:** auth endpoints are actions, grouped under `/api/v1/auth/`: `sign-up`, and later `login`, `refresh` and `logout`.
-- Public endpoints (no log-in needed): the health checks, `POST /api/v1/auth/sign-up` and `POST /api/v1/auth/login`. Every other endpoint needs a logged-in user.
+- **Exception:** auth endpoints are actions, grouped under `/api/v1/auth/`: `sign-up`, `login`, `refresh` and `logout`.
+- Public endpoints (no access token needed): the health checks and the four auth endpoints (`refresh` and `logout` use the refresh token cookie instead). Every other endpoint needs a logged-in user.
 
 ## Authentication
 
-- `POST /api/v1/auth/login` returns an access token (a JWT) that is valid for 15 minutes.
-- Send it on every request as the header `Authorization: Bearer <access_token>`.
-- Missing, invalid or expired token: 401 `unauthorized`, with the header `WWW-Authenticate: Bearer`.
+Two tokens (NFR-SEC-02, NFR-SEC-03):
+
+| Token | Lifetime | Where it lives | Used for |
+|---|---|---|---|
+| Access token (JWT) | 15 minutes | The frontend's memory | Every request: `Authorization: Bearer <access_token>` |
+| Refresh token (random text) | 7 days | Cookie `refresh_token` | Only `POST /api/v1/auth/refresh` and `/logout` |
+
+The cookie is `HttpOnly` (page scripts cannot read it), `Secure` (HTTPS only; browsers also allow `http://localhost`), `SameSite=Lax` and `Path=/api/v1/auth` (sent only to the auth endpoints). The database stores only the SHA-256 hash of each refresh token, in `refresh_tokens`.
+
+| Endpoint | What it does | Answers |
+|---|---|---|
+| `POST /api/v1/auth/login` | Checks email and password. | 200 with the access token, and sets the cookie. 401 `invalid_credentials`, 403 `account_disabled`. |
+| `POST /api/v1/auth/refresh` | Swaps the cookie's refresh token for a new access token and a new refresh token (rotation: each refresh token works once). | 200 with the access token, and a new cookie. 401 `unauthorized` if the cookie is missing, unknown, expired or already used. 403 `account_disabled`. |
+| `POST /api/v1/auth/logout` | Revokes the cookie's refresh token and deletes the cookie. | Always 204, also with no cookie or an already revoked one, so it is safe to call twice. |
+
+- **Reuse alarm:** if a refresh token that was already used comes back, someone may have stolen it. All of that user's refresh tokens are revoked (every device must log in again), a warning is logged with the user ID (never the token), and the answer is 401.
+- Two refreshes with the same token at the same moment: the second waits for the first (the row is locked with `SELECT ... FOR UPDATE`), then sees the token already used and sets off the reuse alarm. The frontend must therefore send only one refresh at a time.
+- Missing, invalid or expired access token: 401 `unauthorized`, with the header `WWW-Authenticate: Bearer`.
 - The user is loaded on every request, so a deleted account gets 401 and a deactivated one gets 403 `account_disabled` at once, even with an unexpired token.
 - In the backend, protect an endpoint by adding a `user: CurrentUserDep` parameter (`app/core/dependencies.py`).
 
