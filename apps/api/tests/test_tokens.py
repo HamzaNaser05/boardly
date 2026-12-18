@@ -8,7 +8,13 @@ import pytest
 from pydantic import ValidationError
 
 from app.core.config import JWT_SECRET_MIN_LENGTH, Settings
-from app.core.tokens import ACCESS_TOKEN_LIFETIME, create_access_token, decode_access_token
+from app.core.tokens import (
+    ACCESS_TOKEN_LIFETIME,
+    create_access_token,
+    decode_access_token,
+    hash_refresh_token,
+    new_refresh_token,
+)
 
 # Enough to be safely past the expiry, but not a real wait.
 ONE_SECOND = timedelta(seconds=1)
@@ -64,3 +70,21 @@ def test_a_short_jwt_secret_stops_the_app() -> None:
             redis_url="redis://x",
             jwt_secret="a" * (JWT_SECRET_MIN_LENGTH - 1),
         )
+
+
+# --- Refresh tokens ----------------------------------------------------------------
+
+
+def test_every_refresh_token_is_different() -> None:
+    assert new_refresh_token() != new_refresh_token()
+
+
+def test_the_refresh_token_hash_is_sha256_and_always_the_same() -> None:
+    token = new_refresh_token()
+
+    hashed = hash_refresh_token(token)
+
+    assert hashed == hash_refresh_token(token)
+    assert hashed != token
+    assert len(hashed) == 64  # SHA-256: 32 bytes = 64 hex characters
+    assert int(hashed, 16) >= 0  # only hex characters
