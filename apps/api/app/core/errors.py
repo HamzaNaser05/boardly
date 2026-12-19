@@ -81,6 +81,33 @@ class EmailTakenError(ConflictError):
     code = "email_taken"
 
 
+class AlreadyVerifiedError(ConflictError):
+    """The user asked to verify an account that is already verified."""
+
+    code = "already_verified"
+
+
+class InvalidTokenError(AppError):
+    """A link token (e.g. in a verification email) is wrong, expired or already used."""
+
+    status_code = status.HTTP_400_BAD_REQUEST
+    code = "invalid_token"
+
+
+class TooManyRequestsError(AppError):
+    """The user did something again too soon (FR-AUTH-11)."""
+
+    status_code = status.HTTP_429_TOO_MANY_REQUESTS
+    code = "too_many_requests"
+
+
+class EmailUnavailableError(AppError):
+    """We could not send an email (the mail server is down or refused it)."""
+
+    status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    code = "email_unavailable"
+
+
 def error_response(
     status_code: int,
     code: str,

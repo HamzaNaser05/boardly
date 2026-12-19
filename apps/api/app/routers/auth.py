@@ -1,4 +1,4 @@
-"""Auth endpoints: sign-up, log-in, refresh and log-out.
+"""Auth endpoints: sign-up, log-in, refresh, log-out and email verification.
 
 Auth URLs are actions (/auth/sign-up), the one exception to the plural-noun rule
 (see docs/api.md).
@@ -19,10 +19,13 @@ from typing import Annotated
 from fastapi import APIRouter, Cookie, Response, status
 
 from app.core.database import SessionDep
+from app.core.dependencies import CurrentUserDep
+from app.core.redis import RedisDep
 from app.core.tokens import ACCESS_TOKEN_LIFETIME, REFRESH_TOKEN_LIFETIME
-from app.schemas.auth import LoginRequest, TokenRead
+from app.schemas.auth import LoginRequest, TokenRead, VerifyEmailRequest
 from app.schemas.user import UserCreate, UserRead
 from app.services import auth as auth_service
+from app.services import verification as verification_service
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -106,3 +109,18 @@ async def log_out(
     """
     await auth_service.log_out(session, refresh_token)
     clear_refresh_cookie(response)
+
+
+@router.post("/send-verification-email", status_code=status.HTTP_204_NO_CONTENT)
+async def send_verification_email(user: CurrentUserDep, redis: RedisDep) -> None:
+    """Email the logged-in user a link that verifies their account.
+
+    409 if already verified, 429 if asked less than a minute ago.
+    """
+    await verification_service.send_verification_email(redis, user)
+
+
+@router.post("/verify-email", status_code=status.HTTP_204_NO_CONTENT)
+async def verify_email(data: VerifyEmailRequest, session: SessionDep, redis: RedisDep) -> None:
+    """Use the token from the email link. Public: the link may open in another browser."""
+    await verification_service.verify_email(session, redis, data.token)

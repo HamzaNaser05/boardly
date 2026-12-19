@@ -6,8 +6,8 @@ Rules every endpoint follows. The code lives in `apps/api/app/core/`.
 
 - Every feature endpoint starts with `/api/v1`. The health checks (`/health/live`, `/health/ready`) do not: they are for Docker and load balancers.
 - Resources are plural nouns, e.g. `/api/v1/boards/{board_id}`.
-- **Exception:** auth endpoints are actions, grouped under `/api/v1/auth/`: `sign-up`, `login`, `refresh` and `logout`.
-- Public endpoints (no access token needed): the health checks and the four auth endpoints (`refresh` and `logout` use the refresh token cookie instead). Every other endpoint needs a logged-in user.
+- **Exception:** auth endpoints are actions, grouped under `/api/v1/auth/`: `sign-up`, `login`, `refresh`, `logout`, `send-verification-email` and `verify-email`.
+- Public endpoints (no access token needed): the health checks, `sign-up`, `login`, `refresh`, `logout` (`refresh` and `logout` use the refresh token cookie instead) and `verify-email` (the link may open in another browser). `send-verification-email` needs a logged-in user. Every other endpoint needs a logged-in user.
 
 ## Authentication
 
@@ -28,6 +28,20 @@ The cookie is `HttpOnly` (page scripts cannot read it), `Secure` (HTTPS only; br
 
 - **Reuse alarm:** if a refresh token that was already used comes back, someone may have stolen it. All of that user's refresh tokens are revoked (every device must log in again), a warning is logged with the user ID (never the token), and the answer is 401.
 - Two refreshes with the same token at the same moment: the second waits for the first (the row is locked with `SELECT ... FOR UPDATE`), then sees the token already used and sets off the reuse alarm. The frontend must therefore send only one refresh at a time.
+### Email verification (FR-AUTH-08, FR-AUTH-09, FR-AUTH-11)
+
+| Endpoint | What it does | Answers |
+|---|---|---|
+| `POST /api/v1/auth/send-verification-email` | Emails the logged-in user a single-use link, valid for 24 hours. No body. | 204. 409 `already_verified`. 429 `too_many_requests` if asked less than a minute ago. 503 `email_unavailable` if the mail server fails (the user can try again at once). |
+| `POST /api/v1/auth/verify-email` | Body `{"token": "..."}`, the token from the link. Marks the account verified and records `verified_at`. | 204. 400 `invalid_token` if the token is wrong, expired or already used. |
+
+- The link is `<FRONTEND_URL>/verify-email?token=<token>`. The frontend page reads the token and calls `verify-email`.
+- The token is random. Redis keeps only its SHA-256 hash as the key (value: the user ID) for 24 hours. The link works once, even if two requests use it at the same moment (`GETDEL`). If the user asks for a new email, older unused links keep working until they expire.
+- Email is sent over SMTP (ADR 0014). Mailpit is the default: read the emails at http://localhost:8025.
+- The email has an HTML version (button, the app name, when it was sent and when the link expires) and a plain-text version. Times are shown in UTC for now. All user text in the HTML is escaped, and the HTML loads nothing from the internet. The template is `app/core/email_templates.py`.
+
+### Access token rules
+
 - Missing, invalid or expired access token: 401 `unauthorized`, with the header `WWW-Authenticate: Bearer`.
 - The user is loaded on every request, so a deleted account gets 401 and a deactivated one gets 403 `account_disabled` at once, even with an unexpired token.
 - In the backend, protect an endpoint by adding a `user: CurrentUserDep` parameter (`app/core/dependencies.py`).
@@ -58,6 +72,7 @@ Every error response has the same shape:
 
 | Status | `code` | When |
 |---|---|---|
+| 400 | `invalid_token` | A link token (e.g. in a verification email) is wrong, expired or already used. |
 | 401 | `unauthorized` | Not logged in, or the token is invalid or expired. |
 | 401 | `invalid_credentials` | Log-in with a wrong email or password. Both cases get the same answer, so log-in cannot reveal which emails have accounts. |
 | 403 | `forbidden` | Logged in, but without the permission. |
@@ -65,9 +80,12 @@ Every error response has the same shape:
 | 404 | `not_found` | The thing does not exist, the URL does not exist, or the user may not know it exists (non-members of a board get 404, not 403). |
 | 405 | `method_not_allowed` | The URL exists, but not with this method. The `Allow` header lists the methods. |
 | 409 | `conflict` | The request clashes with the current state, e.g. a stale card version. |
+| 409 | `already_verified` | The user asked to verify an account that is already verified. |
 | 409 | `email_taken` | Sign-up with an email that already has an account, in any upper/lower case. |
 | 422 | `validation_error` | The input is invalid. `details` lists each wrong field. Sent values are never echoed back. |
+| 429 | `too_many_requests` | The user repeated something too soon, e.g. asked for a second verification email within a minute. |
 | 500 | `internal_error` | A bug on the server. The message is general; the details are only in the logs. |
+| 503 | `email_unavailable` | The mail server could not be reached or refused the email. |
 
 New codes are added here when a feature needs one.
 
