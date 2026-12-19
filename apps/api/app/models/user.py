@@ -35,6 +35,6 @@ class User(TimestampMixin, Base):
     # A Super Admin can deactivate an account.
     is_active: Mapped[bool] = mapped_column(server_default=true())
 
-    # Preferences as one JSON object (FR-SET-01). The Pydantic schema that checks it
-    # comes with the settings feature.
+    # Preferences as one JSON object (FR-SET-01). Only the keys the user changed are stored;
+    # app/schemas/settings.py checks it and gives the defaults.
     settings: Mapped[dict[str, Any]] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))

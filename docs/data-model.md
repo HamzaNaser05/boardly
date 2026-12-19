@@ -28,7 +28,7 @@ PostgreSQL, 13 tables. Every `id` is a UUID. All times are `timestamptz` in UTC.
 | is_verified | boolean | default false; unverified users cannot send or accept invitations |
 | verified_at | timestamptz | null until verified |
 | is_active | boolean | default true; a Super Admin can deactivate an account |
-| settings | jsonb | default `{}`; preferences (theme, time zone, date format, dashboard sort), validated by a Pydantic schema, max 16 KB |
+| settings | jsonb | default `{}`; preferences (theme, time zone, date format, dashboard sort). Only the keys the user changed are stored; defaults are applied when reading. Validated by `UserSettings` (`app/schemas/settings.py`). The schema keeps it far below 16 KB |
 | created_at, updated_at | timestamptz | |
 
 **`refresh_tokens`**

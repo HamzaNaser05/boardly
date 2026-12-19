@@ -46,6 +46,28 @@ The cookie is `HttpOnly` (page scripts cannot read it), `Secure` (HTTPS only; br
 - The user is loaded on every request, so a deleted account gets 401 and a deactivated one gets 403 `account_disabled` at once, even with an unexpired token.
 - In the backend, protect an endpoint by adding a `user: CurrentUserDep` parameter (`app/core/dependencies.py`).
 
+## Users and settings (FR-AUTH-12, FR-SET-01 to FR-SET-03)
+
+These endpoints work on the logged-in user (from the access token), so there is no user ID in the URL.
+
+| Endpoint | What it does | Answers |
+|---|---|---|
+| `GET /api/v1/users/me` | The logged-in user. | 200. |
+| `PATCH /api/v1/users/me` | Body `{"display_name": "..."}`. Changes the display name (1 to 100 characters, spaces at both ends are removed). Nothing else can be changed here. | 200 with the user. 422 `validation_error`. |
+| `GET /api/v1/users/me/settings` | The settings, with the default for every key the user never set. | 200. |
+| `PATCH /api/v1/users/me/settings` | Changes only the keys in the body. The other keys keep their value. | 200 with all the settings. 422 `validation_error` for an unknown key or an invalid value (nothing is saved). |
+
+| Setting | Allowed values | Default |
+|---|---|---|
+| `theme` | `light`, `dark`, `system` | `system` |
+| `time_zone` | a time zone name, e.g. `Asia/Amman` | `UTC` |
+| `date_format` | `DD/MM/YYYY`, `MM/DD/YYYY`, `YYYY-MM-DD` | `DD/MM/YYYY` |
+| `dashboard_sort` | `last_activity`, `name`, `created` | `last_activity` |
+
+- Only the keys a user changed are stored in `users.settings`. The defaults are applied when reading, so a new default reaches every user who never set that key.
+- `time_zone` and `date_format` are for the app screens only. Emails never read them: they always use UTC and month-name dates like "Dec 19, 2026".
+- The schema allows only these four keys and short values, so the stored JSON is always far below the 16 KB limit (NFR-SEC-07).
+
 ## Errors
 
 Every error response has the same shape:
