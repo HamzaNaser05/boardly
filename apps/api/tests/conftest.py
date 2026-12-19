@@ -38,6 +38,15 @@ os.environ["DATABASE_URL"] = TEST_DATABASE_URL
 os.environ["REDIS_URL"] = TEST_REDIS_URL
 # Only for tests. Real keys live in .env and are never committed.
 os.environ["JWT_SECRET"] = "test-only-jwt-secret-never-use-for-real"
+# Email settings too: a developer may have Gmail in .env, and tests must never use it.
+# These are the Mailpit defaults. (Tests do not even connect: they replace the sender.)
+os.environ["SMTP_HOST"] = "localhost"
+os.environ["SMTP_PORT"] = "1025"
+os.environ["SMTP_USER"] = ""
+os.environ["SMTP_PASSWORD"] = ""
+os.environ["SMTP_USE_TLS"] = "false"
+os.environ["MAIL_FROM"] = "boardly@localhost"
+os.environ["FRONTEND_URL"] = "http://localhost:5173"
 
 from app.core.database import get_engine, get_session  # noqa: E402  (after the env is set)
 from app.core.redis import get_redis  # noqa: E402

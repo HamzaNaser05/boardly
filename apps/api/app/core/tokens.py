@@ -20,6 +20,8 @@ from app.core.config import get_settings
 
 ACCESS_TOKEN_LIFETIME = timedelta(minutes=15)
 REFRESH_TOKEN_LIFETIME = timedelta(days=7)
+# How long the link in a verification email works (FR-AUTH-08).
+VERIFICATION_TOKEN_LIFETIME = timedelta(hours=24)
 
 # 32 random bytes (256 bits): far too many possibilities to ever guess one.
 REFRESH_TOKEN_BYTES = 32
@@ -75,5 +77,18 @@ def hash_refresh_token(token: str) -> str:
     Only this hash is stored, so a stolen copy of the database holds no usable tokens.
     A fast hash is fine here, unlike for passwords: the token is fully random, so
     there is no list of likely guesses to try against the hash.
+    """
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def new_verification_token() -> str:
+    """Make a new random token for the link in a verification email."""
+    return secrets.token_urlsafe(REFRESH_TOKEN_BYTES)
+
+
+def hash_verification_token(token: str) -> str:
+    """Return the SHA-256 hash of a verification token. Redis keeps only this hash,
+
+    for the same reason as for refresh tokens: a copy of Redis holds no usable links.
     """
     return hashlib.sha256(token.encode()).hexdigest()
