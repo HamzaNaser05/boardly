@@ -39,3 +39,11 @@ class UserRead(BaseModel):
     display_name: str
     is_verified: bool
     created_at: datetime
+
+
+class UserUpdate(BaseModel):
+    """Body of PATCH /users/me. Only the display name can change here (FR-AUTH-12)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    display_name: DisplayName

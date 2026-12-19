@@ -1,9 +1,16 @@
-"""User endpoints. For now only "who am I?"."""
+"""User endpoints: the logged-in user's own profile and settings.
+
+All of them work on the user in the access token, so there is no user ID in the URL:
+nobody can reach another user's data.
+"""
 
 from fastapi import APIRouter
 
+from app.core.database import SessionDep
 from app.core.dependencies import CurrentUserDep
-from app.schemas.user import UserRead
+from app.schemas.settings import UserSettings, UserSettingsUpdate
+from app.schemas.user import UserRead, UserUpdate
+from app.services import users as users_service
 
 router = APIRouter(prefix="/users", tags=["users"])
 
@@ -12,3 +19,24 @@ router = APIRouter(prefix="/users", tags=["users"])
 async def read_me(user: CurrentUserDep) -> UserRead:
     """The logged-in user. Needs a valid access token."""
     return UserRead.model_validate(user)
+
+
+@router.patch("/me")
+async def update_me(data: UserUpdate, user: CurrentUserDep, session: SessionDep) -> UserRead:
+    """Change the display name."""
+    user = await users_service.update_display_name(session, user, data.display_name)
+    return UserRead.model_validate(user)
+
+
+@router.get("/me/settings")
+async def read_my_settings(user: CurrentUserDep) -> UserSettings:
+    """The settings, with defaults for the ones never set."""
+    return users_service.read_settings(user)
+
+
+@router.patch("/me/settings")
+async def update_my_settings(
+    data: UserSettingsUpdate, user: CurrentUserDep, session: SessionDep
+) -> UserSettings:
+    """Change only the settings in the body. The others stay as they are."""
+    return await users_service.update_settings(session, user, data)
