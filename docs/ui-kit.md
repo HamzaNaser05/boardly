@@ -1,0 +1,99 @@
+# UI kit
+
+The tools, colors, font and components the Boardly frontend (`apps/web`) is built with. The decision and its reasons are in [ADR 0015](adr/0015-ui-kit-tailwind-shadcn.md). The look was approved first as clickable mockups (style guide, log-in, dashboard, board, card, settings).
+
+## The pieces
+
+| Piece | What it is | Why |
+|---|---|---|
+| **Tailwind CSS v4** | Styling with small classes on each element, e.g. `px-4 text-sm`. Added through its Vite plugin. | No separate CSS file per component. |
+| **shadcn/ui** | Ready-made components whose code is **copied into our repo** (`src/components/ui/`). We own and can change it. | Accessible components without writing them from scratch. |
+| **Radix UI** (`radix-ui`) | The behavior under shadcn: keyboard use, focus, screen readers. | NFR-UX-01 (WCAG 2.2 AA, visible keyboard focus). |
+| **lucide-react** | The icon set (e.g. the X in the dialog). | One consistent icon style. |
+| **class-variance-authority** | Defines style variants, e.g. a button's `default`, `outline`, `destructive`. | Used inside each component. |
+| **clsx + tailwind-merge** | `cn()` in `src/lib/utils.ts` joins class names. When two Tailwind classes clash, the last wins. | Lets a page change a component with `className`. |
+| **Inter** (`@fontsource-variable/inter`) | The font, served by the app itself. | No request to Google, works offline. |
+| **tw-animate-css, shadcn** (dev only) | Animation classes and base styles that `index.css` imports at build time. | Dialog and select open and close smoothly. |
+
+## Colors
+
+All colors are CSS variables in `src/index.css`: one set for light mode, one under the class `dark`. Components use the **names** (`bg-primary`, `text-muted-foreground`, ...), never a raw color, so dark mode works everywhere.
+
+| Name | Light | Dark | Used for |
+|---|---|---|---|
+| `background` | `#f1f5f9` | `#0b1120` | The page |
+| `foreground` | `#0f172a` | `#f1f5f9` | Normal text |
+| `card` / `popover` | `#ffffff` | `#151e2e` | Cards, dialogs, menus |
+| `primary` | `#2563eb` | `#2563eb` | The brand blue: main buttons (white text) |
+| `secondary` | `#e2e8f0` | `#1c2739` | Secondary buttons |
+| `muted` | `#f8fafc` | `#1c2739` | Quiet backgrounds (e.g. lists on a board) |
+| `muted-foreground` | `#475569` | `#a3b2c7` | Softer text |
+| `accent` / `accent-foreground` | `#dbeafe` / `#1e40af` | `#1e3a8a` / `#dbeafe` | Soft blue: badges, initials circles, hover and selected |
+| `destructive` | `#b91c1c` | `#f87171` | Delete and errors |
+| `success` | `#15803d` | `#4ade80` | The "Live" dot |
+| `warning` / `warning-foreground` | `#fef3c7` / `#78350f` | `#3b2f0f` / `#fcd34d` | The "email not verified" banner |
+| `border` | `#e2e8f0` | `#2b3a52` | Lines between things |
+| `input` | `#7c8aa0` | `#66789a` | The border of fields and outline buttons. Darker on purpose, so it is easy to see (WCAG). |
+| `ring` | `#3b82f6` | `#3b82f6` | The focus outline |
+
+- **Radius:** `--radius` is 0.625rem (10px). `rounded-md` is about 8px (buttons, fields), `rounded-xl` about 14px (cards).
+- **Text on blue:** white on `#2563eb` passes the AA contrast rule. Do not put light-blue text on the blue.
+- Never tell things apart by color alone. The "Live" dot always comes with the words "Live · 3 viewing".
+
+## Components in the project
+
+All are in `src/components/ui/`. Import them with the `@/` shortcut, e.g. `import { Button } from '@/components/ui/button'`.
+
+| Component | Variants and parts | Where it is used (planned) |
+|---|---|---|
+| `Button` | `default`, `outline`, `secondary`, `ghost`, `destructive`, `link`; sizes `default` (40px high), `xs`, `sm`, `lg`, `icon` | Everywhere |
+| `Input`, `Textarea`, `Label` | Always pair a `Label` (with `htmlFor`) and a field | Forms, card modal |
+| `Select` | `SelectTrigger`, `SelectContent`, `SelectItem`, `SelectValue` | Settings (time zone, date format, sort) |
+| `Card` | `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter` | Log-in form, dashboard boards, settings sections |
+| `Badge` | `default` (soft blue), `solid`, `warning`, `secondary`, `destructive`, `outline` | Roles (Owner, Admin, Editor, Viewer), due dates, "Not verified" |
+| `Avatar` | `AvatarFallback` with the initials | Members, presence (see the rule below) |
+| `Alert` | `AlertTitle`, `AlertDescription` | Banners, error messages |
+| `Dialog` | `DialogTrigger`, `DialogContent`, `DialogHeader`, `DialogTitle`, `DialogDescription`, `DialogFooter` | Card modal, confirmations |
+
+To see them all in light and dark mode, run `npm run dev` and open http://localhost:5173. The temporary page `src/features/ui-demo/UiDemoPage.tsx` shows each one (it is removed when the real pages arrive).
+
+### Add another component
+
+```bash
+npx shadcn@latest add <name>
+```
+
+Then, in the new file, change `import { cn } from "cn"` to `import { cn } from "@/lib/utils"` (the command adds a newer `cn` package that we do not use), run `npm run format`, and check the file for hard-coded colors. If `package.json` got a `cn` entry, run `npm uninstall cn`.
+
+Parts we may need later: dropdown menu, tooltip, sonner (toasts), skeleton (loading states, NFR-UX-03).
+
+## Rules for building screens
+
+1. **Use the components and the color names.** No hex colors and no `dark:` variants in pages: the variables already switch.
+2. **Real elements.** Buttons are `<button>`, links are `<a>`/`Link`, every field has a `Label`. Icon-only buttons need an `aria-label`.
+3. **Visible focus.** Do not remove the focus outline. Check each new screen with the Tab key.
+4. **Text only.** User text (titles, descriptions, comments) is plain text: React escapes it, so never render it as HTML.
+5. **Every page has loading, empty and error states** (NFR-UX-03).
+6. **Usable from 768px wide** (NFR-UX-02).
+7. **Dates on screen** follow the user's date format and time zone settings. Emails always use UTC and a date like "Dec 19, 2026".
+
+## Initials, not photos
+
+Users are shown as a circle with their initials. There are no photo avatars.
+
+- Two or more words: the first letter of the first name and the first letter of the last name, in capitals. "Hamza Naser" becomes **HN**.
+- One word: its first and last letter, in capitals. "Sara" becomes **SA**.
+
+This is built by one small helper function, written together with its tests when the avatar is first used.
+
+## Dark mode
+
+Dark mode is on when `<html>` has the class `dark`.
+
+- `src/lib/theme.ts`: `applyTheme('light' | 'dark' | 'system')`.
+- `src/hooks/useTheme.ts`: call `useTheme(theme)` once near the top of the app. With `'system'` it also follows the device when the user changes it.
+- The value comes from the user's settings (FR-SET-02). Until then the demo page keeps it in local state.
+
+## Not in the interface on purpose
+
+Card labels, notifications, board backgrounds and photo avatars (see the out-of-scope list in [requirements](requirements.md)).

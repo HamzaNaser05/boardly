@@ -33,4 +33,10 @@ export default defineConfig([
       },
     },
   },
+  {
+    // The shadcn/ui files export a component and its style variants together (for example
+    // Button and buttonVariants). That is how the kit is built, so this rule is off here.
+    files: ['src/components/ui/**'],
+    rules: { 'react-refresh/only-export-components': 'off' },
+  },
 ])
