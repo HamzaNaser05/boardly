@@ -1,12 +1,9 @@
-// The app's root component. For now it only shows an empty home page.
-// Pages and routing start in M1.
+// The app's root component. For now it only shows the UI kit demo page.
+// Routing and the real pages come next (PR 10 and PR 11).
+import { UiDemoPage } from '@/features/ui-demo/UiDemoPage'
+
 function App() {
-  return (
-    <main className="home">
-      <h1>Boardly</h1>
-      <p>Boards, lists and cards, updated live for everyone.</p>
-    </main>
-  )
+  return <UiDemoPage />
 }
 
 export default App

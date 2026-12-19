@@ -68,5 +68,6 @@ By default every email goes to **Mailpit** and stays on your computer: open http
 - [Requirements](docs/requirements.md)
 - [Data model](docs/data-model.md)
 - [Permissions](docs/permissions.md)
+- [UI kit](docs/ui-kit.md)
 - [Roadmap](docs/roadmap.md)
 - [Architecture decisions](docs/adr/)
