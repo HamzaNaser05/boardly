@@ -21,3 +21,7 @@ The frontend needs buttons, fields, dialogs, menus and a light and a dark mode (
 ## Consequences
 
 We get accessible components and a consistent look quickly, and every component file is code we can read and change. The cost is more packages (Radix, lucide-react, class-variance-authority, clsx, tailwind-merge) and about a dozen generated files in the repo. A few lines of the generated files were changed on purpose (button and input sizes, the badge and avatar colors, the outline button border) to match the mockups. ESLint's "fast refresh" rule is off inside `src/components/ui/`, because those files export a component together with its style variants.
+
+## Update, 2026-12-20: toasts
+
+Success and server-error messages after an action (saved, email sent, too many requests) are shown as toasts with **sonner**, through shadcn's Sonner component, in `src/lib/notify.ts`. Rules a user must fix in a form stay under the field. The generated component asked for the `next-themes` package to know the theme; we removed it and pass the user's own theme setting instead, as we did for `cn`.

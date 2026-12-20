@@ -11,16 +11,19 @@ export const DISPLAY_NAME_MAX_LENGTH = 100
 // Spaces at the start and end are removed first.
 const email = z.string().trim().pipe(z.email('Enter a valid email address.'))
 
+// Spaces at the start and end are removed first. Also used by the profile form.
+export const displayName = z
+  .string()
+  .trim()
+  .min(1, 'Enter your name.')
+  .max(
+    DISPLAY_NAME_MAX_LENGTH,
+    `Use at most ${DISPLAY_NAME_MAX_LENGTH} characters.`,
+  )
+
 export const signUpSchema = z.object({
   email,
-  displayName: z
-    .string()
-    .trim()
-    .min(1, 'Enter your name.')
-    .max(
-      DISPLAY_NAME_MAX_LENGTH,
-      `Use at most ${DISPLAY_NAME_MAX_LENGTH} characters.`,
-    ),
+  displayName,
   password: z
     .string()
     .min(PASSWORD_MIN_LENGTH, `Use at least ${PASSWORD_MIN_LENGTH} characters.`)

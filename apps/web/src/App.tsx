@@ -5,6 +5,8 @@ import { useEffect } from 'react'
 import { RouterProvider } from 'react-router'
 
 import { restoreSession } from '@/features/auth/restore-session'
+import { AppToaster } from '@/features/settings/AppToaster'
+import { ThemeSync } from '@/features/settings/ThemeSync'
 import { queryClient } from '@/lib/query-client'
 import { router } from '@/router'
 
@@ -17,6 +19,8 @@ function App() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <ThemeSync />
+      <AppToaster />
       <RouterProvider router={router} />
     </QueryClientProvider>
   )

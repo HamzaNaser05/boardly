@@ -10,6 +10,7 @@ The tools, colors, font and components the Boardly frontend (`apps/web`) is buil
 | **shadcn/ui** | Ready-made components whose code is **copied into our repo** (`src/components/ui/`). We own and can change it. | Accessible components without writing them from scratch. |
 | **Radix UI** (`radix-ui`) | The behavior under shadcn: keyboard use, focus, screen readers. | NFR-UX-01 (WCAG 2.2 AA, visible keyboard focus). |
 | **lucide-react** | The icon set (e.g. the X in the dialog). | One consistent icon style. |
+| **sonner** | Toasts: small messages in the bottom-right corner after an action (see "Messages after an action" below). The shadcn "Sonner" component wraps it. | Feedback that does not move the page. |
 | **class-variance-authority** | Defines style variants, e.g. a button's `default`, `outline`, `destructive`. | Used inside each component. |
 | **clsx + tailwind-merge** | `cn()` in `src/lib/utils.ts` joins class names. When two Tailwind classes clash, the last wins. | Lets a page change a component with `className`. |
 | **Inter** (`@fontsource-variable/inter`) | The font, served by the app itself. | No request to Google, works offline. |
@@ -48,12 +49,13 @@ All are in `src/components/ui/`. Import them with the `@/` shortcut, e.g. `impor
 |---|---|---|
 | `Button` | `default`, `outline`, `secondary`, `ghost`, `destructive`, `link`; sizes `default` (40px high), `xs`, `sm`, `lg`, `icon` | Everywhere |
 | `Input`, `Textarea`, `Label` | Always pair a `Label` (with `htmlFor`) and a field | Forms, card modal |
-| `Select` | `SelectTrigger`, `SelectContent`, `SelectItem`, `SelectValue` | Settings (time zone, date format, sort) |
+| `Select` | `SelectTrigger`, `SelectContent`, `SelectItem`, `SelectValue` | Settings (theme, time zone, date format, sort), through `OptionSelect` in `src/features/settings/` |
 | `Card` | `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter` | Log-in form, dashboard boards, settings sections |
 | `Badge` | `default` (soft blue), `solid`, `warning`, `secondary`, `destructive`, `outline` | Roles (Owner, Admin, Editor, Viewer), due dates, "Not verified" |
 | `Avatar` | `AvatarFallback` with the initials | Members, presence (see the rule below) |
 | `Alert` | `AlertTitle`, `AlertDescription` | Banners, error messages |
 | `Dialog` | `DialogTrigger`, `DialogContent`, `DialogHeader`, `DialogTitle`, `DialogDescription`, `DialogFooter` | Card modal, confirmations |
+| `Toaster` (sonner) | `Toaster` is mounted once, in `App.tsx` (as `AppToaster`). Pages call `notifySuccess` and `notifyError` from `src/lib/notify.ts`. | "Saved" and server errors after an action |
 
 They are used by the real pages, for example the sign-up and log-in forms in `src/features/auth/`. Run `npm run dev` and open http://localhost:5173/login to see Input, Label, Button and Alert in use. There is no separate demo page: the other components appear on the pages that need them.
 
@@ -63,9 +65,18 @@ They are used by the real pages, for example the sign-up and log-in forms in `sr
 npx shadcn@latest add <name>
 ```
 
-Then, in the new file, change `import { cn } from "cn"` to `import { cn } from "@/lib/utils"` (the command adds a newer `cn` package that we do not use), run `npm run format`, and check the file for hard-coded colors. If `package.json` got a `cn` entry, run `npm uninstall cn`.
+Then, in the new file, change `import { cn } from "cn"` to `import { cn } from "@/lib/utils"` (the command adds a newer `cn` package that we do not use), run `npm run format`, and check the file for hard-coded colors. If `package.json` got a `cn` entry, run `npm uninstall cn`. The same for any other package the command adds that we do not use (for `sonner` it added `next-themes`, which we removed).
 
-Parts we may need later: dropdown menu, tooltip, sonner (toasts), skeleton (loading states, NFR-UX-03).
+Parts we may need later: dropdown menu, tooltip, skeleton (loading states, NFR-UX-03).
+
+## Messages after an action
+
+- **Toast** (`notifySuccess`, `notifyError` in `src/lib/notify.ts`) for the result of something the user did: "Name saved.", "Settings saved.", "Email sent. Check your inbox.", or a server error such as "Please wait a minute before asking for another email."
+  - A success toast goes away by itself.
+  - An error toast stays until the user closes it (it has a close button). The message is also its id, so the same error shown twice replaces itself and does not pile up.
+- **Under the field** for a rule the user must fix in a form ("Enter your name."). It stays visible while they fix it, and the field points to it (`aria-describedby`).
+- **In the page** (an `Alert`) for things that are part of the page: a failed load, or an error inside a form that has no field to point at (log-in, sign-up) or inside a dialog (log out).
+- The toast colors follow the app's theme: `AppToaster` passes the user's theme to the `Toaster`. In tests, `renderWithQuery` already includes a `Toaster`, and the test setup clears toasts after each test.
 
 ## Rules for building screens
 
@@ -92,7 +103,8 @@ Dark mode is on when `<html>` has the class `dark`.
 
 - `src/lib/theme.ts`: `applyTheme('light' | 'dark' | 'system')`.
 - `src/hooks/useTheme.ts`: call `useTheme(theme)` once near the top of the app. With `'system'` it also follows the device when the user changes it.
-- The value comes from the user's settings (FR-SET-02). Until then the app follows the default (light); `useTheme` is not called yet.
+- `src/features/settings/ThemeSync.tsx` is that one call (it sits in `App.tsx`). It reads the theme from the user's settings (FR-SET-02) and applies it as soon as they are loaded or saved. When nobody is logged in, the app follows the device (`'system'`).
+- Known: the settings come from the API after the page loads, so a user with the dark theme can see a short light flash on a reload.
 
 ## Not in the interface on purpose
 

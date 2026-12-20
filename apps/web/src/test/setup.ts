@@ -1,8 +1,21 @@
 // Runs before every test file (set in vite.config.ts).
 // Testing Library does not clean up the page between tests by itself here, so we do it.
 import { cleanup } from '@testing-library/react'
+import { toast } from 'sonner'
 import { afterEach } from 'vitest'
 
 afterEach(() => {
   cleanup()
+  // Toasts are kept outside the page, so one test's toast would show in the next test.
+  toast.dismiss()
 })
+
+// jsdom (the fake browser used by the page tests) lacks a few functions that Radix dropdowns
+// call. Empty versions are enough: the tests only need the dropdown to open and close.
+// The check keeps the tests that run without jsdom (no `window`) working.
+if (typeof window !== 'undefined') {
+  window.HTMLElement.prototype.hasPointerCapture = () => false
+  window.HTMLElement.prototype.setPointerCapture = () => undefined
+  window.HTMLElement.prototype.releasePointerCapture = () => undefined
+  window.HTMLElement.prototype.scrollIntoView = () => undefined
+}
