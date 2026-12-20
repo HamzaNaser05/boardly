@@ -112,4 +112,5 @@ Frontend (run inside `apps/web/`):
 - `npm run typecheck` — TypeScript
 - `npm run format:check` — Prettier (`npm run format` fixes the formatting)
 - `npm test` — Vitest unit tests (runs once)
+- `npm run generate:api` — regenerate `src/lib/api-types.ts` from the API (no running API needed; CI fails if the committed file is out of date)
 - `npm run build` — production build into `dist/`
