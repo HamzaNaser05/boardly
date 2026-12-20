@@ -59,6 +59,45 @@ All three are built-in: the seed creates them and they cannot be deleted. A Supe
 
 A Super Admin can do everything in this table on any board, and can also remove the Owner.
 
+## Permission keys
+
+The keys are one Python enum, `PermissionKey` in `apps/api/app/core/permissions.py`, with a description for each. The built-in groups are defined in `apps/api/app/core/builtin_groups.py`. Both are copied into the database by the seed (below).
+
+| Key | Allows |
+|---|---|
+| `board.create` | Create boards |
+| `board.view` | View a board with its lists, cards and comments |
+| `board.update` | Edit a board's title and description |
+| `board.delete` | Delete a board |
+| `member.manage` | Invite members as Editor or Viewer, change roles, remove members |
+| `member.manage_admins` | Add, demote or remove Admins |
+| `list.create` / `list.update` / `list.delete` | Add, rename and reorder, delete lists |
+| `card.create` / `card.update` / `card.delete` | Add; edit, move, assign and set the due date; delete cards |
+| `comment.create` | Comment on cards |
+| `comment.update_own` / `comment.delete_own` | Edit or delete your own comments |
+| `comment.delete_any` | Delete anyone's comment |
+| `user.view` / `user.update` / `user.delete` | View, edit, delete or deactivate any user |
+| `group.view` / `group.create` / `group.update` / `group.delete` | View, create, change, delete custom system groups |
+| `group.assign` | Give system groups to users and take them away |
+| `activity.read` | Read the admin activity log |
+
+How the groups use them:
+
+- **Super Admin:** every key.
+- **Auditor:** `board.view`, `user.view`, `group.view`, `activity.read`. A system group counts on every board, so `board.view` lets an Auditor open any board. It has no key that creates, changes or deletes anything.
+- **User:** `board.create` only. Changing your own name and settings needs a log-in, not a key.
+- **Owner, Admin, Editor, Viewer:** the board table above. Each one has everything the one below it has.
+
+## The seed
+
+`seed_permissions` (in `apps/api/app/services/permission_seed.py`) makes the database match the code. It runs when the API starts, and by hand with `uv run python -m scripts.seed` inside `apps/api/`. It is safe to run again and again.
+
+- It adds a `permissions` row for every key, and the seven built-in groups (`is_builtin = true`).
+- The code is the source of truth for built-in groups: each one ends up with exactly the permissions in `builtin_groups.py`, so a permission added or taken away in the code reaches the database on the next start.
+- It never deletes a permission row or a group. A key removed from the code stays in the table, unused. Custom groups are not touched.
+- It gives the User group to every account that does not have it (accounts made before the groups existed). New accounts get it at sign-up, in the same transaction.
+- A database lock makes two API containers starting together take turns.
+
 ## Worked example
 
 | user | group | board_id |

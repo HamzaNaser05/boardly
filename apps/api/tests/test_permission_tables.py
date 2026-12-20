@@ -83,6 +83,17 @@ async def count(session: AsyncSession, table: type[object]) -> int:
     return await session.scalar(select(func.count()).select_from(table)) or 0
 
 
+@pytest.fixture(autouse=True)
+async def empty_permission_tables(db_session: AsyncSession) -> None:
+    """Start every test with no permissions and no groups.
+
+    The test database already holds the seeded ones. We delete them inside the test's own
+    transaction, which is rolled back at the end, so the seed is back for the next test.
+    """
+    await db_session.execute(delete(PermissionGroup))
+    await db_session.execute(delete(Permission))
+
+
 # --- permissions -----------------------------------------------------------------------
 
 
