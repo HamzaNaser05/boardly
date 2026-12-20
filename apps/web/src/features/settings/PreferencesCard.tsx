@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { LoadingPlaceholder } from '@/components/LoadingPlaceholder'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -13,6 +14,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
 import { authErrorMessage } from '@/features/auth/auth-errors'
 import { notifyError, notifySuccess } from '@/lib/notify'
 
@@ -54,9 +56,7 @@ export function PreferencesCard() {
         <CardDescription>How Boardly looks and shows dates.</CardDescription>
       </CardHeader>
       <CardContent>
-        {isPending && (
-          <p className="text-sm text-muted-foreground">Loading...</p>
-        )}
+        {isPending && <PreferencesSkeleton />}
         {error && (
           <Alert variant="destructive">
             <AlertDescription>{authErrorMessage(error)}</AlertDescription>
@@ -66,6 +66,22 @@ export function PreferencesCard() {
         {settings && <PreferencesForm saved={settings} />}
       </CardContent>
     </Card>
+  )
+}
+
+// The same shape as the form below (four labels with dropdowns and the Save button), so the
+// card does not change size when the settings arrive.
+function PreferencesSkeleton() {
+  return (
+    <LoadingPlaceholder>
+      {SETTING_KEYS.map((key) => (
+        <div key={key} className="space-y-2">
+          <Skeleton className="h-3.5 w-20" />
+          <Skeleton className="h-9 w-full sm:w-80" />
+        </div>
+      ))}
+      <Skeleton className="h-10 w-16" />
+    </LoadingPlaceholder>
   )
 }
 

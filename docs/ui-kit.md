@@ -56,6 +56,7 @@ All are in `src/components/ui/`. Import them with the `@/` shortcut, e.g. `impor
 | `Alert` | `AlertTitle`, `AlertDescription` | Banners, error messages |
 | `Dialog` | `DialogTrigger`, `DialogContent`, `DialogHeader`, `DialogTitle`, `DialogDescription`, `DialogFooter` | Card modal, confirmations |
 | `Toaster` (sonner) | `Toaster` is mounted once, in `App.tsx` (as `AppToaster`). Pages call `notifySuccess` and `notifyError` from `src/lib/notify.ts`. | "Saved" and server errors after an action |
+| `Skeleton` | A grey pulsing block. Wrap the blocks in `LoadingPlaceholder` (`src/components/`), which adds `role="status"` and the words "Loading..." for screen readers | Placeholders while data loads (Settings cards; the dashboard and board next) |
 
 They are used by the real pages, for example the sign-up and log-in forms in `src/features/auth/`. Run `npm run dev` and open http://localhost:5173/login to see Input, Label, Button and Alert in use. There is no separate demo page: the other components appear on the pages that need them.
 
@@ -67,7 +68,14 @@ npx shadcn@latest add <name>
 
 Then, in the new file, change `import { cn } from "cn"` to `import { cn } from "@/lib/utils"` (the command adds a newer `cn` package that we do not use), run `npm run format`, and check the file for hard-coded colors. If `package.json` got a `cn` entry, run `npm uninstall cn`. The same for any other package the command adds that we do not use (for `sonner` it added `next-themes`, which we removed).
 
-Parts we may need later: dropdown menu, tooltip, skeleton (loading states, NFR-UX-03).
+Parts we may need later: dropdown menu, tooltip.
+
+## Loading states
+
+- While data loads, show a **skeleton** with the **same shape and size** as the finished content, so nothing on the page jumps when the data arrives (NFR-UX-03). Example: `ProfileSkeleton` and `PreferencesSkeleton` in `src/features/settings/`, built from `Skeleton` blocks inside `LoadingPlaceholder`.
+- Take the heights from the real components (input 40 px, dropdown 36 px, button 40 px, label 14 px) and check in the browser that the loading and loaded heights match.
+- Where the finished size depends on the data (the Account card is taller for a user who is not verified), the skeleton matches the common case.
+- A page-wide wait (the app is checking the session) uses `LoadingScreen` instead.
 
 ## Messages after an action
 

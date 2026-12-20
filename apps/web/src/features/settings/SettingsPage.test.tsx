@@ -50,6 +50,49 @@ beforeEach(() => {
   )
 })
 
+describe('SettingsPage while loading', () => {
+  it('shows a placeholder in each card, and the real content when the data arrives', async () => {
+    // Both answers wait until the test lets them go, so the loading state can be looked at.
+    let release = () => {}
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    server.use(
+      http.get('/api/v1/users/me', async () => {
+        await gate
+        return HttpResponse.json({
+          id: '2f9a2867-5383-416d-bbb1-4cc38ec66550',
+          email: 'hamza@example.com',
+          display_name: 'Hamza Naser',
+          is_verified: true,
+          created_at: '2026-12-20T09:00:00Z',
+        })
+      }),
+      http.get('/api/v1/users/me/settings', async () => {
+        await gate
+        return HttpResponse.json({
+          theme: 'system',
+          time_zone: 'UTC',
+          date_format: 'DD/MM/YYYY',
+          dashboard_sort: 'last_activity',
+        })
+      }),
+    )
+    renderPage(<SettingsPage />, '/settings')
+
+    // Account, Profile and Preferences each have one. The page frame is already there.
+    expect(screen.getAllByRole('status')).toHaveLength(3)
+    expect(screen.getByRole('heading', { name: 'Settings' })).toBeTruthy()
+    expect(screen.queryByLabelText('Display name')).toBeNull()
+
+    release()
+
+    expect(await screen.findByLabelText('Display name')).toBeTruthy()
+    expect(await screen.findByRole('combobox', { name: 'Theme' })).toBeTruthy()
+    expect(screen.queryAllByRole('status')).toHaveLength(0)
+  })
+})
+
 describe('SettingsPage account section', () => {
   it('shows the details and the "Verify account" button when not verified', async () => {
     answerUser(false)

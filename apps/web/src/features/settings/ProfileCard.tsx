@@ -6,6 +6,7 @@ import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { LoadingPlaceholder } from '@/components/LoadingPlaceholder'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -14,6 +15,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
 import { authErrorMessage } from '@/features/auth/auth-errors'
 import { displayName } from '@/features/auth/auth-schemas'
 import { FormField } from '@/features/auth/FormField'
@@ -41,9 +43,7 @@ export function ProfileCard() {
         </CardDescription>
       </CardHeader>
       <CardContent>
-        {isPending && (
-          <p className="text-sm text-muted-foreground">Loading...</p>
-        )}
+        {isPending && <ProfileSkeleton />}
         {error && (
           <Alert variant="destructive">
             <AlertDescription>{authErrorMessage(error)}</AlertDescription>
@@ -52,6 +52,20 @@ export function ProfileCard() {
         {user && <ProfileForm user={user} />}
       </CardContent>
     </Card>
+  )
+}
+
+// The same shape as the form below (a label, a field and the Save button), so the card
+// does not change size when the name arrives.
+function ProfileSkeleton() {
+  return (
+    <LoadingPlaceholder>
+      <div className="space-y-2">
+        <Skeleton className="h-3.5 w-24" />
+        <Skeleton className="h-10 w-full" />
+      </div>
+      <Skeleton className="h-10 w-16" />
+    </LoadingPlaceholder>
   )
 }
 
