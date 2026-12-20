@@ -115,6 +115,13 @@ In the backend, services raise the classes from `app/core/errors.py`, e.g. `rais
 
 The health endpoints (`/health/live`, `/health/ready`) are the exception: they return a status report, not an error.
 
+## Frontend client
+
+- The frontend calls `/api/v1/...` on its own address. While developing, the Vite dev server forwards `/api` to the API (port 8000), so the browser sees one address and sends the refresh cookie.
+- `apps/web/src/lib/api-client.ts` is the only place that calls the API. It adds the `Authorization: Bearer` header and turns every failure into an `ApiError` with `status`, `code`, `message`, `details` and `requestId` (from the error format above). If the server cannot be reached, the code is `network_error` and the status is 0. If the answer is not in our error format (for example a 502 from the proxy), the code is `unknown_error`.
+- The access token is kept in memory only (`apps/web/src/lib/access-token.ts`), never in localStorage.
+- TypeScript types come from the API's OpenAPI schema (`GET /openapi.json`): run `npm run generate:api` in `apps/web` with the API running, and commit `src/lib/api-types.ts` (NFR-MNT-03).
+
 ## Request ID
 
 - Every response has an `X-Request-ID` header.

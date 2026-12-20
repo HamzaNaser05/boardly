@@ -1,9 +1,17 @@
-// The app's root component. For now it only shows the UI kit demo page.
-// Routing and the real pages come next (PR 10 and PR 11).
-import { UiDemoPage } from '@/features/ui-demo/UiDemoPage'
+// The app's root component: gives every page the server data tools (TanStack Query)
+// and the router, which picks the page from the address.
+import { QueryClientProvider } from '@tanstack/react-query'
+import { RouterProvider } from 'react-router'
+
+import { queryClient } from '@/lib/query-client'
+import { router } from '@/router'
 
 function App() {
-  return <UiDemoPage />
+  return (
+    <QueryClientProvider client={queryClient}>
+      <RouterProvider router={router} />
+    </QueryClientProvider>
+  )
 }
 
 export default App

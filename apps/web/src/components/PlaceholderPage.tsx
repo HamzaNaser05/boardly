@@ -1,0 +1,15 @@
+// An empty page that says what will come here. Used until the real pages exist.
+export function PlaceholderPage({
+  title,
+  note,
+}: {
+  title: string
+  note: string
+}) {
+  return (
+    <main className="mx-auto max-w-xl space-y-2 px-6 py-16">
+      <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
+      <p className="text-muted-foreground">{note}</p>
+    </main>
+  )
+}
