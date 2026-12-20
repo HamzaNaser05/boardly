@@ -122,6 +122,8 @@ The health endpoints (`/health/live`, `/health/ready`) are the exception: they r
 - The access token is kept in memory only (`apps/web/src/lib/access-token.ts`), never in localStorage.
 - TypeScript types come from the API's OpenAPI schema (`GET /openapi.json`): run `npm run generate:api` in `apps/web` with the API running, and commit `src/lib/api-types.ts` (NFR-MNT-03).
 - `src/lib/api-client.test.ts` tests `apiFetch` with a fake `fetch`: the token header, JSON body, 204, our error shape, a non-standard error body, a network failure and a cancelled request.
+- The sign-up and log-in pages (`apps/web/src/features/auth/`) call `POST /auth/sign-up` and `POST /auth/login`. Sign-up does not log the user in, so the page logs in right after with the same details. The access token goes into memory and the page opens `/boards`. The forms check the same limits as the API (email format, password 8 to 128 characters, display name up to 100) before sending, and the API checks again.
+- Page tests use MSW (`src/test/server.ts`) as a fake API: each test says what the "API" answers, and a request nobody planned for fails the test.
 
 ## Request ID
 
