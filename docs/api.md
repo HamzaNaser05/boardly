@@ -121,6 +121,7 @@ The health endpoints (`/health/live`, `/health/ready`) are the exception: they r
 - `apps/web/src/lib/api-client.ts` is the only place that calls the API. It adds the `Authorization: Bearer` header and turns every failure into an `ApiError` with `status`, `code`, `message`, `details` and `requestId` (from the error format above). If the server cannot be reached, the code is `network_error` and the status is 0. If the answer is not in our error format (for example a 502 from the proxy), the code is `unknown_error`.
 - The access token is kept in memory only (`apps/web/src/lib/access-token.ts`), never in localStorage.
 - TypeScript types come from the API's OpenAPI schema (`GET /openapi.json`): run `npm run generate:api` in `apps/web` with the API running, and commit `src/lib/api-types.ts` (NFR-MNT-03).
+- `src/lib/api-client.test.ts` tests `apiFetch` with a fake `fetch`: the token header, JSON body, 204, our error shape, a non-standard error body, a network failure and a cancelled request.
 
 ## Request ID
 

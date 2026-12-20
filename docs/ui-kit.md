@@ -84,7 +84,7 @@ Users are shown as a circle with their initials. There are no photo avatars.
 - Two or more words: the first letter of the first name and the first letter of the last name, in capitals. "Hamza Naser" becomes **HN**.
 - One word: its first and last letter, in capitals. "Sara" becomes **SA**.
 
-This is built by one small helper function, written together with its tests when the avatar is first used.
+This is built by one small helper, `getInitials(displayName)` in `src/lib/initials.ts`, with its tests in `src/lib/initials.test.ts`. A one-letter name gives the letter twice ("A" becomes AA), and an empty name gives no letters.
 
 ## Dark mode
 
