@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { setAccessToken } from '@/lib/access-token'
 import { ApiError, apiFetch } from '@/lib/api-client'
+import {
+  endSession,
+  getAccessToken,
+  startSession,
+  useSessionStore,
+} from '@/lib/session-store'
 
 // A fake fetch: no real server is called. Each test says what the "server" answers.
 const fetchMock = vi.fn<typeof fetch>()
@@ -11,6 +16,12 @@ function jsonResponse(body: unknown, status = 200): Response {
     status,
     headers: { 'Content-Type': 'application/json' },
   })
+}
+
+// fetch accepts a string, a URL or a Request. apiFetch always sends a string.
+function urlOf(input: Parameters<typeof fetch>[0]): string {
+  if (typeof input === 'string') return input
+  return input instanceof URL ? input.href : input.url
 }
 
 // Runs apiFetch and returns the error it throws (fails the test if it does not throw).
@@ -25,7 +36,7 @@ async function catchError(promise: Promise<unknown>): Promise<unknown> {
 
 beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock)
-  setAccessToken(null)
+  endSession()
 })
 
 afterEach(() => {
@@ -45,7 +56,7 @@ describe('apiFetch: requests', () => {
   })
 
   it('sends the access token as a Bearer header', async () => {
-    setAccessToken('abc123')
+    startSession('abc123')
     fetchMock.mockResolvedValue(jsonResponse({}))
 
     await apiFetch('/users/me')
@@ -192,5 +203,187 @@ describe('apiFetch: errors', () => {
 
     expect(error).toBe(abortError)
     expect(error).not.toBeInstanceOf(ApiError)
+  })
+})
+
+describe('apiFetch: renewing an expired access token', () => {
+  const ME = '/api/v1/users/me'
+  const REFRESH = '/api/v1/auth/refresh'
+
+  function errorResponse(code: string, status: number): Response {
+    return jsonResponse(
+      { error: { code, message: 'Message.', details: null, request_id: 'r' } },
+      status,
+    )
+  }
+
+  function newToken(token: string): Response {
+    return jsonResponse({
+      access_token: token,
+      token_type: 'bearer',
+      expires_in: 900,
+    })
+  }
+
+  // Which URLs were called, in order.
+  function calledUrls(): string[] {
+    return fetchMock.mock.calls.map(([url]) => urlOf(url))
+  }
+
+  function bearerOf(callIndex: number): string | null {
+    const headers = new Headers(fetchMock.mock.calls[callIndex]?.[1]?.headers)
+    return headers.get('Authorization')
+  }
+
+  it('gets a new token and repeats the request once', async () => {
+    startSession('old')
+    let meCalls = 0
+    fetchMock.mockImplementation((url) => {
+      if (urlOf(url) === REFRESH) return Promise.resolve(newToken('new'))
+      meCalls += 1
+      return Promise.resolve(
+        meCalls === 1
+          ? errorResponse('unauthorized', 401)
+          : jsonResponse({ name: 'Hamza' }),
+      )
+    })
+
+    const data = await apiFetch('/users/me')
+
+    expect(data).toEqual({ name: 'Hamza' })
+    expect(calledUrls()).toEqual([ME, REFRESH, ME])
+    expect(bearerOf(0)).toBe('Bearer old')
+    expect(bearerOf(2)).toBe('Bearer new')
+    expect(getAccessToken()).toBe('new')
+  })
+
+  it('sends only one refresh when many requests expire together', async () => {
+    startSession('old')
+    fetchMock.mockImplementation((url, init) => {
+      if (urlOf(url) === REFRESH) return Promise.resolve(newToken('new'))
+      const bearer = new Headers(init?.headers).get('Authorization')
+      return Promise.resolve(
+        bearer === 'Bearer old'
+          ? errorResponse('unauthorized', 401)
+          : jsonResponse({ ok: true }),
+      )
+    })
+
+    const results = await Promise.all([
+      apiFetch('/users/me'),
+      apiFetch('/users/me/settings'),
+      apiFetch('/users/me'),
+    ])
+
+    expect(results).toEqual([{ ok: true }, { ok: true }, { ok: true }])
+    expect(calledUrls().filter((url) => url === REFRESH)).toHaveLength(1)
+  })
+
+  it('only repeats the request when another one already renewed the token', async () => {
+    startSession('old')
+    let meCalls = 0
+    fetchMock.mockImplementation(() => {
+      meCalls += 1
+      if (meCalls === 1) {
+        // While this request was on its way, another one got a new token.
+        startSession('newer')
+        return Promise.resolve(errorResponse('unauthorized', 401))
+      }
+      return Promise.resolve(jsonResponse({ ok: true }))
+    })
+
+    await apiFetch('/users/me')
+
+    expect(calledUrls()).toEqual([ME, ME])
+    expect(bearerOf(1)).toBe('Bearer newer')
+  })
+
+  it('ends the session and throws the first error when the refresh is refused', async () => {
+    startSession('old')
+    // Both the request and the refresh are refused.
+    fetchMock.mockImplementation(() =>
+      Promise.resolve(errorResponse('unauthorized', 401)),
+    )
+
+    const error = await catchError(apiFetch('/users/me'))
+
+    expect(error).toMatchObject({ status: 401, code: 'unauthorized' })
+    expect(calledUrls()).toEqual([ME, REFRESH])
+    expect(useSessionStore.getState().status).toBe('logged-out')
+    expect(getAccessToken()).toBeNull()
+  })
+
+  it('keeps the session when the server cannot be reached during the refresh', async () => {
+    startSession('old')
+    fetchMock.mockImplementation((url) =>
+      urlOf(url) === REFRESH
+        ? Promise.reject(new TypeError('Failed to fetch'))
+        : Promise.resolve(errorResponse('unauthorized', 401)),
+    )
+
+    const error = await catchError(apiFetch('/users/me'))
+
+    expect(error).toMatchObject({ status: 0, code: 'network_error' })
+    // We do not know that the session is over, so the user is not thrown out.
+    expect(useSessionStore.getState().status).toBe('logged-in')
+    expect(getAccessToken()).toBe('old')
+  })
+
+  it('does not loop when the repeated request is refused again', async () => {
+    startSession('old')
+    fetchMock.mockImplementation((url) =>
+      Promise.resolve(
+        urlOf(url) === REFRESH
+          ? newToken('new')
+          : errorResponse('unauthorized', 401),
+      ),
+    )
+
+    const error = await catchError(apiFetch('/users/me'))
+
+    expect(error).toMatchObject({ status: 401, code: 'unauthorized' })
+    expect(calledUrls()).toEqual([ME, REFRESH, ME])
+  })
+
+  it('also renews for the auth calls that need a logged-in user', async () => {
+    startSession('old')
+    let calls = 0
+    fetchMock.mockImplementation((url) => {
+      if (urlOf(url) === REFRESH) return Promise.resolve(newToken('new'))
+      calls += 1
+      return Promise.resolve(
+        calls === 1
+          ? errorResponse('unauthorized', 401)
+          : new Response(null, { status: 204 }),
+      )
+    })
+
+    await apiFetch('/auth/send-verification-email', { method: 'POST' })
+
+    expect(calledUrls()).toEqual([
+      '/api/v1/auth/send-verification-email',
+      REFRESH,
+      '/api/v1/auth/send-verification-email',
+    ])
+  })
+
+  it('does not refresh for a wrong password', async () => {
+    startSession('old')
+    fetchMock.mockResolvedValue(errorResponse('invalid_credentials', 401))
+
+    const error = await catchError(
+      apiFetch('/auth/login', { method: 'POST', body: {} }),
+    )
+
+    expect(error).toMatchObject({ code: 'invalid_credentials' })
+    expect(calledUrls()).toEqual(['/api/v1/auth/login'])
+  })
+
+  it('does not refresh when nobody is logged in', async () => {
+    fetchMock.mockResolvedValue(errorResponse('unauthorized', 401))
+
+    await catchError(apiFetch('/users/me'))
+
+    expect(calledUrls()).toEqual([ME])
   })
 })

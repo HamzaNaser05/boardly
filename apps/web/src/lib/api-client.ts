@@ -3,11 +3,18 @@
 // - Adds the access token to every request.
 // - Turns every failure into an ApiError, so a page handles one kind of error.
 //   The API's own error body is described in docs/api.md.
+// - When the access token has expired (401), gets a new one with the refresh cookie and
+//   repeats the request once (FR-AUTH-04).
 
-import { getAccessToken } from '@/lib/access-token'
+import type { components } from '@/lib/api-types'
+import { endSession, getAccessToken, startSession } from '@/lib/session-store'
 
 // Every feature endpoint starts with this (Vite forwards it to the API while developing).
 const API_PREFIX = '/api/v1'
+
+const HTTP_NO_CONTENT = 204
+const HTTP_UNAUTHORIZED = 401
+const HTTP_FORBIDDEN = 403
 
 const NETWORK_ERROR_MESSAGE =
   'Cannot reach the server. Check your connection and try again.'
@@ -76,7 +83,8 @@ function errorFromResponse(status: number, data: unknown): ApiError {
   })
 }
 
-export async function apiFetch<T>(
+// One try: sends the request and returns the answer, or throws an ApiError.
+async function request<T>(
   path: string,
   options: RequestOptions = {},
 ): Promise<T> {
@@ -106,10 +114,74 @@ export async function apiFetch<T>(
   }
 
   // 204 means "done, nothing to send back" (log-out, verify email, ...).
-  if (response.status === 204) return undefined as T
+  if (response.status === HTTP_NO_CONTENT) return undefined as T
 
   // If the body is not JSON, data stays null.
   const data: unknown = await response.json().catch(() => null)
   if (!response.ok) throw errorFromResponse(response.status, data)
   return data as T
+}
+
+// The refresh token is in the cookie, so the browser sends it by itself.
+// Returns true if we got a new access token, and false if the API refused (the session is over).
+// Any other failure (server down, no network) is thrown: the session may still be good.
+async function requestNewToken(): Promise<boolean> {
+  try {
+    const token = await request<components['schemas']['TokenRead']>(
+      '/auth/refresh',
+      { method: 'POST' },
+    )
+    startSession(token.access_token)
+    return true
+  } catch (error) {
+    const isRefused =
+      error instanceof ApiError &&
+      (error.status === HTTP_UNAUTHORIZED || error.status === HTTP_FORBIDDEN)
+    if (!isRefused) throw error
+    endSession()
+    return false
+  }
+}
+
+// Each refresh token works only once, and using one a second time makes the API log the
+// user out everywhere. So only one refresh runs at a time: everyone who needs it waits for
+// the same one.
+let refreshInProgress: Promise<boolean> | null = null
+
+export function refreshSession(): Promise<boolean> {
+  refreshInProgress ??= requestNewToken().finally(() => {
+    refreshInProgress = null
+  })
+  return refreshInProgress
+}
+
+// Only a 401 "unauthorized" means the access token is missing, wrong or expired, so only that
+// is worth a refresh. A wrong password at log-in is a different code (invalid_credentials).
+function isExpiredToken(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    error.status === HTTP_UNAUTHORIZED &&
+    error.code === 'unauthorized'
+  )
+}
+
+export async function apiFetch<T>(
+  path: string,
+  options: RequestOptions = {},
+): Promise<T> {
+  const tokenUsed = getAccessToken()
+  try {
+    return await request<T>(path, options)
+  } catch (error) {
+    // Not logged in at all: there is nothing to renew.
+    if (tokenUsed === null || !isExpiredToken(error)) throw error
+
+    // Another request may have renewed the token while this one was on its way.
+    // Then we only repeat. Otherwise we renew first.
+    if (getAccessToken() === tokenUsed) {
+      const renewed = await refreshSession()
+      if (!renewed) throw error
+    }
+    return request<T>(path, options)
+  }
 }

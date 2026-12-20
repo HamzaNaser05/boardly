@@ -4,8 +4,9 @@ import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 
-import { getAccessToken, setAccessToken } from '@/lib/access-token'
+import { getAccessToken } from '@/lib/session-store'
 import { renderPage } from '@/test/render'
+import { resetSession } from '@/test/session'
 import { server, startFakeApi } from '@/test/server'
 
 import { SignUpPage } from './SignUpPage'
@@ -13,7 +14,7 @@ import { SignUpPage } from './SignUpPage'
 startFakeApi()
 
 beforeEach(() => {
-  setAccessToken(null)
+  resetSession()
 })
 
 const USER = {

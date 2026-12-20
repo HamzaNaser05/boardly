@@ -18,3 +18,8 @@ export function signUp(body: SignUpBody): Promise<User> {
 export function logIn(body: LogInBody): Promise<Token> {
   return apiFetch<Token>('/auth/login', { method: 'POST', body })
 }
+
+// POST /auth/logout: the API revokes the refresh token and deletes the cookie. Answers 204.
+export function logOut(): Promise<void> {
+  return apiFetch<void>('/auth/logout', { method: 'POST' })
+}
