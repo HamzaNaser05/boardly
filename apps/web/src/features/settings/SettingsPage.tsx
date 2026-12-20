@@ -3,6 +3,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { LoadingPlaceholder } from '@/components/LoadingPlaceholder'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -12,6 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
 import { sendVerificationEmail } from '@/features/auth/auth-api'
 import { authErrorMessage } from '@/features/auth/auth-errors'
 import {
@@ -25,6 +27,16 @@ import { PreferencesCard } from './PreferencesCard'
 import { ProfileCard } from './ProfileCard'
 
 const ALREADY_VERIFIED_CODE = 'already_verified'
+
+// The two lines (email and status) that the card shows once the user has loaded.
+function AccountSkeleton() {
+  return (
+    <LoadingPlaceholder className="space-y-2">
+      <Skeleton className="h-5 w-64" />
+      <Skeleton className="h-5 w-32" />
+    </LoadingPlaceholder>
+  )
+}
 
 export function SettingsPage() {
   const queryClient = useQueryClient()
@@ -57,9 +69,7 @@ export function SettingsPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          {isPending && (
-            <p className="text-sm text-muted-foreground">Loading...</p>
-          )}
+          {isPending && <AccountSkeleton />}
           {error && (
             <Alert variant="destructive">
               <AlertDescription>{authErrorMessage(error)}</AlertDescription>
