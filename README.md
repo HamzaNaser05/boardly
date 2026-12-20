@@ -57,7 +57,7 @@ npm ci          # install the libraries
 npm run dev     # start the app on http://localhost:5173
 ```
 
-Run the checks with `npm run lint`, `npm run typecheck`, `npm run format:check` and `npm run build`.
+Run the checks with `npm run lint`, `npm run typecheck`, `npm run format:check`, `npm test` (Vitest) and `npm run build`.
 
 The app calls the API at `/api/...` on its own address, and the dev server forwards it to the API on http://localhost:8000. So start the API too, as described above.
 
