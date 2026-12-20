@@ -8,6 +8,7 @@ import { PublicOnly, RequireAuth } from '@/features/auth/RouteGuards'
 import { SignUpPage } from '@/features/auth/SignUpPage'
 import { VerifyEmailPage } from '@/features/auth/VerifyEmailPage'
 import { BoardsPage } from '@/features/boards/BoardsPage'
+import { SettingsPage } from '@/features/settings/SettingsPage'
 
 export const router = createBrowserRouter([
   { path: '/', element: <Navigate to="/boards" replace /> },
@@ -27,7 +28,10 @@ export const router = createBrowserRouter([
     children: [
       {
         element: <AppLayout />,
-        children: [{ path: '/boards', element: <BoardsPage /> }],
+        children: [
+          { path: '/boards', element: <BoardsPage /> },
+          { path: '/settings', element: <SettingsPage /> },
+        ],
       },
     ],
   },
