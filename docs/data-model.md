@@ -89,6 +89,10 @@ Email verification tokens are not a table: they live in Redis with a 24-hour exp
 
 Constraints: unique `(user_id, board_id)` when `board_id` is set (one role per board); unique `(user_id, group_id)` when `board_id` is null.
 
+**Build order:** the `boards` table is created in M3, after these tables (M2). Until then `user_group_assignments.board_id` is a plain nullable column without the foreign key. The migration that creates `boards` adds the foreign key (`boards.id`, `ON DELETE CASCADE`), so the finished schema matches this page.
+
+Other delete rules: deleting a user deletes their assignments; `created_by` and `granted_by` become null when that user is deleted; a group that somebody still holds cannot be deleted (`RESTRICT`); deleting a group or a permission deletes its rows in `permission_group_permissions`.
+
 The group's scope must match: board groups need a `board_id`, system groups must not have one. The scope is stored in `permission_groups`, and a database `CHECK` can only see one row of one table, so this rule is checked in the service layer before saving. Tests cover both wrong cases.
 
 ### Boards
