@@ -53,3 +53,49 @@ jobs:
 
       - name: Build
         run: npm run build
+
+  # NFR-MNT-03: the committed TypeScript types must match what the API describes now.
+  # If someone changes the API and forgets "npm run generate:api", this job fails.
+  api-types:
+    name: api types are up to date
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          working-directory: apps/api
+          enable-cache: true
+          cache-dependency-glob: apps/api/uv.lock
+
+      - name: Install Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+
+      - name: Install API libraries
+        working-directory: apps/api
+        run: uv sync --locked
+
+      - name: Install web libraries
+        working-directory: apps/web
+        run: npm ci
+
+      # Same command a developer runs: the script prints the schema, openapi-typescript
+      # turns it into src/lib/api-types.ts.
+      - name: Generate the types again
+        working-directory: apps/web
+        run: npm run generate:api
+
+      # Fails if the file we just generated differs from the one in the pull request.
+      - name: Check that nothing changed
+        run: |
+          git diff --exit-code -- apps/web/src/lib/api-types.ts || {
+            echo "::error::apps/web/src/lib/api-types.ts is out of date. Run 'npm run generate:api' in apps/web and commit the result."
+            exit 1
+          }
