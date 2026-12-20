@@ -55,7 +55,7 @@ All are in `src/components/ui/`. Import them with the `@/` shortcut, e.g. `impor
 | `Alert` | `AlertTitle`, `AlertDescription` | Banners, error messages |
 | `Dialog` | `DialogTrigger`, `DialogContent`, `DialogHeader`, `DialogTitle`, `DialogDescription`, `DialogFooter` | Card modal, confirmations |
 
-To see them all in light and dark mode, run `npm run dev` and open http://localhost:5173. The temporary page `src/features/ui-demo/UiDemoPage.tsx` shows each one (it is removed when the real pages arrive).
+They are used by the real pages, for example the sign-up and log-in forms in `src/features/auth/`. Run `npm run dev` and open http://localhost:5173/login to see Input, Label, Button and Alert in use. There is no separate demo page: the other components appear on the pages that need them.
 
 ### Add another component
 
@@ -92,7 +92,7 @@ Dark mode is on when `<html>` has the class `dark`.
 
 - `src/lib/theme.ts`: `applyTheme('light' | 'dark' | 'system')`.
 - `src/hooks/useTheme.ts`: call `useTheme(theme)` once near the top of the app. With `'system'` it also follows the device when the user changes it.
-- The value comes from the user's settings (FR-SET-02). Until then the demo page keeps it in local state.
+- The value comes from the user's settings (FR-SET-02). Until then the app follows the default (light); `useTheme` is not called yet.
 
 ## Not in the interface on purpose
 

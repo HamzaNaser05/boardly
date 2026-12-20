@@ -111,4 +111,5 @@ Frontend (run inside `apps/web/`):
 - `npm run lint` — ESLint
 - `npm run typecheck` — TypeScript
 - `npm run format:check` — Prettier (`npm run format` fixes the formatting)
+- `npm test` — Vitest unit tests (runs once)
 - `npm run build` — production build into `dist/`
