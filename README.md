@@ -59,6 +59,16 @@ npm run dev     # start the app on http://localhost:5173
 
 Run the checks with `npm run lint`, `npm run typecheck`, `npm run format:check` and `npm run build`.
 
+The app calls the API at `/api/...` on its own address, and the dev server forwards it to the API on http://localhost:8000. So start the API too, as described above.
+
+The TypeScript types for the API are generated from its OpenAPI schema into `src/lib/api-types.ts`. After you change an endpoint or a schema in the API, start the API and run:
+
+```bash
+npm run generate:api
+```
+
+Commit the changed file with the API change.
+
 ### Emails
 
 By default every email goes to **Mailpit** and stays on your computer: open http://localhost:8025 to read it. To send real emails through Gmail, follow the comments in `.env` (you need a Gmail App Password). See [ADR 0014](docs/adr/0014-email-mailpit-and-gmail.md).
