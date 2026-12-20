@@ -29,7 +29,7 @@ Boardly is a Trello-style Kanban app (boards → lists → cards) where every ch
 | Data | PostgreSQL 16, Redis (cache, rate limits, pub/sub for live events, verification tokens) |
 | Realtime | WebSockets in FastAPI + Redis pub/sub |
 | Frontend | npm, Vite, React, TypeScript (strict; 6.0 until typescript-eslint supports 7), React Router, TanStack Query (server state), Zustand (client state), react-hook-form + zod, dnd-kit |
-| UI kit | Tailwind + shadcn/ui (to confirm with Hamza before setting up) |
+| UI kit | Tailwind v4 + shadcn/ui (Radix, lucide-react icons, sonner toasts, Inter font); see ADR 0015 and `docs/ui-kit.md` |
 | Tooling | uv, ruff, mypy, pytest, httpx (test client); ESLint, Prettier, Vitest, MSW, Playwright; openapi-typescript (frontend types from the API's OpenAPI schema); gitleaks (secret scanning in CI) |
 | Local dev | docker compose: postgres, redis, mailpit (catches emails locally). **This is the only target for now.** |
 | Email | SMTP, chosen by `.env` (ADR 0014): Mailpit by default (tests, CI, fresh clones); Gmail with an App Password for real inboxes. Tests must never send real emails. |

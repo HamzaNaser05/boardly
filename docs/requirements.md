@@ -76,7 +76,7 @@ There are 69 functional requirements across 9 areas. 54 are Must: the capstone s
 | FR-AUTH-09 | Opening the link marks the account verified and records when. | Must |
 | FR-AUTH-10 | Unverified users cannot send invitations or accept them. The API rejects both with a clear message. | Must |
 | FR-AUTH-11 | The verification email can be resent at most once per minute. | Should |
-| FR-AUTH-12 | A user can edit their display name. Users are shown as a circle with their initials, built from the display name. | Could |
+| FR-AUTH-12 | A user can edit their display name. Users are shown as a circle with their initials, built from the display name: the first letter of the first word and of the last word ("Hamza Naser" is HN), or the first and last letter when the name is one word ("Sara" is SA). No photos. | Could |
 
 ### Account settings
 
