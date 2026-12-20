@@ -4,7 +4,18 @@ Every model is imported here, so that importing `app.models` registers all table
 """
 
 from app.models.base import Base
+from app.models.permission import Permission
+from app.models.permission_group import PermissionGroup, PermissionGroupPermission
 from app.models.refresh_token import RefreshToken
 from app.models.user import User
+from app.models.user_group_assignment import UserGroupAssignment
 
-__all__ = ["Base", "RefreshToken", "User"]
+__all__ = [
+    "Base",
+    "Permission",
+    "PermissionGroup",
+    "PermissionGroupPermission",
+    "RefreshToken",
+    "User",
+    "UserGroupAssignment",
+]
