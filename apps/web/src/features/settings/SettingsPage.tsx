@@ -1,5 +1,5 @@
-// The Settings page. For now it has the Account section: who you are and whether your
-// email is verified (FR-AUTH-07, FR-AUTH-08). The preferences come in a later PR.
+// The Settings page: the Account card (email and verification, FR-AUTH-07, FR-AUTH-08), the
+// Profile card (display name) and the Preferences card (theme, time zone, ...).
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -19,6 +19,10 @@ import {
   useCurrentUser,
 } from '@/features/auth/useCurrentUser'
 import { ApiError } from '@/lib/api-client'
+import { notifyError, notifySuccess } from '@/lib/notify'
+
+import { PreferencesCard } from './PreferencesCard'
+import { ProfileCard } from './ProfileCard'
 
 const ALREADY_VERIFIED_CODE = 'already_verified'
 
@@ -28,7 +32,9 @@ export function SettingsPage() {
 
   const sendMutation = useMutation({
     mutationFn: sendVerificationEmail,
+    onSuccess: () => notifySuccess('Email sent. Check your inbox.'),
     onError: (sendError) => {
+      notifyError(authErrorMessage(sendError))
       // Verified in another tab or browser: our copy of the user is out of date.
       if (
         sendError instanceof ApiError &&
@@ -46,7 +52,9 @@ export function SettingsPage() {
       <Card>
         <CardHeader>
           <CardTitle>Account</CardTitle>
-          <CardDescription>Your details and email status.</CardDescription>
+          <CardDescription>
+            Your email and whether it is verified.
+          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           {isPending && (
@@ -60,8 +68,6 @@ export function SettingsPage() {
           {user && (
             <>
               <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
-                <dt className="text-muted-foreground">Name</dt>
-                <dd>{user.display_name}</dd>
                 <dt className="text-muted-foreground">Email</dt>
                 <dd>{user.email}</dd>
                 <dt className="text-muted-foreground">Status</dt>
@@ -80,20 +86,6 @@ export function SettingsPage() {
                     We will email you a link that verifies your account. The
                     link works once and expires after 24 hours.
                   </p>
-                  {sendMutation.isSuccess && (
-                    <Alert>
-                      <AlertDescription>
-                        Email sent. Check your inbox.
-                      </AlertDescription>
-                    </Alert>
-                  )}
-                  {sendMutation.isError && (
-                    <Alert variant="destructive">
-                      <AlertDescription>
-                        {authErrorMessage(sendMutation.error)}
-                      </AlertDescription>
-                    </Alert>
-                  )}
                   <Button
                     onClick={() => sendMutation.mutate()}
                     disabled={sendMutation.isPending}
@@ -110,6 +102,9 @@ export function SettingsPage() {
           )}
         </CardContent>
       </Card>
+
+      <ProfileCard />
+      <PreferencesCard />
     </main>
   )
 }

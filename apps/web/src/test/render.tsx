@@ -4,6 +4,8 @@ import { render } from '@testing-library/react'
 import type { ReactElement } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router'
 
+import { Toaster } from '@/components/ui/sonner'
+
 // Adds TanStack Query only. For a test that sets up its own routes.
 export function renderWithQuery(ui: ReactElement) {
   // A new client for each test, so no data is shared. No retries: a failure shows at once.
@@ -11,7 +13,11 @@ export function renderWithQuery(ui: ReactElement) {
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   })
   return render(
-    <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>,
+    <QueryClientProvider client={queryClient}>
+      {ui}
+      {/* Where toasts (src/lib/notify.ts) appear, as in the app. */}
+      <Toaster theme="light" />
+    </QueryClientProvider>,
   )
 }
 

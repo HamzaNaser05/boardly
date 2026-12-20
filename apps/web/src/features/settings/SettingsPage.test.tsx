@@ -37,6 +37,17 @@ function apiError(status: number, code: string, message: string) {
 beforeEach(() => {
   resetSession()
   startSession('token-123')
+  // The Preferences card loads the settings too.
+  server.use(
+    http.get('/api/v1/users/me/settings', () =>
+      HttpResponse.json({
+        theme: 'system',
+        time_zone: 'UTC',
+        date_format: 'DD/MM/YYYY',
+        dashboard_sort: 'last_activity',
+      }),
+    ),
+  )
 })
 
 describe('SettingsPage account section', () => {
@@ -45,7 +56,11 @@ describe('SettingsPage account section', () => {
     renderPage(<SettingsPage />, '/settings')
 
     expect(await screen.findByText('hamza@example.com')).toBeTruthy()
-    expect(screen.getByText('Hamza Naser')).toBeTruthy()
+    // The name is edited in the Profile card, and the preferences are in their own card.
+    expect(screen.getByLabelText<HTMLInputElement>('Display name').value).toBe(
+      'Hamza Naser',
+    )
+    expect(await screen.findByRole('combobox', { name: 'Theme' })).toBeTruthy()
     expect(screen.getByText('Not verified')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Verify account' })).toBeTruthy()
   })
@@ -99,9 +114,35 @@ describe('SettingsPage account section', () => {
       await screen.findByRole('button', { name: 'Verify account' }),
     )
 
-    expect((await screen.findByRole('alert')).textContent).toContain(
-      'Please wait a minute',
+    expect(
+      await screen.findByText('Please wait a minute', { exact: false }),
+    ).toBeTruthy()
+  })
+
+  it('shows the same error once, even when the button is pressed again', async () => {
+    answerUser(false)
+    server.use(
+      http.post('/api/v1/auth/send-verification-email', () =>
+        apiError(
+          429,
+          'too_many_requests',
+          'Please wait a minute before asking for another email.',
+        ),
+      ),
     )
+    const user = userEvent.setup()
+    renderPage(<SettingsPage />, '/settings')
+
+    const button = await screen.findByRole('button', { name: 'Verify account' })
+    await user.click(button)
+    await screen.findByText('Please wait a minute', { exact: false })
+    await user.click(button)
+
+    // The second answer replaces the first toast: there is still only one.
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(
+      screen.getAllByText('Please wait a minute', { exact: false }),
+    ).toHaveLength(1)
   })
 
   it('shows the API message when the mail server is down', async () => {
@@ -122,9 +163,9 @@ describe('SettingsPage account section', () => {
       await screen.findByRole('button', { name: 'Verify account' }),
     )
 
-    expect((await screen.findByRole('alert')).textContent).toContain(
-      'We could not send the email',
-    )
+    expect(
+      await screen.findByText('We could not send the email', { exact: false }),
+    ).toBeTruthy()
     // The user can press the button again at once.
     const button = screen.getByRole<HTMLButtonElement>('button', {
       name: 'Verify account',
