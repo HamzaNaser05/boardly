@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 
+import { BrandMark } from '@/components/BrandMark'
 import { cn } from '@/lib/utils'
 
 const TABS = [
@@ -26,12 +27,7 @@ export function AuthLayout({
     <div className="flex min-h-screen">
       <section className="hidden flex-1 flex-col gap-12 bg-primary p-14 text-primary-foreground md:flex">
         <div className="flex items-center gap-2.5 text-2xl font-bold">
-          <span
-            aria-hidden="true"
-            className="flex size-9 items-center justify-center rounded-lg bg-primary-foreground text-xl text-primary"
-          >
-            B
-          </span>
+          <BrandMark className="bg-primary-foreground text-primary" />
           Boardly
         </div>
         <div className="space-y-4">

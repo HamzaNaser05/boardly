@@ -56,6 +56,51 @@ describe('AppLayout header', () => {
   })
 })
 
+describe('logo', () => {
+  it('is a link to the boards page', async () => {
+    renderApp()
+
+    const link = await screen.findByRole('link', { name: 'Boardly' })
+    expect(link.getAttribute('href')).toBe('/boards')
+  })
+})
+
+describe('verify email banner', () => {
+  it('is shown to a user who is not verified, with a link to Settings', async () => {
+    renderApp()
+
+    expect(await screen.findByText(/Your email is not verified/)).toBeTruthy()
+    const link = screen.getByRole('link', { name: 'Verify account' })
+    expect(link.getAttribute('href')).toBe('/settings')
+  })
+
+  it('is not shown to a verified user', async () => {
+    server.use(
+      http.get('/api/v1/users/me', () =>
+        HttpResponse.json({
+          id: '2f9a2867-5383-416d-bbb1-4cc38ec66550',
+          email: 'hamza@example.com',
+          display_name: 'Hamza Naser',
+          is_verified: true,
+          created_at: '2026-12-20T09:00:00Z',
+        }),
+      ),
+    )
+    renderApp()
+
+    // Wait until the user has loaded, so "no banner" is not just "not loaded yet".
+    await screen.findByText('HN')
+    expect(screen.queryByText(/Your email is not verified/)).toBeNull()
+  })
+
+  it('has a link to Settings in the header', async () => {
+    renderApp()
+
+    const link = await screen.findByRole('link', { name: 'Settings' })
+    expect(link.getAttribute('href')).toBe('/settings')
+  })
+})
+
 describe('log out', () => {
   it('asks "Are you sure?" and does nothing until the user confirms', async () => {
     let logOutCalls = 0
