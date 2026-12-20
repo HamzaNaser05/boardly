@@ -48,9 +48,14 @@ os.environ["SMTP_USE_TLS"] = "false"
 os.environ["MAIL_FROM"] = "boardly@localhost"
 os.environ["FRONTEND_URL"] = "http://localhost:5173"
 
-from app.core.database import get_engine, get_session  # noqa: E402  (after the env is set)
+from app.core.database import (  # noqa: E402  (after the env is set)
+    get_engine,
+    get_session,
+    get_session_factory,
+)
 from app.core.redis import get_redis  # noqa: E402
 from app.main import app  # noqa: E402
+from app.services.permission_seed import seed_permissions  # noqa: E402
 from tests.alembic_runner import run_alembic  # noqa: E402
 
 # We delete this database at the start of every run, so its name must end in "_test".
@@ -105,6 +110,13 @@ async def test_database() -> AsyncIterator[None]:
             returncode=1,
         )
     run_migrations()
+
+    # The permissions and built-in groups are saved for real, once, like when the API
+    # starts. (Sign-up needs the User group.) Tests that need an empty table delete the
+    # rows inside their own transaction, which is rolled back.
+    async with get_session_factory()() as session:
+        await seed_permissions(session)
+        await session.commit()
 
     yield
 

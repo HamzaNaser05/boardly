@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.builtin_groups import USER_GROUP_KEY
 from app.core.errors import (
     AccountDisabledError,
     EmailTakenError,
@@ -23,6 +24,7 @@ from app.core.tokens import (
 )
 from app.models.refresh_token import RefreshToken
 from app.models.user import User
+from app.repositories.permissions import assign_group, get_group_by_key
 from app.repositories.refresh_tokens import (
     create_refresh_token,
     get_refresh_token_for_update,
@@ -63,6 +65,13 @@ async def sign_up(session: AsyncSession, data: UserCreate) -> User:
         user = await create_user(
             session, email=data.email, password_hash=password_hash, display_name=data.display_name
         )
+        # Every account gets the User group. It is saved in the same commit as the account,
+        # so nobody is ever left without it.
+        user_group = await get_group_by_key(session, USER_GROUP_KEY)
+        if user_group is None:
+            # The seed runs when the API starts, so this should never happen.
+            raise RuntimeError("The built-in 'user' group is missing: run the seed.")
+        await assign_group(session, user_id=user.id, group_id=user_group.id)
         await session.commit()
     except IntegrityError as error:
         # Two sign-ups with the same email at the same moment can both pass the check

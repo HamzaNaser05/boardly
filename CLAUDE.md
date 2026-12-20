@@ -103,6 +103,7 @@ Backend (run inside `apps/api/`):
 - `uv run mypy app tests migrations` — type checks
 - `uv run alembic upgrade head` — apply migrations; `uv run alembic revision --autogenerate -m "..."` — new migration (then review it by hand; a migration never imports from `app/`)
 - `uv run alembic check` — fails if a model changed without a migration (also run by the tests)
+- `uv run python -m scripts.seed` — fill the permissions and the built-in groups (safe to repeat; the API also does it at start-up)
 
 Frontend (run inside `apps/web/`):
 

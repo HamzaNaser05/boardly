@@ -5,11 +5,16 @@ from typing import Any
 
 import pytest
 from httpx import AsyncClient
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.builtin_groups import USER_GROUP_KEY
 from app.core.security import PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, verify_password
+from app.models.permission_group import PermissionGroup
 from app.models.user import DISPLAY_NAME_MAX_LENGTH
+from app.models.user_group_assignment import UserGroupAssignment
 from app.repositories.users import get_user_by_email
+from app.schemas.user import UserCreate
 from app.services import auth as auth_service
 
 pytestmark = pytest.mark.anyio
@@ -139,3 +144,29 @@ async def test_a_missing_field_is_rejected(client: AsyncClient) -> None:
 
     assert response.status_code == 422
     assert response.json()["error"]["details"][0]["field"] == "body.password"
+
+
+async def test_a_new_account_gets_the_system_user_group(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    response = await client.post(URL, json=form())
+
+    rows = await db_session.execute(
+        select(PermissionGroup.key, UserGroupAssignment.board_id, UserGroupAssignment.granted_by)
+        .join(UserGroupAssignment, UserGroupAssignment.group_id == PermissionGroup.id)
+        .where(UserGroupAssignment.user_id == response.json()["id"])
+    )
+    # One group: the User group, on no board (system-wide), given automatically.
+    assert [tuple(row) for row in rows] == [(USER_GROUP_KEY, None, None)]
+
+
+async def test_sign_up_stops_when_the_user_group_is_missing(
+    db_session: AsyncSession,
+) -> None:
+    # Only possible if the seed never ran. The account must not be left without a group.
+    await db_session.execute(delete(PermissionGroup).where(PermissionGroup.key == USER_GROUP_KEY))
+
+    with pytest.raises(RuntimeError, match="run the seed"):
+        await auth_service.sign_up(
+            db_session, UserCreate(email="a@example.com", display_name="A", password=PASSWORD)
+        )

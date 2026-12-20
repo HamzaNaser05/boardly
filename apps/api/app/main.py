@@ -10,12 +10,13 @@ from fastapi import FastAPI
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from app.core.config import get_settings
-from app.core.database import get_engine
+from app.core.database import get_engine, get_session_factory
 from app.core.errors import register_error_handlers
 from app.core.logging_config import setup_logging
 from app.core.middleware import request_context_middleware
 from app.core.redis import get_redis
 from app.routers import auth, health, users
+from app.services.permission_seed import seed_permissions
 
 setup_logging()
 
@@ -30,6 +31,11 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     # Read the settings now, so a missing or invalid setting (e.g. a JWT_SECRET that
     # is too short) stops the server at startup instead of failing the first request.
     get_settings()
+    # Make sure the permissions and built-in groups exist (safe to repeat), so a fresh
+    # database works without a manual step.
+    async with get_session_factory()() as session:
+        await seed_permissions(session)
+        await session.commit()
     yield
     # Close open connections cleanly when the server stops.
     await get_engine().dispose()
