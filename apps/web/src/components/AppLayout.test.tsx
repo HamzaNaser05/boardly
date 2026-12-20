@@ -1,0 +1,132 @@
+// @vitest-environment jsdom
+import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { MemoryRouter, Route, Routes } from 'react-router'
+import { beforeEach, describe, expect, it } from 'vitest'
+
+import { RequireAuth } from '@/features/auth/RouteGuards'
+import { getAccessToken, startSession } from '@/lib/session-store'
+import { renderWithQuery } from '@/test/render'
+import { resetSession } from '@/test/session'
+import { server, startFakeApi } from '@/test/server'
+
+import { AppLayout } from './AppLayout'
+
+startFakeApi()
+
+// The same shape as router.tsx: the header only for logged-in users.
+function renderApp() {
+  return renderWithQuery(
+    <MemoryRouter initialEntries={['/boards']}>
+      <Routes>
+        <Route path="/login" element={<p>Log in page</p>} />
+        <Route element={<RequireAuth />}>
+          <Route element={<AppLayout />}>
+            <Route path="/boards" element={<p>Boards page</p>} />
+          </Route>
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+beforeEach(() => {
+  resetSession()
+  startSession('token-123')
+  server.use(
+    http.get('/api/v1/users/me', () =>
+      HttpResponse.json({
+        id: '2f9a2867-5383-416d-bbb1-4cc38ec66550',
+        email: 'hamza@example.com',
+        display_name: 'Hamza Naser',
+        is_verified: false,
+        created_at: '2026-12-20T09:00:00Z',
+      }),
+    ),
+  )
+})
+
+describe('AppLayout header', () => {
+  it("shows the user's name and initials", async () => {
+    renderApp()
+
+    expect(await screen.findByText('HN')).toBeTruthy()
+    expect(screen.getByRole('img', { name: 'Hamza Naser' })).toBeTruthy()
+  })
+})
+
+describe('log out', () => {
+  it('asks "Are you sure?" and does nothing until the user confirms', async () => {
+    let logOutCalls = 0
+    server.use(
+      http.post('/api/v1/auth/logout', () => {
+        logOutCalls += 1
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const user = userEvent.setup()
+    renderApp()
+
+    await user.click(await screen.findByRole('button', { name: 'Log out' }))
+
+    expect(
+      await screen.findByText('Are you sure you want to log out?'),
+    ).toBeTruthy()
+    expect(logOutCalls).toBe(0)
+    expect(getAccessToken()).toBe('token-123')
+  })
+
+  it('stays logged in when the user presses Cancel', async () => {
+    let logOutCalls = 0
+    server.use(
+      http.post('/api/v1/auth/logout', () => {
+        logOutCalls += 1
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const user = userEvent.setup()
+    renderApp()
+
+    await user.click(await screen.findByRole('button', { name: 'Log out' }))
+    await user.click(await screen.findByRole('button', { name: 'Cancel' }))
+
+    expect(screen.queryByText('Are you sure you want to log out?')).toBeNull()
+    expect(logOutCalls).toBe(0)
+    expect(getAccessToken()).toBe('token-123')
+  })
+
+  it('logs out after the user confirms', async () => {
+    let logOutCalls = 0
+    server.use(
+      http.post('/api/v1/auth/logout', () => {
+        logOutCalls += 1
+        return new HttpResponse(null, { status: 204 })
+      }),
+    )
+    const user = userEvent.setup()
+    renderApp()
+
+    await user.click(await screen.findByRole('button', { name: 'Log out' }))
+    // The dialog has its own "Log out" button: the one in the dialog is the one on top.
+    await user.click(await screen.findByRole('button', { name: 'Log out' }))
+
+    await screen.findByText('Log in page')
+    expect(logOutCalls).toBe(1)
+    expect(getAccessToken()).toBeNull()
+  })
+
+  it('stays logged in and says so when the API cannot be reached', async () => {
+    server.use(http.post('/api/v1/auth/logout', () => HttpResponse.error()))
+    const user = userEvent.setup()
+    renderApp()
+
+    await user.click(await screen.findByRole('button', { name: 'Log out' }))
+    await user.click(await screen.findByRole('button', { name: 'Log out' }))
+
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'Cannot reach the server',
+    )
+    expect(getAccessToken()).toBe('token-123')
+  })
+})

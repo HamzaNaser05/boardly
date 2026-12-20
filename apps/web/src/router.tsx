@@ -1,18 +1,36 @@
 // The addresses (URLs) of the app and the page each one shows.
 import { createBrowserRouter, Navigate } from 'react-router'
 
+import { AppLayout } from '@/components/AppLayout'
 import { NotFoundPage } from '@/components/NotFoundPage'
 import { LoginPage } from '@/features/auth/LoginPage'
+import { PublicOnly, RequireAuth } from '@/features/auth/RouteGuards'
 import { SignUpPage } from '@/features/auth/SignUpPage'
 import { VerifyEmailPage } from '@/features/auth/VerifyEmailPage'
 import { BoardsPage } from '@/features/boards/BoardsPage'
 
 export const router = createBrowserRouter([
   { path: '/', element: <Navigate to="/boards" replace /> },
-  { path: '/login', element: <LoginPage /> },
-  { path: '/sign-up', element: <SignUpPage /> },
+  {
+    // Log-in and sign-up: for people who are not logged in.
+    element: <PublicOnly />,
+    children: [
+      { path: '/login', element: <LoginPage /> },
+      { path: '/sign-up', element: <SignUpPage /> },
+    ],
+  },
+  // The link in the email opens here, logged in or not.
   { path: '/verify-email', element: <VerifyEmailPage /> },
-  { path: '/boards', element: <BoardsPage /> },
+  {
+    // Every page inside needs a logged-in user, and gets the header.
+    element: <RequireAuth />,
+    children: [
+      {
+        element: <AppLayout />,
+        children: [{ path: '/boards', element: <BoardsPage /> }],
+      },
+    ],
+  },
   // Any other address.
   { path: '*', element: <NotFoundPage /> },
 ])

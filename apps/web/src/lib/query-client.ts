@@ -2,8 +2,10 @@
 import { QueryClient } from '@tanstack/react-query'
 
 import { ApiError } from '@/lib/api-client'
+import { useSessionStore } from '@/lib/session-store'
 
 const MAX_RETRIES = 2
+const HTTP_SERVER_ERROR = 500
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -14,9 +16,17 @@ export const queryClient = new QueryClient({
         const isTemporary =
           !(error instanceof ApiError) ||
           error.status === 0 ||
-          error.status >= 500
+          error.status >= HTTP_SERVER_ERROR
         return isTemporary && failureCount < MAX_RETRIES
       },
     },
   },
+})
+
+// When the user logs out, or the session ends, forget everything we fetched, so the next
+// person to use this browser never sees the previous user's data.
+useSessionStore.subscribe((state, previous) => {
+  if (previous.status === 'logged-in' && state.status !== 'logged-in') {
+    queryClient.clear()
+  }
 })

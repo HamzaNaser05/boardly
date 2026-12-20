@@ -5,7 +5,7 @@ import { Link, useNavigate } from 'react-router'
 
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { setAccessToken } from '@/lib/access-token'
+import { startSession } from '@/lib/session-store'
 
 import { logIn, signUp } from './auth-api'
 import { authErrorMessage } from './auth-errors'
@@ -39,7 +39,7 @@ export function SignUpPage() {
       return logIn({ email: values.email, password: values.password })
     },
     onSuccess: async (token) => {
-      setAccessToken(token.access_token)
+      startSession(token.access_token)
       await queryClient.invalidateQueries({ queryKey: CURRENT_USER_KEY })
       await navigate('/boards')
     },

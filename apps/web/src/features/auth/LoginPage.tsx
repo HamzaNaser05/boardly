@@ -5,7 +5,7 @@ import { Link, useNavigate } from 'react-router'
 
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
-import { setAccessToken } from '@/lib/access-token'
+import { startSession } from '@/lib/session-store'
 
 import { logIn } from './auth-api'
 import { authErrorMessage } from './auth-errors'
@@ -28,7 +28,7 @@ export function LoginPage() {
     mutationFn: logIn,
     onSuccess: async (token) => {
       // The token stays in memory only (NFR-SEC-02).
-      setAccessToken(token.access_token)
+      startSession(token.access_token)
       // Forget any "not logged in" answer from before, so the next page asks again.
       await queryClient.invalidateQueries({ queryKey: CURRENT_USER_KEY })
       await navigate('/boards')
