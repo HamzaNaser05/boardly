@@ -1,4 +1,4 @@
-"""Business rules for boards (FR-BRD-01, FR-BRD-02, FR-BRD-05)."""
+"""Business rules for boards (FR-BRD-01 to FR-BRD-05)."""
 
 import uuid
 
@@ -16,7 +16,7 @@ from app.models.board import Board
 from app.models.user import User
 from app.repositories import boards as boards_repo
 from app.repositories.permissions import assign_group, get_group_by_key
-from app.schemas.board import BoardCreate, BoardListItem, BoardRole
+from app.schemas.board import BoardCreate, BoardListItem, BoardRole, BoardUpdate
 from app.services.permissions import clear_user_permissions
 
 # The built-in board groups, and the role name the API uses for each.
@@ -82,3 +82,37 @@ async def get_board(session: AsyncSession, board_id: uuid.UUID) -> Board:
     if board is None:
         raise NotFoundError("Board not found.")
     return board
+
+
+async def update_board(session: AsyncSession, board_id: uuid.UUID, data: BoardUpdate) -> Board:
+    """Change the title and/or description (FR-BRD-03).
+
+    Only the fields the client sent are changed. The permission check has already run.
+    """
+    board = await get_board(session, board_id)
+    if "title" in data.model_fields_set and data.title is not None:
+        board.title = data.title
+    if "description" in data.model_fields_set:
+        # null or an empty description (only spaces) means "no description".
+        board.description = data.description or None
+    await session.commit()
+    # updated_at was changed by the database, so read the board again before returning it.
+    await session.refresh(board)
+    return board
+
+
+async def delete_board(session: AsyncSession, redis: Redis, board_id: uuid.UUID) -> None:
+    """Delete the board (FR-BRD-04).
+
+    The database deletes its group assignments with it. Lists, cards, comments and
+    invitations will be deleted the same way once their tables exist.
+    """
+    board = await get_board(session, board_id)
+    # Read the members first: after the delete, nobody is linked to the board any more.
+    member_ids = await boards_repo.get_board_member_ids(session, board_id)
+    await boards_repo.delete_board(session, board)
+    await session.commit()
+
+    # Their groups changed, so forget what we saved about them (docs/permissions.md).
+    for member_id in member_ids:
+        await clear_user_permissions(redis, member_id)

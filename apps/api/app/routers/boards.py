@@ -1,4 +1,4 @@
-"""Board endpoints: create, list and read (FR-BRD-01, FR-BRD-02, FR-BRD-05)."""
+"""Board endpoints: create, list, read, edit and delete (FR-BRD-01 to FR-BRD-05)."""
 
 import uuid
 from typing import Annotated
@@ -10,7 +10,7 @@ from app.core.dependencies import CurrentUserDep, require_board_permission, requ
 from app.core.permissions import PermissionKey
 from app.core.redis import RedisDep
 from app.models.user import User
-from app.schemas.board import BoardCreate, BoardListItem, BoardRead
+from app.schemas.board import BoardCreate, BoardListItem, BoardRead, BoardUpdate
 from app.services import boards as boards_service
 
 router = APIRouter(prefix="/boards", tags=["boards"])
@@ -18,6 +18,8 @@ router = APIRouter(prefix="/boards", tags=["boards"])
 # Each one is a user who passed the permission check. Add it as a parameter type.
 CanCreateBoard = Annotated[User, Depends(require_permission(PermissionKey.BOARD_CREATE))]
 CanViewBoard = Annotated[User, Depends(require_board_permission(PermissionKey.BOARD_VIEW))]
+CanUpdateBoard = Annotated[User, Depends(require_board_permission(PermissionKey.BOARD_UPDATE))]
+CanDeleteBoard = Annotated[User, Depends(require_board_permission(PermissionKey.BOARD_DELETE))]
 
 
 @router.post("", status_code=status.HTTP_201_CREATED)
@@ -43,3 +45,23 @@ async def read_board(board_id: uuid.UUID, _: CanViewBoard, session: SessionDep) 
     """One board. A user who cannot see it gets 404, never 403 (FR-BRD-05)."""
     board = await boards_service.get_board(session, board_id)
     return BoardRead.model_validate(board)
+
+
+@router.patch("/{board_id}")
+async def update_board(
+    board_id: uuid.UUID, data: BoardUpdate, _: CanUpdateBoard, session: SessionDep
+) -> BoardRead:
+    """Edit the title and/or description. Admin, Owner or Super Admin (FR-BRD-03)."""
+    board = await boards_service.update_board(session, board_id, data)
+    return BoardRead.model_validate(board)
+
+
+@router.delete("/{board_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_board(
+    board_id: uuid.UUID, _: CanDeleteBoard, session: SessionDep, redis: RedisDep
+) -> None:
+    """Delete the board. Only the Owner or a Super Admin (FR-BRD-04).
+
+    The "are you sure?" step is in the web app. The API only deletes.
+    """
+    await boards_service.delete_board(session, redis, board_id)

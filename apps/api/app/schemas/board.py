@@ -1,11 +1,11 @@
-"""Request and response bodies for boards (FR-BRD-01, FR-BRD-02)."""
+"""Request and response bodies for boards (FR-BRD-01 to FR-BRD-03)."""
 
 import uuid
 from datetime import datetime
 from enum import StrEnum
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, ConfigDict, StringConstraints, model_validator
 
 from app.models.board import BOARD_TITLE_MAX_LENGTH
 
@@ -39,6 +39,28 @@ class BoardCreate(BaseModel):
 
     title: BoardTitle
     description: BoardDescription | None = None
+
+
+class BoardUpdate(BaseModel):
+    """Body of PATCH /boards/{board_id} (FR-BRD-03).
+
+    Send only what should change. A field that is left out stays as it is.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    title: BoardTitle | None = None
+    # null clears the description. Leaving it out keeps it.
+    description: BoardDescription | None = None
+
+    @model_validator(mode="after")
+    def check_something_is_sent(self) -> "BoardUpdate":
+        if not self.model_fields_set:
+            raise ValueError("Send at least one field to change.")
+        # A board always has a title, so "title": null is not allowed.
+        if "title" in self.model_fields_set and self.title is None:
+            raise ValueError("The title cannot be empty.")
+        return self
 
 
 class BoardRead(BaseModel):
