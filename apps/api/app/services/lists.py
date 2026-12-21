@@ -1,19 +1,15 @@
 """Business rules for lists (FR-LST-01 to FR-LST-03)."""
 
 import uuid
-from decimal import Decimal
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFoundError
+from app.core.positions import position_after
 from app.models.list import List
 from app.repositories import lists as lists_repo
 from app.schemas.list import ListCreate, ListUpdate
 from app.services.boards import get_board
-
-# The gap between two lists added one after the other: 1024, 2048, 3072... A big gap leaves
-# room to drop a list between two others many times before positions get very close (M4).
-LIST_POSITION_STEP = Decimal(1024)
 
 
 async def create_list(session: AsyncSession, board_id: uuid.UUID, data: ListCreate) -> List:
@@ -26,7 +22,7 @@ async def create_list(session: AsyncSession, board_id: uuid.UUID, data: ListCrea
     await get_board(session, board_id)
 
     last_position = await lists_repo.get_last_position(session, board_id)
-    position = LIST_POSITION_STEP if last_position is None else last_position + LIST_POSITION_STEP
+    position = position_after(last_position)
 
     list_ = await lists_repo.add_list(
         session, board_id=board_id, title=data.title, position=position
