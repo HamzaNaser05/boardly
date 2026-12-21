@@ -1,4 +1,4 @@
-"""Request and response bodies for lists (FR-LST-01)."""
+"""Request and response bodies for lists (FR-LST-01, FR-LST-02)."""
 
 import uuid
 from datetime import datetime
@@ -17,6 +17,15 @@ ListTitle = Annotated[
 
 class ListCreate(BaseModel):
     """Body of POST /boards/{board_id}/lists (FR-LST-01)."""
+
+    # Unknown fields are rejected, so a client cannot send a position or a board_id.
+    model_config = ConfigDict(extra="forbid")
+
+    title: ListTitle
+
+
+class ListUpdate(BaseModel):
+    """Body of PATCH /boards/{board_id}/lists/{list_id}: rename a list (FR-LST-02)."""
 
     # Unknown fields are rejected, so a client cannot send a position or a board_id.
     model_config = ConfigDict(extra="forbid")
