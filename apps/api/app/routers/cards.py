@@ -1,5 +1,5 @@
-"""Card endpoints: add a card, read the cards of a board, read one card
-(FR-CRD-01, FR-CRD-03, FR-BRD-05).
+"""Card endpoints: add, read, edit and delete (FR-CRD-01, FR-CRD-03 to FR-CRD-05, FR-CRD-07,
+FR-CRD-08, FR-BRD-05).
 
 They live under the board, so the {board_id} in the URL lets require_board_permission work.
 """
@@ -13,7 +13,7 @@ from app.core.database import SessionDep
 from app.core.dependencies import require_board_permission
 from app.core.permissions import PermissionKey
 from app.models.user import User
-from app.schemas.card import CardCreate, CardRead
+from app.schemas.card import CardCreate, CardRead, CardUpdate
 from app.services import cards as cards_service
 
 router = APIRouter(prefix="/boards/{board_id}", tags=["cards"])
@@ -21,6 +21,8 @@ router = APIRouter(prefix="/boards/{board_id}", tags=["cards"])
 # Each one is a user who passed the permission check on this board.
 CanViewBoard = Annotated[User, Depends(require_board_permission(PermissionKey.BOARD_VIEW))]
 CanCreateCard = Annotated[User, Depends(require_board_permission(PermissionKey.CARD_CREATE))]
+CanUpdateCard = Annotated[User, Depends(require_board_permission(PermissionKey.CARD_UPDATE))]
+CanDeleteCard = Annotated[User, Depends(require_board_permission(PermissionKey.CARD_DELETE))]
 
 
 @router.post("/lists/{list_id}/cards", status_code=status.HTTP_201_CREATED)
@@ -46,3 +48,27 @@ async def read_card(
     """One card, for the card modal (FR-CRD-03). A card of another board gets 404."""
     card = await cards_service.get_card(session, board_id, card_id)
     return CardRead.model_validate(card)
+
+
+@router.patch("/cards/{card_id}")
+async def update_card(
+    board_id: uuid.UUID,
+    card_id: uuid.UUID,
+    data: CardUpdate,
+    _: CanUpdateCard,
+    session: SessionDep,
+) -> CardRead:
+    """Edit a card. Editor, Admin, Owner or Super Admin. A stale version gets 409 (FR-CRD-08)."""
+    card = await cards_service.update_card(session, board_id, card_id, data)
+    return CardRead.model_validate(card)
+
+
+@router.delete("/cards/{card_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_card(
+    board_id: uuid.UUID, card_id: uuid.UUID, _: CanDeleteCard, session: SessionDep
+) -> None:
+    """Delete a card. Admin, Owner or Super Admin (FR-CRD-07).
+
+    The "are you sure?" step is in the web app. The API deletes at once.
+    """
+    await cards_service.delete_card(session, board_id, card_id)

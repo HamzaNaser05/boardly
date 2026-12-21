@@ -5,8 +5,9 @@ Like every repository, these functions never commit: the service decides when.
 
 import uuid
 from decimal import Decimal
+from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.card import Card
@@ -42,10 +43,48 @@ async def get_cards(session: AsyncSession, board_id: uuid.UUID) -> list[Card]:
     return list(cards)
 
 
-async def get_card(session: AsyncSession, board_id: uuid.UUID, card_id: uuid.UUID) -> Card | None:
+async def get_card(
+    session: AsyncSession, board_id: uuid.UUID, card_id: uuid.UUID, *, reload: bool = False
+) -> Card | None:
     """Return the card with this ID, but only if it belongs to this board, or None.
 
     Asking for both IDs matters: the permission check only looked at the board, so a card of
     another board must look like a card that does not exist.
+    reload=True reads the row again, even if this session already holds the card.
     """
-    return await session.scalar(select(Card).where(Card.id == card_id, Card.board_id == board_id))
+    query = select(Card).where(Card.id == card_id, Card.board_id == board_id)
+    if reload:
+        query = query.execution_options(populate_existing=True)
+    return await session.scalar(query)
+
+
+async def update_card_if_version_matches(
+    session: AsyncSession,
+    *,
+    board_id: uuid.UUID,
+    card_id: uuid.UUID,
+    version: int,
+    values: dict[str, Any],
+) -> Card | None:
+    """Change the card and add 1 to its version, but only if its version is still `version`.
+
+    This is ONE statement: UPDATE ... WHERE id = ... AND version = ... The database checks the
+    version and writes in the same step, so when two people save at the same moment, only one
+    of them matches. (Reading the version first and writing after would let both through.)
+    Returns the updated card, or None if no card matched (a stale version, or a deleted card).
+    """
+    result = await session.execute(
+        update(Card)
+        .where(Card.id == card_id, Card.board_id == board_id, Card.version == version)
+        .values(**values, version=Card.version + 1)
+        .returning(Card)
+        # Fill the card we may already hold in this session with the new values.
+        .execution_options(populate_existing=True)
+    )
+    return result.scalar_one_or_none()
+
+
+async def delete_card(session: AsyncSession, card: Card) -> None:
+    """Delete the card."""
+    await session.delete(card)
+    await session.flush()
