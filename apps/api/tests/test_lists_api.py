@@ -1,4 +1,4 @@
-"""Tests for the list endpoints (FR-LST-01, FR-BRD-05, FR-ADM-05).
+"""Tests for the list endpoints (FR-LST-01 to FR-LST-03, FR-BRD-05, FR-ADM-05).
 
 Every built-in group is tried on every endpoint, as the Definition of Done asks.
 """
@@ -321,5 +321,345 @@ async def test_reading_the_lists_of_a_board_that_does_not_exist_gets_404(
 
 async def test_reading_the_lists_needs_a_token(client: AsyncClient) -> None:
     response = await client.get(lists_url(uuid.uuid4()))
+
+    assert response.status_code == 401
+
+
+# --- PATCH /boards/{board_id}/lists/{list_id} (FR-LST-02) ---
+
+# Who may rename a list: everyone who may add one. A Viewer is a member, so they get 403.
+CAN_RENAME = CAN_CREATE
+
+
+def list_url(board_id: uuid.UUID, list_id: uuid.UUID) -> str:
+    return f"{lists_url(board_id)}/{list_id}"
+
+
+@pytest.mark.parametrize("group_key", CAN_RENAME)
+async def test_an_owner_an_admin_and_an_editor_can_rename_a_list(
+    client: AsyncClient, db_session: AsyncSession, group_key: str
+) -> None:
+    owner = await make_user(db_session, "owner")
+    board = await board_owned_by(db_session, owner)
+    list_ = await make_list(db_session, board, "Old name", Decimal(7))
+    member = await make_user(db_session, "member")
+    await give(db_session, member, group_key, board)
+
+    response = await client.patch(
+        list_url(board.id, list_.id), json={"title": "New name"}, headers=auth(member)
+    )
+
+    assert response.status_code == 200
+    assert response.json()["id"] == str(list_.id)
+    assert response.json()["title"] == "New name"
+    await db_session.refresh(list_)
+    assert list_.title == "New name"
+    # Renaming does not move the list.
+    assert list_.position == Decimal(7)
+
+
+async def test_a_super_admin_can_rename_any_list(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    owner = await make_user(db_session, "owner")
+    board = await board_owned_by(db_session, owner)
+    list_ = await make_list(db_session, board)
+    admin = await make_user(db_session, "root", system_group=SUPER_ADMIN_GROUP_KEY)
+
+    response = await client.patch(
+        list_url(board.id, list_.id), json={"title": "By the Super Admin"}, headers=auth(admin)
+    )
+
+    assert response.status_code == 200
+
+
+async def test_a_viewer_cannot_rename_a_list(client: AsyncClient, db_session: AsyncSession) -> None:
+    owner = await make_user(db_session, "owner")
+    board = await board_owned_by(db_session, owner)
+    list_ = await make_list(db_session, board, "Old name")
+    viewer = await make_user(db_session, "viewer")
+    await give(db_session, viewer, BOARD_VIEWER_GROUP_KEY, board)
+
+    response = await client.patch(
+        list_url(board.id, list_.id), json={"title": "Hacked"}, headers=auth(viewer)
+    )
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "forbidden"
+    await db_session.refresh(list_)
+    assert list_.title == "Old name"
+
+
+async def test_an_auditor_cannot_rename_a_list(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    owner = await make_user(db_session, "owner")
+    board = await board_owned_by(db_session, owner)
+    list_ = await make_list(db_session, board, "Old name")
+    auditor = await make_user(db_session, "auditor", system_group=AUDITOR_GROUP_KEY)
+
+    response = await client.patch(
+        list_url(board.id, list_.id), json={"title": "Hacked"}, headers=auth(auditor)
+    )
+
+    assert response.status_code == 403
+    await db_session.refresh(list_)
+    assert list_.title == "Old name"
+
+
+@pytest.mark.parametrize("system_group", [USER_GROUP_KEY, None])
+async def test_a_stranger_gets_404_when_renaming_a_list(
+    client: AsyncClient, db_session: AsyncSession, system_group: str | None
+) -> None:
+    owner = await make_user(db_session, "owner")
+    board = await board_owned_by(db_session, owner)
+    list_ = await make_list(db_session, board, "Old name")
+    stranger = await make_user(db_session, "stranger", system_group=system_group)
+
+    response = await client.patch(
+        list_url(board.id, list_.id), json={"title": "Hacked"}, headers=auth(stranger)
+    )
+
+    assert response.status_code == 404
+    await db_session.refresh(list_)
+    assert list_.title == "Old name"
+
+
+async def test_renaming_a_list_that_does_not_exist_gets_404(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    owner = await make_user(db_session, "owner")
+    board = await board_owned_by(db_session, owner)
+
+    response = await client.patch(
+        list_url(board.id, uuid.uuid4()), json={"title": "Nothing"}, headers=auth(owner)
+    )
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "not_found"
+
+
+async def test_an_editor_cannot_rename_a_list_of_another_board(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    # The permission check only looks at the board in the URL. The list must belong to it.
+    owner = await make_user(db_session, "owner")
+    my_board = await board_owned_by(db_session, owner, "My board")
+    other_board = await board_owned_by(db_session, owner, "Other board")
+    other_list = await make_list(db_session, other_board, "Not yours")
+    editor = await make_user(db_session, "editor")
+    await give(db_session, editor, BOARD_EDITOR_GROUP_KEY, my_board)
+
+    response = await client.patch(
+        list_url(my_board.id, other_list.id), json={"title": "Hacked"}, headers=auth(editor)
+    )
+
+    assert response.status_code == 404
+    await db_session.refresh(other_list)
+    assert other_list.title == "Not yours"
+
+
+async def test_spaces_around_the_new_title_are_removed(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    owner = await make_user(db_session, "owner")
+    board = await board_owned_by(db_session, owner)
+    list_ = await make_list(db_session, board)
+
+    response = await client.patch(
+        list_url(board.id, list_.id), json={"title": "  Spaced  "}, headers=auth(owner)
+    )
+
+    assert response.json()["title"] == "Spaced"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {},
+        {"title": ""},
+        {"title": "   "},
+        {"title": None},
+        {"title": "x" * (LIST_TITLE_MAX_LENGTH + 1)},
+        {"title": "Fine", "position": 1},
+        {"title": "Fine", "board_id": str(uuid.uuid4())},
+    ],
+)
+async def test_a_bad_rename_is_rejected_and_nothing_changes(
+    client: AsyncClient, db_session: AsyncSession, body: dict[str, object]
+) -> None:
+    owner = await make_user(db_session, "owner")
+    board = await board_owned_by(db_session, owner)
+    list_ = await make_list(db_session, board, "Old name")
+
+    response = await client.patch(list_url(board.id, list_.id), json=body, headers=auth(owner))
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "validation_error"
+    await db_session.refresh(list_)
+    assert list_.title == "Old name"
+
+
+async def test_an_id_that_is_not_a_uuid_is_a_validation_error_when_renaming(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    owner = await make_user(db_session, "owner")
+    board = await board_owned_by(db_session, owner)
+
+    response = await client.patch(
+        f"{lists_url(board.id)}/not-a-uuid", json={"title": "x"}, headers=auth(owner)
+    )
+
+    assert response.status_code == 422
+
+
+async def test_renaming_a_list_needs_a_token(client: AsyncClient) -> None:
+    response = await client.patch(list_url(uuid.uuid4(), uuid.uuid4()), json={"title": "x"})
+
+    assert response.status_code == 401
+
+
+# --- DELETE /boards/{board_id}/lists/{list_id} (FR-LST-03) ---
+
+# Who may delete a list: the Owner and the Admin. An Editor and a Viewer are members, so
+# they get 403.
+CAN_DELETE = [BOARD_OWNER_GROUP_KEY, BOARD_ADMIN_GROUP_KEY]
+CANNOT_DELETE = [BOARD_EDITOR_GROUP_KEY, BOARD_VIEWER_GROUP_KEY]
+
+
+@pytest.mark.parametrize("group_key", CAN_DELETE)
+async def test_an_owner_and_an_admin_can_delete_a_list(
+    client: AsyncClient, db_session: AsyncSession, group_key: str
+) -> None:
+    owner = await make_user(db_session, "owner")
+    board = await board_owned_by(db_session, owner)
+    list_ = await make_list(db_session, board)
+    list_id = list_.id
+    member = await make_user(db_session, "member")
+    await give(db_session, member, group_key, board)
+
+    response = await client.delete(list_url(board.id, list_id), headers=auth(member))
+
+    assert response.status_code == 204
+    assert response.content == b""
+    db_session.expire_all()
+    assert await db_session.get(List, list_id) is None
+
+
+async def test_a_super_admin_can_delete_any_list(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    owner = await make_user(db_session, "owner")
+    board = await board_owned_by(db_session, owner)
+    list_ = await make_list(db_session, board)
+    list_id = list_.id
+    admin = await make_user(db_session, "root", system_group=SUPER_ADMIN_GROUP_KEY)
+
+    response = await client.delete(list_url(board.id, list_id), headers=auth(admin))
+
+    assert response.status_code == 204
+    db_session.expire_all()
+    assert await db_session.get(List, list_id) is None
+
+
+@pytest.mark.parametrize("group_key", CANNOT_DELETE)
+async def test_an_editor_and_a_viewer_cannot_delete_a_list(
+    client: AsyncClient, db_session: AsyncSession, group_key: str
+) -> None:
+    owner = await make_user(db_session, "owner")
+    board = await board_owned_by(db_session, owner)
+    list_ = await make_list(db_session, board)
+    list_id = list_.id
+    member = await make_user(db_session, "member")
+    await give(db_session, member, group_key, board)
+
+    response = await client.delete(list_url(board.id, list_id), headers=auth(member))
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "forbidden"
+    db_session.expire_all()
+    assert await db_session.get(List, list_id) is not None
+
+
+async def test_an_auditor_cannot_delete_a_list(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    owner = await make_user(db_session, "owner")
+    board = await board_owned_by(db_session, owner)
+    list_ = await make_list(db_session, board)
+    list_id = list_.id
+    auditor = await make_user(db_session, "auditor", system_group=AUDITOR_GROUP_KEY)
+
+    response = await client.delete(list_url(board.id, list_id), headers=auth(auditor))
+
+    assert response.status_code == 403
+    db_session.expire_all()
+    assert await db_session.get(List, list_id) is not None
+
+
+@pytest.mark.parametrize("system_group", [USER_GROUP_KEY, None])
+async def test_a_stranger_gets_404_when_deleting_a_list(
+    client: AsyncClient, db_session: AsyncSession, system_group: str | None
+) -> None:
+    owner = await make_user(db_session, "owner")
+    board = await board_owned_by(db_session, owner)
+    list_ = await make_list(db_session, board)
+    list_id = list_.id
+    stranger = await make_user(db_session, "stranger", system_group=system_group)
+
+    response = await client.delete(list_url(board.id, list_id), headers=auth(stranger))
+
+    assert response.status_code == 404
+    db_session.expire_all()
+    assert await db_session.get(List, list_id) is not None
+
+
+async def test_deleting_a_list_that_does_not_exist_gets_404(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    owner = await make_user(db_session, "owner")
+    board = await board_owned_by(db_session, owner)
+
+    response = await client.delete(list_url(board.id, uuid.uuid4()), headers=auth(owner))
+
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "not_found"
+
+
+async def test_an_admin_cannot_delete_a_list_of_another_board(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    owner = await make_user(db_session, "owner")
+    my_board = await board_owned_by(db_session, owner, "My board")
+    other_board = await board_owned_by(db_session, owner, "Other board")
+    other_list = await make_list(db_session, other_board, "Not yours")
+    other_list_id = other_list.id
+    admin = await make_user(db_session, "admin")
+    await give(db_session, admin, BOARD_ADMIN_GROUP_KEY, my_board)
+
+    response = await client.delete(list_url(my_board.id, other_list_id), headers=auth(admin))
+
+    assert response.status_code == 404
+    db_session.expire_all()
+    assert await db_session.get(List, other_list_id) is not None
+
+
+async def test_deleting_a_list_leaves_the_other_lists_alone(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    owner = await make_user(db_session, "owner")
+    board = await board_owned_by(db_session, owner)
+    doomed = await make_list(db_session, board, "Doomed", Decimal(1))
+    await make_list(db_session, board, "Kept", Decimal(2))
+
+    response = await client.delete(list_url(board.id, doomed.id), headers=auth(owner))
+
+    assert response.status_code == 204
+    remaining = await client.get(lists_url(board.id), headers=auth(owner))
+    assert [item["title"] for item in remaining.json()] == ["Kept"]
+
+
+async def test_deleting_a_list_needs_a_token(client: AsyncClient) -> None:
+    response = await client.delete(list_url(uuid.uuid4(), uuid.uuid4()))
 
     assert response.status_code == 401

@@ -33,3 +33,18 @@ async def get_lists(session: AsyncSession, board_id: uuid.UUID) -> list[List]:
         select(List).where(List.board_id == board_id).order_by(List.position, List.id)
     )
     return list(lists)
+
+
+async def get_list(session: AsyncSession, board_id: uuid.UUID, list_id: uuid.UUID) -> List | None:
+    """Return the list with this ID, but only if it belongs to this board, or None.
+
+    Asking for both IDs matters: the permission check only looked at the board, so a list of
+    another board must look like a list that does not exist.
+    """
+    return await session.scalar(select(List).where(List.id == list_id, List.board_id == board_id))
+
+
+async def delete_list(session: AsyncSession, list_: List) -> None:
+    """Delete the list. Its cards will go with it (ON DELETE CASCADE) once they exist."""
+    await session.delete(list_)
+    await session.flush()
