@@ -115,3 +115,17 @@ async def assign_system_group_to_users_without_it(
     session.add_all(UserGroupAssignment(user_id=user_id, group_id=group_id) for user_id in user_ids)
     await session.flush()
     return len(user_ids)
+
+
+async def has_system_group(
+    session: AsyncSession, *, user_id: uuid.UUID, group_id: uuid.UUID
+) -> bool:
+    """Does this user hold this group system-wide (on no board)?"""
+    found = await session.scalar(
+        select(UserGroupAssignment.id).where(
+            UserGroupAssignment.user_id == user_id,
+            UserGroupAssignment.group_id == group_id,
+            UserGroupAssignment.board_id.is_(None),
+        )
+    )
+    return found is not None

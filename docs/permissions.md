@@ -98,6 +98,22 @@ How the groups use them:
 - It gives the User group to every account that does not have it (accounts made before the groups existed). New accounts get it at sign-up, in the same transaction.
 - A database lock makes two API containers starting together take turns.
 
+## The first Super Admin
+
+Nobody becomes a Super Admin by signing up (FR-ADM-01). Someone with access to the server runs, inside `apps/api/`:
+
+```bash
+uv run python -m scripts.create_super_admin you@example.com
+```
+
+- **New email:** the command asks for a password (typed twice, hidden) and creates an account that is already verified, with the User and Super Admin groups. The password follows the sign-up rules and is stored as an argon2 hash. `--name "..."` sets the display name (default "Super Admin").
+- **Existing account:** the command only adds the Super Admin group. Its password and other details are not changed, and no password is asked.
+- **Run again:** nothing changes ("already is a Super Admin").
+- The password is never a command-line option, because the command line is kept in the shell history.
+- It runs the seed first, so it also works on a fresh database.
+
+The code is in `apps/api/app/services/super_admin.py` and `apps/api/scripts/create_super_admin.py`. The rule "at least one Super Admin must always exist" (FR-ADM-06) belongs to the admin pages that remove groups (M6).
+
 ## Worked example
 
 | user | group | board_id |
