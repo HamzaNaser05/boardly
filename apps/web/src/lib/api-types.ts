@@ -254,10 +254,20 @@ export interface paths {
         get: operations["read_board_api_v1_boards__board_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Board
+         * @description Delete the board. Only the Owner or a Super Admin (FR-BRD-04).
+         *
+         *     The "are you sure?" step is in the web app. The API only deletes.
+         */
+        delete: operations["delete_board_api_v1_boards__board_id__delete"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Update Board
+         * @description Edit the title and/or description. Admin, Owner or Super Admin (FR-BRD-03).
+         */
+        patch: operations["update_board_api_v1_boards__board_id__patch"];
         trace?: never;
     };
 }
@@ -341,6 +351,18 @@ export interface components {
          * @enum {string}
          */
         BoardRole: "owner" | "admin" | "editor" | "viewer";
+        /**
+         * BoardUpdate
+         * @description Body of PATCH /boards/{board_id} (FR-BRD-03).
+         *
+         *     Send only what should change. A field that is left out stays as it is.
+         */
+        BoardUpdate: {
+            /** Title */
+            title?: string | null;
+            /** Description */
+            description?: string | null;
+        };
         /**
          * DashboardSort
          * @enum {string}
@@ -885,6 +907,70 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_board_api_v1_boards__board_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                board_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_board_api_v1_boards__board_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                board_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BoardUpdate"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

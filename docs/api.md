@@ -68,7 +68,7 @@ These endpoints work on the logged-in user (from the access token), so there is 
 - `time_zone` and `date_format` are for the app screens only. Emails never read them: they always use UTC and month-name dates like "Dec 19, 2026".
 - The schema allows only these four keys and short values, so the stored JSON is always far below the 16 KB limit (NFR-SEC-07).
 
-## Boards (FR-BRD-01, FR-BRD-02, FR-BRD-05)
+## Boards (FR-BRD-01 to FR-BRD-05)
 
 Every endpoint needs a valid access token (401 otherwise).
 
@@ -77,10 +77,12 @@ Every endpoint needs a valid access token (401 otherwise).
 | `POST /api/v1/boards` | Body `{"title": "...", "description": "..."}`. Title: 1 to 200 characters. Description: optional, up to 2000. Spaces at both ends are removed, and an empty description is stored as none. The creator becomes the Owner. Needs `board.create`. | 201 with the board. 403 `forbidden` without the permission (an Auditor). 422 `validation_error` (also for any other field, such as `owner_id`: the client cannot choose the owner). |
 | `GET /api/v1/boards` | The dashboard: the boards the user owns or is a member of, each with `role` (`owner`, `admin`, `editor` or `viewer`). The most recently changed board comes first. No permission key: it only lists the user's own boards. A Super Admin or Auditor does not get every board here. | 200 with a list (empty if none). |
 | `GET /api/v1/boards/{board_id}` | One board. Needs `board.view` on that board. | 200. 404 `not_found` if the user cannot see the board (not a member, no system group that reads boards) **and** if the board does not exist: both look the same. 422 if the ID is not a UUID. |
+| `PATCH /api/v1/boards/{board_id}` | Body `{"title": "...", "description": "..."}`: send only what should change, at least one field. Same limits as create. `"description": null` (or only spaces) removes the description. `"title": null` is refused. Needs `board.update` (Owner, Admin, Super Admin). | 200 with the board. 403 `forbidden` for a member without the permission (Editor, Viewer) or for an Auditor. 404 `not_found` as for reading a board. 422 `validation_error` (empty body, empty title, unknown field). |
+| `DELETE /api/v1/boards/{board_id}` | Deletes the board and, with it, everyone's group on it. Needs `board.delete` (Owner, Super Admin). The "are you sure?" step is in the web app: the API deletes at once. Lists, cards, comments and invitations will go with it once those tables exist. | 204 with no body. 403 `forbidden` for an Admin, Editor, Viewer or Auditor. 404 `not_found` as for reading a board. |
 
 - The board and its Owner assignment are saved in one commit (`boards.owner_id` and the Owner group always agree).
 - Board answers have `id`, `owner_id`, `title`, `description`, `created_at` and `updated_at`.
-- Live events for board changes start in M4, so the dashboard does not update by itself yet.
+- Live events for board changes start in M4: until then, nobody viewing a board is told when it is edited or deleted.
 
 ## Errors
 

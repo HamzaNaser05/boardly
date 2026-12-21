@@ -1,4 +1,4 @@
-"""Tests for the board endpoints (FR-BRD-01, FR-BRD-02, FR-BRD-05, FR-ADM-05).
+"""Tests for the board endpoints (FR-BRD-01 to FR-BRD-05, FR-ADM-05).
 
 Every built-in group is tried on every endpoint, as the Definition of Done asks.
 """
@@ -19,13 +19,16 @@ from app.core.builtin_groups import (
     SUPER_ADMIN_GROUP_KEY,
     USER_GROUP_KEY,
 )
+from app.core.redis import get_redis
 from app.core.tokens import create_access_token
 from app.models.board import BOARD_TITLE_MAX_LENGTH, Board
 from app.models.user import User
 from app.models.user_group_assignment import UserGroupAssignment
 from app.repositories import permissions as permissions_repo
+from app.repositories.permission_cache import get_cached
 from app.repositories.users import create_user
 from app.schemas.board import BOARD_DESCRIPTION_MAX_LENGTH
+from app.services.permissions import get_user_permissions
 from tests.helpers import make_board
 
 pytestmark = pytest.mark.anyio
@@ -386,5 +389,337 @@ async def test_an_id_that_is_not_a_uuid_is_a_validation_error(
 
 async def test_reading_a_board_needs_a_token(client: AsyncClient) -> None:
     response = await client.get(f"{BOARDS_URL}/{uuid.uuid4()}")
+
+    assert response.status_code == 401
+
+
+# --- PATCH /boards/{board_id} (FR-BRD-03) ---
+
+# Who may edit a board: the Owner and the Admin. An Editor and a Viewer are members, so
+# they get 403 (not 404).
+CAN_EDIT = [BOARD_OWNER_GROUP_KEY, BOARD_ADMIN_GROUP_KEY]
+CANNOT_EDIT = [BOARD_EDITOR_GROUP_KEY, BOARD_VIEWER_GROUP_KEY]
+
+
+@pytest.mark.parametrize("group_key", CAN_EDIT)
+async def test_an_owner_and_an_admin_can_edit_the_board(
+    client: AsyncClient, db_session: AsyncSession, group_key: str
+) -> None:
+    owner = await make_user(db_session, "owner")
+    board = await board_owned_by(db_session, owner)
+    member = await make_user(db_session, "member")
+    await give(db_session, member, group_key, board)
+
+    response = await client.patch(
+        f"{BOARDS_URL}/{board.id}",
+        json={"title": "New title", "description": "New description"},
+        headers=auth(member),
+    )
+
+    assert response.status_code == 200
+    assert response.json()["title"] == "New title"
+    assert response.json()["description"] == "New description"
+    await db_session.refresh(board)
+    assert board.title == "New title"
+    assert board.description == "New description"
+
+
+async def test_a_super_admin_can_edit_any_board(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    owner = await make_user(db_session, "owner")
+    board = await board_owned_by(db_session, owner)
+    admin = await make_user(db_session, "root", system_group=SUPER_ADMIN_GROUP_KEY)
+
+    response = await client.patch(
+        f"{BOARDS_URL}/{board.id}", json={"title": "By the Super Admin"}, headers=auth(admin)
+    )
+
+    assert response.status_code == 200
+    assert response.json()["title"] == "By the Super Admin"
+
+
+@pytest.mark.parametrize("group_key", CANNOT_EDIT)
+async def test_an_editor_and_a_viewer_cannot_edit_the_board(
+    client: AsyncClient, db_session: AsyncSession, group_key: str
+) -> None:
+    owner = await make_user(db_session, "owner")
+    board = await board_owned_by(db_session, owner)
+    member = await make_user(db_session, "member")
+    await give(db_session, member, group_key, board)
+
+    response = await client.patch(
+        f"{BOARDS_URL}/{board.id}", json={"title": "Hacked"}, headers=auth(member)
+    )
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "forbidden"
+    await db_session.refresh(board)
+    assert board.title == "Roadmap"
+
+
+async def test_an_auditor_cannot_edit_a_board(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    owner = await make_user(db_session, "owner")
+    board = await board_owned_by(db_session, owner)
+    auditor = await make_user(db_session, "auditor", system_group=AUDITOR_GROUP_KEY)
+
+    response = await client.patch(
+        f"{BOARDS_URL}/{board.id}", json={"title": "Hacked"}, headers=auth(auditor)
+    )
+
+    assert response.status_code == 403
+
+
+@pytest.mark.parametrize("system_group", [USER_GROUP_KEY, None])
+async def test_a_stranger_gets_404_when_editing(
+    client: AsyncClient, db_session: AsyncSession, system_group: str | None
+) -> None:
+    owner = await make_user(db_session, "owner")
+    board = await board_owned_by(db_session, owner)
+    stranger = await make_user(db_session, "stranger", system_group=system_group)
+
+    response = await client.patch(
+        f"{BOARDS_URL}/{board.id}", json={"title": "Hacked"}, headers=auth(stranger)
+    )
+
+    assert response.status_code == 404
+    await db_session.refresh(board)
+    assert board.title == "Roadmap"
+
+
+async def test_editing_a_board_that_does_not_exist_gets_404(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    admin = await make_user(db_session, "root", system_group=SUPER_ADMIN_GROUP_KEY)
+
+    response = await client.patch(
+        f"{BOARDS_URL}/{uuid.uuid4()}", json={"title": "Nothing"}, headers=auth(admin)
+    )
+
+    assert response.status_code == 404
+
+
+async def test_only_the_fields_that_are_sent_change(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    owner = await make_user(db_session, "owner")
+    board = await board_owned_by(db_session, owner)
+    board.description = "Old description"
+    await db_session.flush()
+
+    only_title = await client.patch(
+        f"{BOARDS_URL}/{board.id}", json={"title": "Renamed"}, headers=auth(owner)
+    )
+    assert only_title.json()["title"] == "Renamed"
+    assert only_title.json()["description"] == "Old description"
+
+    only_description = await client.patch(
+        f"{BOARDS_URL}/{board.id}", json={"description": "Changed"}, headers=auth(owner)
+    )
+    assert only_description.json()["title"] == "Renamed"
+    assert only_description.json()["description"] == "Changed"
+
+
+@pytest.mark.parametrize("empty", [None, "", "   "])
+async def test_the_description_can_be_removed(
+    client: AsyncClient, db_session: AsyncSession, empty: str | None
+) -> None:
+    owner = await make_user(db_session, "owner")
+    board = await board_owned_by(db_session, owner)
+    board.description = "Old description"
+    await db_session.flush()
+
+    response = await client.patch(
+        f"{BOARDS_URL}/{board.id}", json={"description": empty}, headers=auth(owner)
+    )
+
+    assert response.status_code == 200
+    assert response.json()["description"] is None
+
+
+async def test_spaces_around_the_new_title_are_removed(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    owner = await make_user(db_session, "owner")
+    board = await board_owned_by(db_session, owner)
+
+    response = await client.patch(
+        f"{BOARDS_URL}/{board.id}", json={"title": "  Spaced  "}, headers=auth(owner)
+    )
+
+    assert response.json()["title"] == "Spaced"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {},
+        {"title": None},
+        {"title": ""},
+        {"title": "   "},
+        {"title": "x" * (BOARD_TITLE_MAX_LENGTH + 1)},
+        {"description": "x" * (BOARD_DESCRIPTION_MAX_LENGTH + 1)},
+        {"owner_id": str(uuid.uuid4())},
+        {"title": "Fine", "id": str(uuid.uuid4())},
+    ],
+)
+async def test_a_bad_edit_is_rejected_and_nothing_changes(
+    client: AsyncClient, db_session: AsyncSession, body: dict[str, object]
+) -> None:
+    owner = await make_user(db_session, "owner")
+    board = await board_owned_by(db_session, owner)
+
+    response = await client.patch(f"{BOARDS_URL}/{board.id}", json=body, headers=auth(owner))
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "validation_error"
+    await db_session.refresh(board)
+    assert board.title == "Roadmap"
+    assert board.owner_id == owner.id
+
+
+async def test_editing_a_board_needs_a_token(client: AsyncClient) -> None:
+    response = await client.patch(f"{BOARDS_URL}/{uuid.uuid4()}", json={"title": "x"})
+
+    assert response.status_code == 401
+
+
+# --- DELETE /boards/{board_id} (FR-BRD-04) ---
+
+
+async def test_the_owner_can_delete_the_board(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    owner = await make_user(db_session, "owner")
+    board = await board_owned_by(db_session, owner)
+    board_id = board.id
+    headers = auth(owner)
+
+    response = await client.delete(f"{BOARDS_URL}/{board_id}", headers=headers)
+
+    assert response.status_code == 204
+    assert response.content == b""
+    db_session.expire_all()
+    assert await db_session.get(Board, board_id) is None
+    # The database removed the group assignments together with the board.
+    assert await count(db_session, UserGroupAssignment) == 1  # only the User group is left
+    follow_up = await client.get(f"{BOARDS_URL}/{board_id}", headers=headers)
+    assert follow_up.status_code == 404
+
+
+async def test_a_super_admin_can_delete_any_board(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    owner = await make_user(db_session, "owner")
+    board = await board_owned_by(db_session, owner)
+    board_id = board.id
+    admin = await make_user(db_session, "root", system_group=SUPER_ADMIN_GROUP_KEY)
+
+    response = await client.delete(f"{BOARDS_URL}/{board_id}", headers=auth(admin))
+
+    assert response.status_code == 204
+    db_session.expire_all()
+    assert await db_session.get(Board, board_id) is None
+
+
+@pytest.mark.parametrize(
+    "group_key", [BOARD_ADMIN_GROUP_KEY, BOARD_EDITOR_GROUP_KEY, BOARD_VIEWER_GROUP_KEY]
+)
+async def test_an_admin_an_editor_and_a_viewer_cannot_delete_the_board(
+    client: AsyncClient, db_session: AsyncSession, group_key: str
+) -> None:
+    owner = await make_user(db_session, "owner")
+    board = await board_owned_by(db_session, owner)
+    member = await make_user(db_session, "member")
+    await give(db_session, member, group_key, board)
+
+    board_id = board.id
+
+    response = await client.delete(f"{BOARDS_URL}/{board_id}", headers=auth(member))
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "forbidden"
+    db_session.expire_all()
+    assert await db_session.get(Board, board_id) is not None
+
+
+async def test_an_auditor_cannot_delete_a_board(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    owner = await make_user(db_session, "owner")
+    board = await board_owned_by(db_session, owner)
+    auditor = await make_user(db_session, "auditor", system_group=AUDITOR_GROUP_KEY)
+
+    response = await client.delete(f"{BOARDS_URL}/{board.id}", headers=auth(auditor))
+
+    assert response.status_code == 403
+
+
+@pytest.mark.parametrize("system_group", [USER_GROUP_KEY, None])
+async def test_a_stranger_gets_404_when_deleting(
+    client: AsyncClient, db_session: AsyncSession, system_group: str | None
+) -> None:
+    owner = await make_user(db_session, "owner")
+    board = await board_owned_by(db_session, owner)
+    stranger = await make_user(db_session, "stranger", system_group=system_group)
+
+    board_id = board.id
+
+    response = await client.delete(f"{BOARDS_URL}/{board_id}", headers=auth(stranger))
+
+    assert response.status_code == 404
+    db_session.expire_all()
+    assert await db_session.get(Board, board_id) is not None
+
+
+async def test_deleting_a_board_that_does_not_exist_gets_404(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    admin = await make_user(db_session, "root", system_group=SUPER_ADMIN_GROUP_KEY)
+
+    response = await client.delete(f"{BOARDS_URL}/{uuid.uuid4()}", headers=auth(admin))
+
+    assert response.status_code == 404
+
+
+async def test_deleting_a_board_leaves_the_other_boards_alone(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    owner = await make_user(db_session, "owner")
+    doomed = await board_owned_by(db_session, owner, "Doomed")
+    kept = await board_owned_by(db_session, owner, "Kept")
+    kept_id = kept.id
+
+    response = await client.delete(f"{BOARDS_URL}/{doomed.id}", headers=auth(owner))
+
+    assert response.status_code == 204
+    dashboard = await client.get(BOARDS_URL, headers=auth(owner))
+    assert [board["id"] for board in dashboard.json()] == [str(kept_id)]
+
+
+async def test_deleting_a_board_clears_the_saved_permissions_of_its_members(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    owner = await make_user(db_session, "owner")
+    board = await board_owned_by(db_session, owner)
+    member = await make_user(db_session, "member")
+    await give(db_session, member, BOARD_EDITOR_GROUP_KEY, board)
+    redis = get_redis()
+    # Reading the board makes the API save what each member may do on it.
+    await get_user_permissions(db_session, redis, member.id, board.id)
+    await get_user_permissions(db_session, redis, owner.id, board.id)
+    assert await get_cached(redis, member.id, board.id) is not None
+
+    response = await client.delete(f"{BOARDS_URL}/{board.id}", headers=auth(owner))
+
+    assert response.status_code == 204
+    assert await get_cached(redis, member.id, board.id) is None
+    assert await get_cached(redis, owner.id, board.id) is None
+
+
+async def test_deleting_a_board_needs_a_token(client: AsyncClient) -> None:
+    response = await client.delete(f"{BOARDS_URL}/{uuid.uuid4()}")
 
     assert response.status_code == 401

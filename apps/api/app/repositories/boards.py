@@ -28,6 +28,22 @@ async def get_board(session: AsyncSession, board_id: uuid.UUID) -> Board | None:
     return await session.get(Board, board_id)
 
 
+async def get_board_member_ids(session: AsyncSession, board_id: uuid.UUID) -> list[uuid.UUID]:
+    """Everyone who has a group on this board (the Owner included)."""
+    user_ids = await session.scalars(
+        select(UserGroupAssignment.user_id)
+        .where(UserGroupAssignment.board_id == board_id)
+        .distinct()
+    )
+    return list(user_ids)
+
+
+async def delete_board(session: AsyncSession, board: Board) -> None:
+    """Delete the board. The database deletes its group assignments too (ON DELETE CASCADE)."""
+    await session.delete(board)
+    await session.flush()
+
+
 async def get_boards_with_role_key(
     session: AsyncSession, user_id: uuid.UUID
 ) -> list[tuple[Board, str]]:
