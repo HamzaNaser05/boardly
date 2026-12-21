@@ -131,9 +131,14 @@ Constraints: unique `(board_id, email)` where `status = 'pending'` (a partial un
 
 ### Content
 
-**`lists`**: id, board_id (FK → boards, `ON DELETE CASCADE`), title varchar(200), position numeric (fractional ordering), created_at, updated_at. One index on `(board_id, position)` serves "the lists of this board, in order". `position` is a `numeric` with no size, so repeated halving never runs out of digits (a float would after about 50). The server calculates it; the client never sends it. Deleting a board deletes its lists.
+**`lists`**: id, board_id (FK → boards, `ON DELETE CASCADE`), title varchar(200), position numeric (fractional ordering), created_at, updated_at. One index on `(board_id, position)` serves "the lists of this board, in order". `position` is a `numeric` with no size, so repeated halving never runs out of digits (a float would after about 50). The server calculates it; the client never sends it. Deleting a board deletes its lists. It also has a unique constraint on `(id, board_id)`: `id` is already unique, so it adds no new rule, but the foreign key of `cards` must point at it.
 
-**`cards`**: id, list_id (FK), board_id (FK, copied for fast permission checks), title varchar(200), description text, due_date date (a day with no time, so it shows the same for every time zone), position numeric, version integer (optimistic locking: stale update → 409), created_at, updated_at.
+**`cards`**: id, list_id (FK), board_id (FK, copied for fast permission checks), title varchar(200), description text (nullable), due_date date (nullable; a day with no time, so it shows the same for every time zone), position numeric (fractional ordering, like lists), version integer (starts at 1, goes up by 1 on every update; optimistic locking: stale update → 409), created_at, updated_at.
+
+- **One composite foreign key:** `(list_id, board_id)` → `lists (id, board_id)`, `ON DELETE CASCADE`. Because of it, the database refuses a card whose `board_id` is not the board of its list, so the copy can never disagree, and the board is known to exist. There is no separate foreign key from `board_id` to `boards`.
+- **Deleting** a list deletes its cards (FR-LST-03). Deleting a board deletes its lists and so their cards (FR-BRD-04).
+- **Indexes:** `(list_id, position)` for "the cards of this list, in order" (it also covers a search by `list_id`), and `board_id` for "all the cards of this board".
+- The service copies `board_id` from the list when it adds a card or moves it to another list. The client never sends it.
 
 **`card_assignees`**: card_id (PK, FK), user_id (PK, FK). Assignees must be board members.
 

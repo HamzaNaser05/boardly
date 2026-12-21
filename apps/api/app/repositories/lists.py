@@ -45,6 +45,6 @@ async def get_list(session: AsyncSession, board_id: uuid.UUID, list_id: uuid.UUI
 
 
 async def delete_list(session: AsyncSession, list_: List) -> None:
-    """Delete the list. Its cards will go with it (ON DELETE CASCADE) once they exist."""
+    """Delete the list. Its cards go with it (ON DELETE CASCADE)."""
     await session.delete(list_)
     await session.flush()

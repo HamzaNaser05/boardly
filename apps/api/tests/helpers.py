@@ -6,6 +6,7 @@ from decimal import Decimal
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.board import Board
+from app.models.card import Card
 from app.models.list import List
 from app.models.user import User
 from app.repositories.users import create_user
@@ -47,3 +48,16 @@ async def make_list(
     session.add(list_)
     await session.flush()
     return list_
+
+
+async def make_card(
+    session: AsyncSession,
+    list_: List,
+    title: str = "Write the report",
+    position: Decimal = Decimal(1),
+) -> Card:
+    """Save a card in a list. The board is the board of the list."""
+    card = Card(list_id=list_.id, board_id=list_.board_id, title=title, position=position)
+    session.add(card)
+    await session.flush()
+    return card
