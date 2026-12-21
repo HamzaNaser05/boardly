@@ -16,7 +16,7 @@ from app.core.logging_config import setup_logging
 from app.core.middleware import request_context_middleware
 from app.core.redis import get_redis
 from app.routers import auth, health, users
-from app.services.permission_seed import seed_permissions
+from app.services.permission_seed import seed_and_commit
 
 setup_logging()
 
@@ -34,8 +34,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     # Make sure the permissions and built-in groups exist (safe to repeat), so a fresh
     # database works without a manual step.
     async with get_session_factory()() as session:
-        await seed_permissions(session)
-        await session.commit()
+        await seed_and_commit(session, get_redis())
     yield
     # Close open connections cleanly when the server stops.
     await get_engine().dispose()
