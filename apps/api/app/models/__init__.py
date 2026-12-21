@@ -5,6 +5,7 @@ Every model is imported here, so that importing `app.models` registers all table
 
 from app.models.base import Base
 from app.models.board import Board
+from app.models.list import List
 from app.models.permission import Permission
 from app.models.permission_group import PermissionGroup, PermissionGroupPermission
 from app.models.refresh_token import RefreshToken
@@ -14,6 +15,7 @@ from app.models.user_group_assignment import UserGroupAssignment
 __all__ = [
     "Base",
     "Board",
+    "List",
     "Permission",
     "PermissionGroup",
     "PermissionGroupPermission",
