@@ -10,11 +10,13 @@ themselves are never deleted: a key that is removed from the code stays in the t
 
 import logging
 
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.builtin_groups import BUILTIN_GROUPS, USER_GROUP_KEY
 from app.core.permissions import PERMISSION_DESCRIPTIONS, PermissionKey
 from app.repositories import permissions as permissions_repo
+from app.services.permissions import clear_all_permissions
 
 logger = logging.getLogger(__name__)
 
@@ -63,3 +65,15 @@ async def seed_permissions(session: AsyncSession) -> None:
     count = await permissions_repo.assign_system_group_to_users_without_it(session, user_group.id)
     if count:
         logger.info("Gave the User group to %d existing accounts.", count)
+
+
+async def seed_and_commit(session: AsyncSession, redis: Redis) -> None:
+    """Run the seed, save it, then forget the saved permissions of every user.
+
+    The seed can change what a built-in group may do, or give the User group to old
+    accounts, so what Redis remembers may be wrong now (NFR-SEC-06). We clear after the
+    commit: before it, another request could save the old answer again.
+    """
+    await seed_permissions(session)
+    await session.commit()
+    await clear_all_permissions(redis)

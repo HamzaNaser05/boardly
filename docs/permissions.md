@@ -18,7 +18,7 @@ Boardly uses role-based access control (RBAC). A **permission** is one action (`
    - **403** if they can read the board but lack this permission, e.g. a Viewer deleting a card.
    - **403** for admin pages (e.g. `/api/v1/admin/users`) when the user lacks the permission. These pages are not secret.
 
-Steps 3–5 are one FastAPI dependency, e.g. `require_permission("card.delete")`. The user's permission set per board is cached in Redis and cleared when their assignments or a group's permissions change.
+Steps 3–5 are one FastAPI dependency, e.g. `require_permission("card.delete")`. The permission set comes from `get_user_permissions` (see "The permission cache" below).
 
 Extra rules that depend on the target user stay in the service layer:
 - Only a Super Admin can remove or demote the Owner. Board members cannot.
@@ -97,6 +97,22 @@ How the groups use them:
 - It never deletes a permission row or a group. A key removed from the code stays in the table, unused. Custom groups are not touched.
 - It gives the User group to every account that does not have it (accounts made before the groups existed). New accounts get it at sign-up, in the same transaction.
 - A database lock makes two API containers starting together take turns.
+
+## The permission cache
+
+`get_user_permissions(session, redis, user_id, board_id=None)` (in `apps/api/app/services/permissions.py`) returns the set of `PermissionKey`s a user has. It adds up the user's system groups and, if a `board_id` is given, their group on that board. Without a `board_id` only system groups count (admin pages). A member always has `board.view` through the Viewer group, so "no `board.view`" means "not a member and no system group that reads boards" (the 404 case).
+
+The answer is saved in Redis (NFR-SEC-06), one hash per user: key `user_permissions:<user id>`, field `system` or a board ID, value the keys as JSON. A saved empty list is a real answer ("no permissions").
+
+The cache is cleared **after the database change is committed** (before it, another request could save the old answer again):
+
+| What changed | Call |
+|---|---|
+| A user gets or loses a group (any board) | `clear_user_permissions(redis, user_id)` |
+| A group gets or loses a permission | `clear_group_permissions(session, redis, group_id)` (everyone who has the group) |
+| The seed ran, or we do not know exactly what changed | `clear_all_permissions(redis)` (the seed and the Super Admin command do this) |
+
+As a safety net every key expires after 10 minutes, so a missed clear cannot give someone wrong rights for long. Every feature that changes assignments or group permissions (M3 boards, M5 members, M6 admin pages) must make the call above in its service.
 
 ## The first Super Admin
 

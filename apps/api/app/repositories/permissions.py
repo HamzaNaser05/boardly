@@ -5,7 +5,7 @@ Like every repository, these functions never commit: the service decides when.
 
 import uuid
 
-from sqlalchemy import delete, select, text
+from sqlalchemy import ColumnElement, delete, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.permission import Permission
@@ -129,3 +129,37 @@ async def has_system_group(
         )
     )
     return found is not None
+
+
+async def get_permission_keys(
+    session: AsyncSession, *, user_id: uuid.UUID, board_id: uuid.UUID | None
+) -> set[str]:
+    """Every permission key this user has, from all their groups, in one query.
+
+    A system group (board_id empty) counts everywhere. A board group counts only on its
+    own board, so it is only included when we ask about that board.
+    """
+    applies: ColumnElement[bool] = UserGroupAssignment.board_id.is_(None)
+    if board_id is not None:
+        applies = or_(applies, UserGroupAssignment.board_id == board_id)
+
+    keys = await session.scalars(
+        select(Permission.key)
+        .distinct()
+        .join(PermissionGroupPermission, PermissionGroupPermission.permission_id == Permission.id)
+        .join(
+            UserGroupAssignment, UserGroupAssignment.group_id == PermissionGroupPermission.group_id
+        )
+        .where(UserGroupAssignment.user_id == user_id, applies)
+    )
+    return set(keys)
+
+
+async def get_user_ids_with_group(session: AsyncSession, group_id: uuid.UUID) -> list[uuid.UUID]:
+    """Everyone who holds this group, on any board or system-wide."""
+    user_ids = await session.scalars(
+        select(UserGroupAssignment.user_id)
+        .where(UserGroupAssignment.group_id == group_id)
+        .distinct()
+    )
+    return list(user_ids)

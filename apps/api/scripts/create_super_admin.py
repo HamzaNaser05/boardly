@@ -21,8 +21,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.database import get_engine, get_session_factory
 from app.core.logging_config import setup_logging
+from app.core.redis import get_redis
 from app.schemas.user import UserCreate
 from app.services.permission_seed import seed_permissions
+from app.services.permissions import clear_all_permissions
 from app.services.super_admin import create_super_admin, find_account, promote_to_super_admin
 
 DEFAULT_DISPLAY_NAME = "Super Admin"
@@ -76,9 +78,12 @@ async def main(email: str, display_name: str) -> None:
         async with get_session_factory()() as session:
             message = await run(session, email, display_name, ask_new_password)
             await session.commit()
+        # The new Super Admin group must work at once, so forget the saved permissions.
+        await clear_all_permissions(get_redis())
         print(message)
     finally:
         await get_engine().dispose()
+        await get_redis().aclose()
 
 
 if __name__ == "__main__":
