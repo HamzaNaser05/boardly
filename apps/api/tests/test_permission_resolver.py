@@ -1,6 +1,6 @@
 """Tests for working out what a user may do, and the Redis cache (NFR-SEC-05, NFR-SEC-06).
 
-The board IDs here are made up: the boards table does not exist before M3.
+The two boards are saved by the autouse fixture below, only so that the IDs are real.
 """
 
 import uuid
@@ -29,11 +29,17 @@ from app.services.permissions import (
     clear_user_permissions,
     get_user_permissions,
 )
+from tests.helpers import make_boards
 
 pytestmark = pytest.mark.anyio
 
 BOARD = uuid.uuid4()
 OTHER_BOARD = uuid.uuid4()
+
+
+@pytest.fixture(autouse=True)
+async def boards(db_session: AsyncSession) -> None:
+    await make_boards(db_session, BOARD, OTHER_BOARD)
 
 
 @pytest.fixture

@@ -19,6 +19,7 @@ from app.models.permission_group import GroupScope, PermissionGroup, PermissionG
 from app.models.user import User
 from app.models.user_group_assignment import UserGroupAssignment
 from app.repositories.users import create_user
+from tests.helpers import make_board
 
 pytestmark = pytest.mark.anyio
 
@@ -222,7 +223,7 @@ async def test_a_user_has_only_one_group_on_a_board(db_session: AsyncSession) ->
     user = await make_user(db_session)
     editor = await make_group(db_session, "board_editor")
     viewer = await make_group(db_session, "board_viewer")
-    board_id = uuid.uuid4()
+    board_id = (await make_board(db_session, user)).id
     await assign(db_session, user, editor, board_id)
 
     # A different group does not help: it is one role per user on a board.
@@ -234,8 +235,11 @@ async def test_a_user_can_have_a_group_on_two_different_boards(db_session: Async
     user = await make_user(db_session)
     editor = await make_group(db_session, "board_editor")
 
-    await assign(db_session, user, editor, uuid.uuid4())
-    await assign(db_session, user, editor, uuid.uuid4())
+    first_board = await make_board(db_session, user, "First")
+    second_board = await make_board(db_session, user, "Second")
+
+    await assign(db_session, user, editor, first_board.id)
+    await assign(db_session, user, editor, second_board.id)
 
     assert await count(db_session, UserGroupAssignment) == 2
 
@@ -246,7 +250,7 @@ async def test_two_users_can_have_the_same_group_on_the_same_board(
     first = await make_user(db_session, "first@example.com")
     second = await make_user(db_session, "second@example.com")
     editor = await make_group(db_session, "board_editor")
-    board_id = uuid.uuid4()
+    board_id = (await make_board(db_session, first)).id
 
     await assign(db_session, first, editor, board_id)
     await assign(db_session, second, editor, board_id)
@@ -283,8 +287,10 @@ async def test_a_user_can_have_a_system_group_and_a_board_group(
     regular_user = await make_group(db_session, "user", GroupScope.SYSTEM)
     editor = await make_group(db_session, "board_editor")
 
+    board = await make_board(db_session, user)
+
     await assign(db_session, user, regular_user)
-    await assign(db_session, user, editor, uuid.uuid4())
+    await assign(db_session, user, editor, board.id)
 
     assert await count(db_session, UserGroupAssignment) == 2
 
@@ -331,14 +337,9 @@ async def test_a_group_that_somebody_holds_cannot_be_deleted(db_session: AsyncSe
     assert await count(db_session, PermissionGroup) == 0
 
 
-async def test_board_id_has_no_foreign_key_until_the_boards_table_exists(
-    db_session: AsyncSession,
-) -> None:
-    # The boards table comes in M3. That migration adds the foreign key, and this test
-    # then changes: a board_id that matches no board must be refused.
+async def test_an_assignment_must_point_at_a_board_that_exists(db_session: AsyncSession) -> None:
     user = await make_user(db_session)
     editor = await make_group(db_session, "board_editor")
 
-    assignment = await assign(db_session, user, editor, board_id=uuid.uuid4())
-
-    assert assignment.board_id is not None
+    async with refused_by_database(db_session, "fk_user_group_assignments_board_id_boards"):
+        await assign(db_session, user, editor, board_id=uuid.uuid4())

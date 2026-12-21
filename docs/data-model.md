@@ -89,7 +89,7 @@ Email verification tokens are not a table: they live in Redis with a 24-hour exp
 
 Constraints: unique `(user_id, board_id)` when `board_id` is set (one role per board); unique `(user_id, group_id)` when `board_id` is null.
 
-**Build order:** the `boards` table is created in M3, after these tables (M2). Until then `user_group_assignments.board_id` is a plain nullable column without the foreign key. The migration that creates `boards` adds the foreign key (`boards.id`, `ON DELETE CASCADE`), so the finished schema matches this page.
+**Build order:** the permission tables came first (M2) and the `boards` table in M3. The migration that created `boards` also added the foreign key `user_group_assignments.board_id` → `boards.id` (`ON DELETE CASCADE`). Deleting a board deletes its assignments, so the service that deletes a board must first clear the cached permissions of its members (see `docs/permissions.md`).
 
 Other delete rules: deleting a user deletes their assignments; `created_by` and `granted_by` become null when that user is deleted; a group that somebody still holds cannot be deleted (`RESTRICT`); deleting a group or a permission deletes its rows in `permission_group_permissions`.
 
@@ -102,10 +102,12 @@ The group's scope must match: board groups need a `board_id`, system groups must
 | Field | Type | Notes |
 |---|---|---|
 | id | uuid | PK |
-| owner_id | uuid | FK → users; the owner also holds the Owner group on this board |
+| owner_id | uuid | FK → users, `ON DELETE RESTRICT`, indexed; the owner also holds the Owner group on this board |
 | title | varchar(200) | |
 | description | text | nullable |
 | created_at, updated_at | timestamptz | |
+
+`RESTRICT` means a user who still owns a board cannot be deleted: the service first passes the board to another member, or deletes the board if nobody is left (FR-BRD-06). `CASCADE` would silently delete the board together with the user.
 
 The Owner is stored in two places: `boards.owner_id` and an Owner row in `user_group_assignments`. They must always agree. Only one service function, `transfer_ownership`, changes the Owner, and it updates both in one database transaction. When the Owner is removed or their account is deleted, the new Owner is the longest-standing Admin, then Editor, then Viewer (earliest `user_group_assignments.created_at`). If there is nobody, the board is deleted (FR-BRD-06).
 
