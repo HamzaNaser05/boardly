@@ -104,6 +104,7 @@ Backend (run inside `apps/api/`):
 - `uv run alembic upgrade head` — apply migrations; `uv run alembic revision --autogenerate -m "..."` — new migration (then review it by hand; a migration never imports from `app/`)
 - `uv run alembic check` — fails if a model changed without a migration (also run by the tests)
 - `uv run python -m scripts.seed` — fill the permissions and the built-in groups (safe to repeat; the API also does it at start-up)
+- `uv run python -m scripts.create_super_admin you@example.com` — create the first Super Admin (asks the password in the terminal), or give an existing account the Super Admin group
 
 Frontend (run inside `apps/web/`):
 
