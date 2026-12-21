@@ -131,7 +131,7 @@ Constraints: unique `(board_id, email)` where `status = 'pending'` (a partial un
 
 ### Content
 
-**`lists`**: id, board_id (FK), title varchar(200), position numeric (fractional ordering), created_at, updated_at.
+**`lists`**: id, board_id (FK → boards, `ON DELETE CASCADE`), title varchar(200), position numeric (fractional ordering), created_at, updated_at. One index on `(board_id, position)` serves "the lists of this board, in order". `position` is a `numeric` with no size, so repeated halving never runs out of digits (a float would after about 50). The server calculates it; the client never sends it. Deleting a board deletes its lists.
 
 **`cards`**: id, list_id (FK), board_id (FK, copied for fast permission checks), title varchar(200), description text, due_date date (a day with no time, so it shows the same for every time zone), position numeric, version integer (optimistic locking: stale update → 409), created_at, updated_at.
 

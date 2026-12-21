@@ -1,10 +1,12 @@
 """Small helpers shared by several test files."""
 
 import uuid
+from decimal import Decimal
 
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.board import Board
+from app.models.list import List
 from app.models.user import User
 from app.repositories.users import create_user
 
@@ -32,3 +34,16 @@ async def make_boards(session: AsyncSession, *board_ids: uuid.UUID) -> None:
     )
     for board_id in board_ids:
         await make_board(session, owner, board_id=board_id)
+
+
+async def make_list(
+    session: AsyncSession,
+    board: Board,
+    title: str = "To do",
+    position: Decimal = Decimal(1),
+) -> List:
+    """Save a list on a board."""
+    list_ = List(board_id=board.id, title=title, position=position)
+    session.add(list_)
+    await session.flush()
+    return list_
