@@ -374,10 +374,20 @@ export interface paths {
         get: operations["read_card_api_v1_boards__board_id__cards__card_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Card
+         * @description Delete a card. Admin, Owner or Super Admin (FR-CRD-07).
+         *
+         *     The "are you sure?" step is in the web app. The API deletes at once.
+         */
+        delete: operations["delete_card_api_v1_boards__board_id__cards__card_id__delete"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Update Card
+         * @description Edit a card. Editor, Admin, Owner or Super Admin. A stale version gets 409 (FR-CRD-08).
+         */
+        patch: operations["update_card_api_v1_boards__board_id__cards__card_id__patch"];
         trace?: never;
     };
 }
@@ -522,6 +532,23 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /**
+         * CardUpdate
+         * @description Body of PATCH /boards/{board_id}/cards/{card_id} (FR-CRD-04, FR-CRD-05, FR-CRD-08).
+         *
+         *     Send the version you saw, and only what should change. A field that is left out stays as
+         *     it is. The list, the board and the position cannot be changed here.
+         */
+        CardUpdate: {
+            /** Version */
+            version: number;
+            /** Title */
+            title?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Due Date */
+            due_date?: string | null;
         };
         /**
          * DashboardSort
@@ -1409,6 +1436,72 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_card_api_v1_boards__board_id__cards__card_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                board_id: string;
+                card_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_card_api_v1_boards__board_id__cards__card_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                board_id: string;
+                card_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardUpdate"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

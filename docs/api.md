@@ -100,7 +100,7 @@ Lists live under their board, so the board ID in the URL is what the permission 
 - The list must belong to the board in the URL. A list of another board gets the same 404 as a list that does not exist.
 - Live events (`list.created`, `list.updated`, `list.deleted`) start in M4.
 
-## Cards (FR-CRD-01, FR-CRD-03, FR-BRD-05)
+## Cards (FR-CRD-01, FR-CRD-03 to FR-CRD-05, FR-CRD-07, FR-CRD-08, FR-BRD-05)
 
 Cards live under their board, so the board ID in the URL is what the permission check uses. Every endpoint needs a valid access token (401 otherwise).
 
@@ -109,11 +109,13 @@ Cards live under their board, so the board ID in the URL is what the permission 
 | `POST /api/v1/boards/{board_id}/lists/{list_id}/cards` | Body `{"title": "..."}`. Title: 1 to 200 characters, spaces at both ends removed. The server puts the card at the end of the list and copies the board from the list: a client never sends a position, a board or a version. Needs `card.create` (Owner, Admin, Editor, Super Admin). | 201 with the card. 403 `forbidden` for a Viewer or an Auditor. 404 `not_found` if the user cannot see the board, **and** if the board or the list does not exist, **and** if the list belongs to another board. 422 `validation_error` (empty title, too long, unknown field such as `position`, `board_id` or `description`). |
 | `GET /api/v1/boards/{board_id}/cards` | All the cards of the board, from every list, in order. Each card has its `list_id`, so the client groups them by list. Needs `board.view`. | 200 with a list (empty if the board has no cards). 404 `not_found` as above. |
 | `GET /api/v1/boards/{board_id}/cards/{card_id}` | One card, for the card modal (FR-CRD-03). Needs `board.view`. | 200. 404 `not_found` if the user cannot see the board, **and** if the card does not exist, **and** if the card belongs to another board. 422 if an ID is not a UUID. |
+| `PATCH /api/v1/boards/{board_id}/cards/{card_id}` | Body `{"version": 1, "title": "...", "description": "...", "due_date": "2027-01-15"}`. `version` is required: the version the client saw. Send only the other fields that should change, at least one. Title: 1 to 200 characters. Description: up to 10,000 characters; `null` (or only spaces) removes it. Due date: a date with no time; `null` clears it. `"title": null` is refused. The list, the board and the position cannot be changed here. Needs `card.update` (Owner, Admin, Editor, Super Admin). | 200 with the card and its new `version`. 403 `forbidden` for a Viewer or an Auditor. 404 `not_found` as for reading a card. **409 `conflict`** if the card changed since the client read it (the version no longer matches): nothing is saved and `details` is `{"current_version": N}`, so the client reloads the card. 422 `validation_error` (no `version`, nothing to change, empty or too long title, a bad date, an unknown field such as `position` or `list_id`). |
+| `DELETE /api/v1/boards/{board_id}/cards/{card_id}` | Deletes the card. Needs `card.delete` (Owner, Admin, Super Admin). The "are you sure?" step is in the web app: the API deletes at once, and it does not check a version. | 204 with no body. 403 `forbidden` for an Editor, Viewer or Auditor. 404 `not_found` as for reading a card. |
 
 - Card answers have `id`, `list_id`, `board_id`, `title`, `description`, `due_date`, `version`, `created_at` and `updated_at`. The position is not sent: the cards already come in order. The assignees are added with the assignees endpoints (FR-CRD-06).
-- `version` starts at 1 and goes up by 1 on every update. Editing a card will need the version the client saw, so a stale save gets 409 (FR-CRD-08).
+- `version` starts at 1 and goes up by 1 on every update. An edit must send the version the client saw. The database checks it and writes in one step (`UPDATE ... WHERE version = ...`), so when two people save at the same moment only one wins and the other gets 409 (FR-CRD-08). The permission is checked first, so a Viewer gets 403, never 409.
 - A new card gets the highest position in its list plus 1024, as for lists.
-- Live events (`card.created`) start in M4.
+- Live events (`card.created`, `card.updated`, `card.deleted`) start in M4.
 
 ## Errors
 
