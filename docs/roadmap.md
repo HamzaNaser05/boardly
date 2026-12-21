@@ -1,6 +1,6 @@
 # Roadmap
 
-Current milestone: **M2 — Permissions**. M0 and M1 are done (tags `v0.1.0` and `v0.2.0`).
+Current milestone: **M3 — Boards, lists, cards**. M0, M1 and M2 are done (tags `v0.1.0`, `v0.2.0` and `v0.3.0`).
 
 Everything runs locally with Docker Compose. AWS deployment is not planned yet; it comes later, when Hamza asks (ADR 0011).
 
@@ -8,7 +8,7 @@ Everything runs locally with Docker Compose. AWS deployment is not planned yet; 
 |---|---|---|
 | M0 Foundation | Repo structure, docs, docker compose, empty backend and frontend, CI green, `/health/live` and `/health/ready`. Tag `v0.1.0`. | Done |
 | M1 Auth & accounts | Sign-up, log-in, refresh rotation, log-out, email verification (Mailpit by default, Gmail when configured), settings (JSONB), protected routes. Tag `v0.2.0`. | Done |
-| M2 Permissions | Permission tables, seed of permissions and built-in groups (incl. Auditor), Super Admin seed command, permission dependency, permission tests. | Planned |
+| M2 Permissions | Permission tables, seed of permissions and built-in groups (incl. Auditor), Super Admin seed command, permission dependency, permission tests. Tag `v0.3.0`. | Done |
 | M3 Boards, lists, cards | CRUD, dashboard, board view, card modal. | Planned |
 | M4 Drag-and-drop + live sync | Fractional positions, move endpoint, optimistic UI, WebSockets, Redis pub/sub, activity events enum, version check. | Planned |
 | M5 Collaboration | Invitations by email (Mailpit by default, Gmail when configured), accept flow for verified users, member management, ownership transfer (FR-BRD-06), all member events live. | Planned |
@@ -49,3 +49,21 @@ The numbers are the squash-merged PRs on `main`.
 15. ✅ Tag `v0.2.0` on the commit that merges this checklist.
 
 Left for later on purpose: rate limits on log-in and sign-up (NFR-SEC-04, M6), using the date format, time zone and sort order on screen (M3).
+
+## M2 checklist (done)
+
+The numbers are the squash-merged PRs on `main`.
+
+1. ✅ Permission tables (`permissions`, `permission_groups`, `permission_group_permissions`, `user_group_assignments`) and their migration (#32), FR-ADM-06 groundwork.
+2. ✅ Permission keys as a Python enum, the seven built-in groups defined in code, and an idempotent seed that runs at start-up and by hand; every new account gets the User group (#33), NFR-SEC-05 groundwork.
+3. ✅ Command that creates the first Super Admin (#34), FR-ADM-01.
+4. ✅ `get_user_permissions` with a Redis cache that is cleared when groups or group permissions change (#35), NFR-SEC-06.
+5. ✅ `require_permission` and `require_board_permission` (401, 404, 403), and a test that runs every built-in group against every permission key (#36), NFR-SEC-05, FR-ADM-05.
+6. ✅ Tag `v0.3.0` on the commit that merges this checklist.
+
+Left for later on purpose, and what M3 and later must remember:
+- The M3 migration that creates `boards` also adds the foreign key `user_group_assignments.board_id → boards.id` (`ON DELETE CASCADE`), and updates the test `test_board_id_has_no_foreign_key_until_the_boards_table_exists`.
+- Every service that changes who has a group, or what a group may do, calls the matching clear function from `app/services/permissions.py` after its commit (M3 boards, M5 members, M6 admin pages).
+- Every new endpoint uses `require_permission` or `require_board_permission` and adds a test for each built-in group (Definition of Done).
+- At least one Super Admin must always exist (FR-ADM-06): enforced in the M6 admin pages.
+- The permission keys are not generated into frontend types yet: done when the first screen needs them.
