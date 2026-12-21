@@ -5,7 +5,7 @@ change. Every built-in group is run against every key and the status is checked.
 
 The expected results are written by hand from the tables in docs/permissions.md. They are
 not copied from app/core/builtin_groups.py, so a mistake there cannot hide itself here.
-The board IDs are made up: the boards table does not exist before M3.
+The two boards are saved by the autouse fixture below, only so that the IDs are real.
 """
 
 import uuid
@@ -37,6 +37,7 @@ from app.models.user import User
 from app.repositories import permissions as permissions_repo
 from app.repositories.users import create_user
 from app.services.permissions import clear_user_permissions
+from tests.helpers import make_boards
 
 pytestmark = pytest.mark.anyio
 
@@ -106,6 +107,11 @@ def build_test_app(session: AsyncSession) -> FastAPI:
 
     test_app.dependency_overrides[get_session] = use_test_session
     return test_app
+
+
+@pytest.fixture(autouse=True)
+async def boards(db_session: AsyncSession) -> None:
+    await make_boards(db_session, BOARD, OTHER_BOARD)
 
 
 @pytest.fixture

@@ -114,6 +114,7 @@ The cache is cleared **after the database change is committed** (before it, anot
 | What changed | Call |
 |---|---|
 | A user gets or loses a group (any board) | `clear_user_permissions(redis, user_id)` |
+| A board is deleted (its assignments disappear with it) | `clear_user_permissions` for every member. Read the member IDs **before** deleting the board. |
 | A group gets or loses a permission | `clear_group_permissions(session, redis, group_id)` (everyone who has the group) |
 | The seed ran, or we do not know exactly what changed | `clear_all_permissions(redis)` (the seed and the Super Admin command do this) |
 

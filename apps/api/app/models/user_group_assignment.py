@@ -29,10 +29,12 @@ class UserGroupAssignment(Base):
     )
 
     # The board this group applies to. Empty (null) = system-wide.
-    # Not a foreign key yet: the boards table is created in M3. The migration that creates
-    # it adds the foreign key (boards.id, ON DELETE CASCADE). Indexed, because we look up
-    # "everyone on this board".
-    board_id: Mapped[uuid.UUID | None] = mapped_column(index=True)
+    # When the board is deleted, PostgreSQL deletes its assignments too. (The services that
+    # delete a board must clear the members' cached permissions, see docs/permissions.md.)
+    # Indexed, because we look up "everyone on this board".
+    board_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("boards.id", ondelete="CASCADE"), index=True
+    )
 
     # Who gave the group. Null when it is automatic (the User group at sign-up, the Owner
     # group when a board is created), and null if that user is deleted.
