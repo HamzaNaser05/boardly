@@ -84,6 +84,19 @@ Every endpoint needs a valid access token (401 otherwise).
 - Board answers have `id`, `owner_id`, `title`, `description`, `created_at` and `updated_at`.
 - Live events for board changes start in M4: until then, nobody viewing a board is told when it is edited or deleted.
 
+## Lists (FR-LST-01, FR-BRD-05)
+
+Lists live under their board, so the board ID in the URL is what the permission check uses. Every endpoint needs a valid access token (401 otherwise).
+
+| Endpoint | What it does | Answers |
+|---|---|---|
+| `POST /api/v1/boards/{board_id}/lists` | Body `{"title": "..."}`. Title: 1 to 200 characters, spaces at both ends removed. The server puts the list at the end of the board: a client never sends a position. Needs `list.create` (Owner, Admin, Editor, Super Admin). | 201 with the list. 403 `forbidden` for a Viewer or an Auditor. 404 `not_found` if the user cannot see the board, **and** if the board does not exist. 422 `validation_error` (empty title, too long, unknown field such as `position` or `board_id`). |
+| `GET /api/v1/boards/{board_id}/lists` | The lists of the board, in order. Needs `board.view`. | 200 with a list (empty if the board has none). 404 `not_found` as above. |
+
+- List answers have `id`, `board_id`, `title`, `created_at` and `updated_at`. The position is not sent: the lists already come in order. It is added when moving lists needs it (M4).
+- A new list gets the highest position on the board plus 1024, so there is room to drop a list between two others later.
+- Live events (`list.created`) start in M4.
+
 ## Errors
 
 Every error response has the same shape:
