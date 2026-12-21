@@ -41,7 +41,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     await get_redis().aclose()
 
 
-app = FastAPI(title="Boardly API", version="0.1.0", lifespan=lifespan)
+app = FastAPI(title="Boardly API", version="0.3.0", lifespan=lifespan)
 register_error_handlers(app)
 app.add_middleware(BaseHTTPMiddleware, dispatch=request_context_middleware)
 app.include_router(health.router)
