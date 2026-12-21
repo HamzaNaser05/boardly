@@ -100,6 +100,21 @@ Lists live under their board, so the board ID in the URL is what the permission 
 - The list must belong to the board in the URL. A list of another board gets the same 404 as a list that does not exist.
 - Live events (`list.created`, `list.updated`, `list.deleted`) start in M4.
 
+## Cards (FR-CRD-01, FR-CRD-03, FR-BRD-05)
+
+Cards live under their board, so the board ID in the URL is what the permission check uses. Every endpoint needs a valid access token (401 otherwise).
+
+| Endpoint | What it does | Answers |
+|---|---|---|
+| `POST /api/v1/boards/{board_id}/lists/{list_id}/cards` | Body `{"title": "..."}`. Title: 1 to 200 characters, spaces at both ends removed. The server puts the card at the end of the list and copies the board from the list: a client never sends a position, a board or a version. Needs `card.create` (Owner, Admin, Editor, Super Admin). | 201 with the card. 403 `forbidden` for a Viewer or an Auditor. 404 `not_found` if the user cannot see the board, **and** if the board or the list does not exist, **and** if the list belongs to another board. 422 `validation_error` (empty title, too long, unknown field such as `position`, `board_id` or `description`). |
+| `GET /api/v1/boards/{board_id}/cards` | All the cards of the board, from every list, in order. Each card has its `list_id`, so the client groups them by list. Needs `board.view`. | 200 with a list (empty if the board has no cards). 404 `not_found` as above. |
+| `GET /api/v1/boards/{board_id}/cards/{card_id}` | One card, for the card modal (FR-CRD-03). Needs `board.view`. | 200. 404 `not_found` if the user cannot see the board, **and** if the card does not exist, **and** if the card belongs to another board. 422 if an ID is not a UUID. |
+
+- Card answers have `id`, `list_id`, `board_id`, `title`, `description`, `due_date`, `version`, `created_at` and `updated_at`. The position is not sent: the cards already come in order. The assignees are added with the assignees endpoints (FR-CRD-06).
+- `version` starts at 1 and goes up by 1 on every update. Editing a card will need the version the client saw, so a stale save gets 409 (FR-CRD-08).
+- A new card gets the highest position in its list plus 1024, as for lists.
+- Live events (`card.created`) start in M4.
+
 ## Errors
 
 Every error response has the same shape:

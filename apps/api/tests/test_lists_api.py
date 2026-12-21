@@ -20,8 +20,8 @@ from app.core.builtin_groups import (
     SUPER_ADMIN_GROUP_KEY,
     USER_GROUP_KEY,
 )
+from app.core.positions import POSITION_STEP
 from app.models.list import LIST_TITLE_MAX_LENGTH, List
-from app.services.lists import LIST_POSITION_STEP
 from tests.helpers import make_list
 from tests.test_boards_api import BOARD_GROUPS, auth, board_owned_by, give, make_user
 
@@ -150,12 +150,12 @@ async def test_new_lists_go_to_the_end_with_a_step_between_them(
     await client.post(lists_url(other_board.id), json={"title": "Alone"}, headers=auth(owner))
 
     assert await positions_in_order(db_session, board.id) == [
-        LIST_POSITION_STEP,
-        LIST_POSITION_STEP * 2,
-        LIST_POSITION_STEP * 3,
+        POSITION_STEP,
+        POSITION_STEP * 2,
+        POSITION_STEP * 3,
     ]
     # Each board counts on its own.
-    assert await positions_in_order(db_session, other_board.id) == [LIST_POSITION_STEP]
+    assert await positions_in_order(db_session, other_board.id) == [POSITION_STEP]
 
 
 async def test_a_new_list_goes_after_the_highest_position(
@@ -169,7 +169,7 @@ async def test_a_new_list_goes_after_the_highest_position(
 
     assert await positions_in_order(db_session, board.id) == [
         Decimal("5000.5"),
-        Decimal("5000.5") + LIST_POSITION_STEP,
+        Decimal("5000.5") + POSITION_STEP,
     ]
 
 
