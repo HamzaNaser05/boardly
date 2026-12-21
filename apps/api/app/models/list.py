@@ -3,7 +3,7 @@
 import uuid
 from decimal import Decimal
 
-from sqlalchemy import ForeignKey, Index, Numeric, String, func
+from sqlalchemy import ForeignKey, Index, Numeric, String, UniqueConstraint, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, TimestampMixin
@@ -27,6 +27,11 @@ class List(TimestampMixin, Base):
     # the client never sends it.
     position: Mapped[Decimal] = mapped_column(Numeric)
 
-    # One index for "the lists of this board, in order". It also serves "the lists of this
-    # board", so board_id needs no index of its own.
-    __table_args__ = (Index("ix_lists_board_id_position", "board_id", "position"),)
+    __table_args__ = (
+        # One index for "the lists of this board, in order". It also serves "the lists of this
+        # board", so board_id needs no index of its own.
+        Index("ix_lists_board_id_position", "board_id", "position"),
+        # The id is already unique, so this adds no new rule. A foreign key must point at a
+        # unique constraint, and cards point at the pair (id, board_id): see Card.
+        UniqueConstraint("id", "board_id", name="uq_lists_id_board_id"),
+    )

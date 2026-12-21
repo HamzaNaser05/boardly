@@ -104,7 +104,7 @@ async def update_board(session: AsyncSession, board_id: uuid.UUID, data: BoardUp
 async def delete_board(session: AsyncSession, redis: Redis, board_id: uuid.UUID) -> None:
     """Delete the board (FR-BRD-04).
 
-    The database deletes its group assignments with it. Lists, cards, comments and
+    The database deletes its group assignments, lists and cards with it. Comments and
     invitations will be deleted the same way once their tables exist.
     """
     board = await get_board(session, board_id)

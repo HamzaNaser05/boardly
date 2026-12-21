@@ -68,7 +68,7 @@ async def rename_list(
 async def delete_list(session: AsyncSession, board_id: uuid.UUID, list_id: uuid.UUID) -> None:
     """Delete a list (FR-LST-03).
 
-    Its cards will be deleted by the database once the cards table exists.
+    Its cards are deleted by the database (ON DELETE CASCADE on cards).
     """
     list_ = await get_list(session, board_id, list_id)
     await lists_repo.delete_list(session, list_)
