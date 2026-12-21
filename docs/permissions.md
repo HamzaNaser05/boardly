@@ -18,7 +18,12 @@ Boardly uses role-based access control (RBAC). A **permission** is one action (`
    - **403** if they can read the board but lack this permission, e.g. a Viewer deleting a card.
    - **403** for admin pages (e.g. `/api/v1/admin/users`) when the user lacks the permission. These pages are not secret.
 
-Steps 3–5 are one FastAPI dependency, e.g. `require_permission("card.delete")`. The permission set comes from `get_user_permissions` (see "The permission cache" below).
+Steps 3–5 are one FastAPI dependency (in `apps/api/app/core/dependencies.py`). It always asks for a permission key, never a role name:
+
+- `require_board_permission(PermissionKey.CARD_DELETE)` is for URLs with a `{board_id}`. It counts system groups and the user's group on that board, and answers 401, 404 or 403 as above. A board that does not exist also gives 404, so nobody can find out which boards exist.
+- `require_permission(PermissionKey.GROUP_VIEW)` is for pages that are not about one board, like the admin pages. Only system groups count, and a missing permission gives 403.
+
+Both return the logged-in user. Where the permission set comes from is described in "The permission cache" below.
 
 Extra rules that depend on the target user stay in the service layer:
 - Only a Super Admin can remove or demote the Owner. Board members cannot.
@@ -146,4 +151,6 @@ The code is in `apps/api/app/services/super_admin.py` and `apps/api/scripts/crea
 
 ## Testing
 
-One parametrized test runs every built-in group against every endpoint and checks the expected status. If this table changes, that test changes with it.
+`tests/test_require_permission.py` builds a small test app with one route per permission key, and runs every built-in group against every key, on a board and on a system page. The expected results are written by hand from the tables above, not copied from the code. If a table changes, that test changes with it.
+
+Every new endpoint adds its own test for each built-in group (Definition of Done), using the same dependency.
