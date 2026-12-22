@@ -35,7 +35,7 @@ Extra rules that depend on the target user stay in the service layer:
 - Only the Owner or a Super Admin (`member.manage_admins`) can send an invitation that offers Admin, or revoke one.
 - An assignment's group scope must match its `board_id` (board group → board set, system group → no board).
 
-**Changing the Owner.** The Owner is stored in `boards.owner_id` and as an Owner assignment. Only `transfer_ownership` changes it, updating both in one transaction. When a Super Admin removes the Owner, or the Owner's account is deleted, ownership passes to the longest-standing Admin, then Editor, then Viewer. If nobody is left, the board is deleted (FR-BRD-06).
+**Changing the Owner.** The Owner is stored in `boards.owner_id` and as an Owner assignment. Only `transfer_ownership` changes it, updating both in one transaction. When a Super Admin removes or demotes the Owner, or the Owner's account is deleted, ownership passes to the longest-standing Admin, then Editor, then Viewer (deactivated accounts last). If nobody is left, the board is deleted (FR-BRD-06); demoting an Owner who is alone is refused. To recognise a Super Admin without checking a group name, the service asks for `member.manage_admins` system-wide.
 
 "Is this user an admin outside any board?" → look for their assignments with `board_id` null whose group has scope `system`.
 

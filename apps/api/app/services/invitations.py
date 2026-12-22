@@ -200,9 +200,9 @@ async def accept_invitation(
     to join is the token together with a verified account that has the invited email (the router
     has already checked "verified"). A refusal changes nothing, so the link still works after it.
     """
-    found = await invitations_repo.get_pending_invitation_by_token_for_update(
-        session, hash_link_token(token)
-    )
+    token_hash = hash_link_token(token)
+    await invitations_repo.keep_board_of_invitation(session, token_hash)
+    found = await invitations_repo.get_pending_invitation_by_token_for_update(session, token_hash)
     now = datetime.now(UTC)
     if found is None or found[0].expires_at <= now:
         raise InvalidTokenError(INVALID_LINK_MESSAGE)

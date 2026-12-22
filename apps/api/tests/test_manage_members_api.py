@@ -271,10 +271,13 @@ async def test_a_removed_member_is_unassigned_on_this_board_only(
 # --- The Owner ---
 
 
-@pytest.mark.parametrize("actor_group", [group for group, _, _ in WHO_MAY_MANAGE])
-async def test_nobody_can_change_or_remove_the_owner(
+@pytest.mark.parametrize(
+    "actor_group", [group for group, _, _ in WHO_MAY_MANAGE if group != SUPER_ADMIN_GROUP_KEY]
+)
+async def test_only_a_super_admin_can_change_or_remove_the_owner(
     client: AsyncClient, db_session: AsyncSession, board: Board, owner: User, actor_group: str
 ) -> None:
+    # What a Super Admin can do is in test_ownership_transfer.py.
     actor = await actor_with(db_session, actor_group, board, owner)
 
     changed = await client.patch(url(board, owner), json={"role": "admin"}, headers=auth(actor))
