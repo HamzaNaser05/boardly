@@ -100,7 +100,7 @@ Lists live under their board, so the board ID in the URL is what the permission 
 - The list must belong to the board in the URL. A list of another board gets the same 404 as a list that does not exist.
 - Live events (`list.created`, `list.updated`, `list.deleted`) start in M4.
 
-## Cards (FR-CRD-01, FR-CRD-03 to FR-CRD-05, FR-CRD-07, FR-CRD-08, FR-BRD-05)
+## Cards (FR-CRD-01 to FR-CRD-08, FR-BRD-05)
 
 Cards live under their board, so the board ID in the URL is what the permission check uses. Every endpoint needs a valid access token (401 otherwise).
 
@@ -111,9 +111,12 @@ Cards live under their board, so the board ID in the URL is what the permission 
 | `GET /api/v1/boards/{board_id}/cards/{card_id}` | One card, for the card modal (FR-CRD-03). Needs `board.view`. | 200. 404 `not_found` if the user cannot see the board, **and** if the card does not exist, **and** if the card belongs to another board. 422 if an ID is not a UUID. |
 | `PATCH /api/v1/boards/{board_id}/cards/{card_id}` | Body `{"version": 1, "title": "...", "description": "...", "due_date": "2027-01-15"}`. `version` is required: the version the client saw. Send only the other fields that should change, at least one. Title: 1 to 200 characters. Description: up to 10,000 characters; `null` (or only spaces) removes it. Due date: a date with no time; `null` clears it. `"title": null` is refused. The list, the board and the position cannot be changed here. Needs `card.update` (Owner, Admin, Editor, Super Admin). | 200 with the card and its new `version`. 403 `forbidden` for a Viewer or an Auditor. 404 `not_found` as for reading a card. **409 `conflict`** if the card changed since the client read it (the version no longer matches): nothing is saved and `details` is `{"current_version": N}`, so the client reloads the card. 422 `validation_error` (no `version`, nothing to change, empty or too long title, a bad date, an unknown field such as `position` or `list_id`). |
 | `DELETE /api/v1/boards/{board_id}/cards/{card_id}` | Deletes the card. Needs `card.delete` (Owner, Admin, Super Admin). The "are you sure?" step is in the web app: the API deletes at once, and it does not check a version. | 204 with no body. 403 `forbidden` for an Editor, Viewer or Auditor. 404 `not_found` as for reading a card. |
+| `PUT /api/v1/boards/{board_id}/cards/{card_id}/assignees/{user_id}` | Assigns a board member to the card (FR-CRD-06). No body. Repeating it changes nothing. Any member can be assigned, even a Viewer. Needs `card.update` (Owner, Admin, Editor, Super Admin). | 200 with the card. 403 `forbidden` for a Viewer or an Auditor. 404 `not_found` as for reading a card, **and** if the user is not a member of the board or does not exist (both look the same). A Super Admin with no group on the board is not a member. |
+| `DELETE /api/v1/boards/{board_id}/cards/{card_id}/assignees/{user_id}` | Removes the user from the card. Needs `card.update`. | 204 with no body, also if the user was not assigned. 403 and 404 as for reading and editing a card. |
 
-- Card answers have `id`, `list_id`, `board_id`, `title`, `description`, `due_date`, `version`, `created_at` and `updated_at`. The position is not sent: the cards already come in order. The assignees are added with the assignees endpoints (FR-CRD-06).
-- `version` starts at 1 and goes up by 1 on every update. An edit must send the version the client saw. The database checks it and writes in one step (`UPDATE ... WHERE version = ...`), so when two people save at the same moment only one wins and the other gets 409 (FR-CRD-08). The permission is checked first, so a Viewer gets 403, never 409.
+- Card answers have `id`, `list_id`, `board_id`, `title`, `description`, `due_date`, `version`, `assignees`, `created_at` and `updated_at`. The position is not sent: the cards already come in order.
+- `assignees` is a list of `{"id", "display_name"}`, sorted by name, and empty if nobody is assigned. It never contains emails. Assigning and unassigning do not change `version`: they cannot overwrite somebody's edit.
+- `version` starts at 1 and goes up by 1 on every edit (`PATCH`). An edit must send the version the client saw. The database checks it and writes in one step (`UPDATE ... WHERE version = ...`), so when two people save at the same moment only one wins and the other gets 409 (FR-CRD-08). The permission is checked first, so a Viewer gets 403, never 409.
 - A new card gets the highest position in its list plus 1024, as for lists.
 - Live events (`card.created`, `card.updated`, `card.deleted`) start in M4.
 

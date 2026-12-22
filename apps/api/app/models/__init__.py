@@ -6,6 +6,7 @@ Every model is imported here, so that importing `app.models` registers all table
 from app.models.base import Base
 from app.models.board import Board
 from app.models.card import Card
+from app.models.card_assignee import CardAssignee
 from app.models.list import List
 from app.models.permission import Permission
 from app.models.permission_group import PermissionGroup, PermissionGroupPermission
@@ -17,6 +18,7 @@ __all__ = [
     "Base",
     "Board",
     "Card",
+    "CardAssignee",
     "List",
     "Permission",
     "PermissionGroup",

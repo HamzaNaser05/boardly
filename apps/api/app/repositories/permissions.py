@@ -131,6 +131,18 @@ async def has_system_group(
     return found is not None
 
 
+async def is_board_member(
+    session: AsyncSession, *, user_id: uuid.UUID, board_id: uuid.UUID
+) -> bool:
+    """Does this user have a group on this board? A system group does not count."""
+    found = await session.scalar(
+        select(UserGroupAssignment.id).where(
+            UserGroupAssignment.user_id == user_id, UserGroupAssignment.board_id == board_id
+        )
+    )
+    return found is not None
+
+
 async def get_permission_keys(
     session: AsyncSession, *, user_id: uuid.UUID, board_id: uuid.UUID | None
 ) -> set[str]:

@@ -1,4 +1,6 @@
-"""Request and response bodies for cards (FR-CRD-01, FR-CRD-04, FR-CRD-05, FR-CRD-08)."""
+"""Request and response bodies for cards (FR-CRD-01, FR-CRD-02, FR-CRD-04 to FR-CRD-06,
+FR-CRD-08).
+"""
 
 import uuid
 from datetime import date, datetime
@@ -61,11 +63,19 @@ class CardUpdate(BaseModel):
         return self
 
 
+class CardAssigneeRead(BaseModel):
+    """A user assigned to a card. Only what the card shows: never the email."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    display_name: str
+
+
 class CardRead(BaseModel):
     """A card as the API returns it.
 
-    The position is not sent: the cards already come in order. The assignees will be added
-    with the assignees endpoints (FR-CRD-06).
+    The position is not sent: the cards already come in order.
     """
 
     # Lets us build it straight from a Card model object.
@@ -79,5 +89,7 @@ class CardRead(BaseModel):
     due_date: date | None
     # Goes up by 1 on every update. A later edit must send the version it saw (FR-CRD-08).
     version: int
+    # Sorted by name. Empty when nobody is assigned (FR-CRD-06).
+    assignees: list[CardAssigneeRead]
     created_at: datetime
     updated_at: datetime
