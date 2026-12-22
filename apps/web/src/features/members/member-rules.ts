@@ -12,33 +12,36 @@ export type MemberActions = {
 
 const NO_ACTIONS: MemberActions = { roles: [], canRemove: false }
 
+// The roles the user can give, to a member or in an invitation. Empty: they cannot manage members.
+// They can also only change people, and revoke invitations, that have one of these roles.
+export function rolesToGive(board: Board): AssignableRole[] {
+  if (!board.permissions.includes('member.manage')) return []
+  if (!board.permissions.includes('member.manage_admins')) {
+    return ['editor', 'viewer']
+  }
+  return ['admin', 'editor', 'viewer']
+}
+
 export function actionsFor(
   member: Member,
   members: Member[],
   board: Board,
   currentUserId: string,
 ): MemberActions {
-  const canManage = board.permissions.includes('member.manage')
-  const canManageAdmins = board.permissions.includes('member.manage_admins')
+  const roles = rolesToGive(board)
   // For yourself there is only "Leave board".
-  if (!canManage || member.id === currentUserId) return NO_ACTIONS
+  if (roles.length === 0 || member.id === currentUserId) return NO_ACTIONS
 
   if (member.role === 'owner') {
     // The API sends permissions, not who is a Super Admin. But only the Owner and a Super Admin
     // have this one, and here somebody else is the Owner.
-    if (!canManageAdmins) return NO_ACTIONS
+    if (!board.permissions.includes('member.manage_admins')) return NO_ACTIONS
     // Alone on the board, nobody could take over, so the API refuses another role.
     const isAlone = members.length === 1
-    return {
-      roles: isAlone ? [] : ['admin', 'editor', 'viewer'],
-      canRemove: true,
-    }
+    return { roles: isAlone ? [] : roles, canRemove: true }
   }
-  if (canManageAdmins) {
-    return { roles: ['admin', 'editor', 'viewer'], canRemove: true }
-  }
-  if (member.role === 'admin') return NO_ACTIONS
-  return { roles: ['editor', 'viewer'], canRemove: true }
+  if (!roles.includes(member.role)) return NO_ACTIONS
+  return { roles, canRemove: true }
 }
 
 // Every member except the Owner (FR-COL-10). A Super Admin who only looks at the board is not in

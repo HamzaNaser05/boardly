@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatDay, isOverdue, todayIn } from './dates'
+import { formatDay, isOverdue, dayIn } from './dates'
 
 describe('formatDay', () => {
   it('uses the format the user chose', () => {
@@ -13,11 +13,11 @@ describe('formatDay', () => {
 // At this moment it is already the 16th in Amman (UTC+3) and still the 15th in New York.
 const LATE_EVENING_UTC = new Date('2027-01-15T22:30:00Z')
 
-describe('todayIn', () => {
+describe('dayIn', () => {
   it('gives the day of that time zone, not of the computer', () => {
-    expect(todayIn('UTC', LATE_EVENING_UTC)).toBe('2027-01-15')
-    expect(todayIn('Asia/Amman', LATE_EVENING_UTC)).toBe('2027-01-16')
-    expect(todayIn('America/New_York', LATE_EVENING_UTC)).toBe('2027-01-15')
+    expect(dayIn('UTC', LATE_EVENING_UTC)).toBe('2027-01-15')
+    expect(dayIn('Asia/Amman', LATE_EVENING_UTC)).toBe('2027-01-16')
+    expect(dayIn('America/New_York', LATE_EVENING_UTC)).toBe('2027-01-15')
   })
 })
 

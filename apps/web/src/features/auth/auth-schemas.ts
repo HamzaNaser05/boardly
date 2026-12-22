@@ -8,8 +8,11 @@ export const PASSWORD_MIN_LENGTH = 8
 export const PASSWORD_MAX_LENGTH = 128
 export const DISPLAY_NAME_MAX_LENGTH = 100
 
-// Spaces at the start and end are removed first.
-const email = z.string().trim().pipe(z.email('Enter a valid email address.'))
+// Spaces at the start and end are removed first. Also used to invite someone to a board.
+export const email = z
+  .string()
+  .trim()
+  .pipe(z.email('Enter a valid email address.'))
 
 // Spaces at the start and end are removed first. Also used by the profile form.
 export const displayName = z

@@ -175,6 +175,14 @@ describe('what each user can do', () => {
     },
   )
 
+  it('shows only the members, not the invitations', async () => {
+    fakeApi('ola', MANAGE_ALL)
+    const { dialog } = await openWindow()
+
+    expect(within(dialog).queryByLabelText('Invite by email')).toBeNull()
+    expect(within(dialog).queryByText('Pending invitations')).toBeNull()
+  })
+
   it('marks the user, and shows the role of people they cannot change', async () => {
     fakeApi('ada', MANAGE)
     await openWindow()
@@ -316,7 +324,7 @@ describe('removing a member', () => {
     fakeApi('root', MANAGE_ALL, [OLA])
     const { user } = await openWindow()
     // Nobody could take over, so there is no other role to choose.
-    expect(screen.queryByRole('combobox')).toBeNull()
+    expect(screen.queryByRole('combobox', { name: /^Role of/ })).toBeNull()
 
     await user.click(screen.getByRole('button', { name: 'Remove Ola Owner' }))
     const question = await screen.findByRole('dialog', {

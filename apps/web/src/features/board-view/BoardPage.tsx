@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { authErrorMessage } from '@/features/auth/auth-errors'
 import { MembersDialog } from '@/features/members/MembersDialog'
+import { ShareDialog } from '@/features/members/ShareDialog'
 import { LiveStatus } from '@/features/realtime/LiveStatus'
 import { useLiveBoard, type LiveState } from '@/features/realtime/useLiveBoard'
 import { useSettings } from '@/features/settings/useSettings'
@@ -86,7 +87,12 @@ export function BoardPage() {
 
   return (
     <BoardFrame>
-      <BoardHeader board={board} members={members} liveState={liveState} />
+      <BoardHeader
+        board={board}
+        members={members}
+        dateSettings={dateSettings}
+        liveState={liveState}
+      />
       {lists.length === 0 && (
         <div className="mx-6 space-y-1 rounded-xl border border-dashed border-input px-6 py-16 text-center">
           <h2 className="font-medium">This board has no lists yet</h2>
@@ -149,16 +155,19 @@ function BackLink() {
 function BoardHeader({
   board,
   members,
+  dateSettings,
   liveState,
 }: {
   board: Board
   members: Member[]
+  dateSettings: DateSettings
   liveState: LiveState
 }) {
   return (
     <div className="space-y-1 px-6">
       <BackLink />
-      <div className="flex items-start justify-between gap-6">
+      {/* On a phone the buttons go under the title, so there is room for both. */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
         <div className="min-w-0 space-y-1">
           <h1 className="line-clamp-2 text-2xl font-bold tracking-tight wrap-anywhere">
             {board.title}
@@ -172,6 +181,7 @@ function BoardHeader({
         <div className="flex shrink-0 items-center gap-3">
           <LiveStatus state={liveState} />
           <MembersDialog board={board} members={members} />
+          <ShareDialog board={board} dateSettings={dateSettings} />
           <BoardMenu board={board} />
         </div>
       </div>

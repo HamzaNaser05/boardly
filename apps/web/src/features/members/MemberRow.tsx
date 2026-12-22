@@ -17,6 +17,7 @@ import {
 import type { Board, Member } from '@/features/board-view/board-view-api'
 import { boardKeys, leavePageKey } from '@/features/board-view/useBoardView'
 import { useLeavePage } from '@/features/board-view/useLeavePage'
+import { focusDialogItself } from '@/lib/focus-dialog'
 import { notifySuccess } from '@/lib/notify'
 import { ROLE_LABELS } from '@/lib/role-labels'
 
@@ -153,13 +154,8 @@ export function MemberRow({
 
       <Dialog open={question !== null} onOpenChange={closeQuestion}>
         <DialogContent
-          // Focus the question itself and not its first button. Otherwise the Enter key that
-          // chose a role in the dropdown would also press "Cancel".
-          onOpenAutoFocus={(event) => {
-            event.preventDefault()
-            if (event.currentTarget instanceof HTMLElement)
-              event.currentTarget.focus()
-          }}
+          // Otherwise the Enter key that chose a role in the dropdown would also press "Cancel".
+          onOpenAutoFocus={focusDialogItself}
         >
           {question === 'remove' ? (
             <ConfirmContent
