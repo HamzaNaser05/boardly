@@ -16,10 +16,11 @@ How it works:
 import os
 import re
 from collections.abc import AsyncIterator
+from decimal import Decimal
 
 import pytest
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import text
+from sqlalchemy import delete, text
 from sqlalchemy.engine import make_url
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
@@ -55,8 +56,12 @@ from app.core.database import (  # noqa: E402  (after the env is set)
 )
 from app.core.redis import get_redis  # noqa: E402
 from app.main import app  # noqa: E402
+from app.models.board import Board  # noqa: E402
+from app.models.user import User  # noqa: E402
+from app.repositories.users import create_user  # noqa: E402
 from app.services.permission_seed import seed_permissions  # noqa: E402
 from tests.alembic_runner import run_alembic  # noqa: E402
+from tests.helpers import SavedBoard, make_board, make_card, make_list  # noqa: E402
 
 # We delete this database at the start of every run, so its name must end in "_test".
 # That way a wrong TEST_DATABASE_URL can never delete a real database.
@@ -143,6 +148,34 @@ async def db_session(test_database: None) -> AsyncIterator[AsyncSession]:
         finally:
             await session.close()
             await transaction.rollback()
+
+
+@pytest.fixture
+async def saved_board(test_database: None) -> AsyncIterator[SavedBoard]:
+    """A board with one list and three cards, really committed. Deleted after the test.
+
+    For tests that need two real connections at the same time, like two requests on a real
+    server. They cannot use db_session, because nothing it writes is visible to others.
+    """
+    factory = get_session_factory()
+    async with factory() as session:
+        user = await create_user(
+            session, email="saved-board@example.com", password_hash="x", display_name="Saved"
+        )
+        board = await make_board(session, user)
+        list_ = await make_list(session, board)
+        cards = [
+            await make_card(session, list_, f"Card {number}", Decimal(1000 * number))
+            for number in (1, 2, 3)
+        ]
+        await session.commit()
+    try:
+        yield SavedBoard(board.id, list_.id, [card.id for card in cards])
+    finally:
+        async with factory() as session:
+            await session.execute(delete(Board).where(Board.id == board.id))
+            await session.execute(delete(User).where(User.id == user.id))
+            await session.commit()
 
 
 @pytest.fixture

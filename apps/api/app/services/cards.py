@@ -1,4 +1,4 @@
-"""Business rules for cards (FR-CRD-01 to FR-CRD-08)."""
+"""Business rules for cards (FR-CRD-01 to FR-CRD-08, FR-RT-01)."""
 
 import uuid
 from typing import Any
@@ -6,12 +6,12 @@ from typing import Any
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, NotFoundError
-from app.core.positions import position_after
+from app.core.positions import place_after, position_after
 from app.models.card import Card
 from app.repositories import card_assignees as card_assignees_repo
 from app.repositories import cards as cards_repo
 from app.repositories.permissions import is_board_member
-from app.schemas.card import CardCreate, CardUpdate
+from app.schemas.card import CardCreate, CardMove, CardUpdate
 from app.services.boards import get_board
 from app.services.lists import get_list
 
@@ -80,8 +80,48 @@ async def update_card(
     if "due_date" in data.model_fields_set:
         values["due_date"] = data.due_date
 
+    card = await save_card(session, board_id, card_id, data.version, values)
+    await session.commit()
+    return card
+
+
+async def move_card(
+    session: AsyncSession, board_id: uuid.UUID, card_id: uuid.UUID, data: CardMove
+) -> Card:
+    """Put a card right after another card, or first, in any list of the board (FR-RT-01).
+
+    A move is an update like any other: a stale version gets 409 and moves nothing.
+    """
+    # 404 first, so a missing card is not mistaken for a stale version.
+    await get_card(session, board_id, card_id)
+    # Lock the list the card goes to. Without this, two moves at the same moment could read
+    # the same neighbours and choose the same position. 404 if it belongs to another board.
+    list_ = await get_list(session, board_id, data.list_id, for_update=True)
+
+    others = await cards_repo.get_other_positions(session, list_.id, card_id)
+    placement = place_after(others, data.after_card_id)
+    if placement.renumbered:
+        await cards_repo.save_positions(session, list_.id, placement.renumbered)
+
+    values = {"list_id": list_.id, "position": placement.position}
+    card = await save_card(session, board_id, card_id, data.version, values)
+    await session.commit()
+    return card
+
+
+async def save_card(
+    session: AsyncSession,
+    board_id: uuid.UUID,
+    card_id: uuid.UUID,
+    version: int,
+    values: dict[str, Any],
+) -> Card:
+    """Write the new values if the card still has this version, or answer 409 (FR-CRD-08).
+
+    It does not commit: the caller does.
+    """
     card = await cards_repo.update_card_if_version_matches(
-        session, board_id=board_id, card_id=card_id, version=data.version, values=values
+        session, board_id=board_id, card_id=card_id, version=version, values=values
     )
     if card is None:
         # Someone saved first (or deleted the card a moment ago: then this is a 404).
@@ -90,7 +130,6 @@ async def update_card(
             "The card was changed by someone else. Reload it and try again.",
             details={"current_version": current.version},
         )
-    await session.commit()
     return card
 
 

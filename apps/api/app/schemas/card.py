@@ -1,5 +1,5 @@
 """Request and response bodies for cards (FR-CRD-01, FR-CRD-02, FR-CRD-04 to FR-CRD-06,
-FR-CRD-08).
+FR-CRD-08, FR-RT-01).
 """
 
 import uuid
@@ -61,6 +61,21 @@ class CardUpdate(BaseModel):
         if "title" in self.model_fields_set and self.title is None:
             raise ValueError("The title cannot be empty.")
         return self
+
+
+class CardMove(BaseModel):
+    """Body of POST /boards/{board_id}/cards/{card_id}/move (FR-RT-01)."""
+
+    # Unknown fields are rejected, so a client cannot send a position.
+    model_config = ConfigDict(extra="forbid")
+
+    # The version of the card the user was looking at, as in CardUpdate.
+    version: Annotated[int, Field(ge=1)]
+    # The list the card goes to. It can be the list it is already in.
+    list_id: uuid.UUID
+    # The card it goes right after; null means the first place in the list. It has no default,
+    # so a client that forgets it gets an error instead of moving the card to the top.
+    after_card_id: uuid.UUID | None
 
 
 class CardAssigneeRead(BaseModel):

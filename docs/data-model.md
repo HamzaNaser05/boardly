@@ -131,7 +131,7 @@ Constraints: unique `(board_id, email)` where `status = 'pending'` (a partial un
 
 ### Content
 
-**`lists`**: id, board_id (FK → boards, `ON DELETE CASCADE`), title varchar(200), position numeric (fractional ordering), created_at, updated_at. One index on `(board_id, position)` serves "the lists of this board, in order". `position` is a `numeric` with no size, so repeated halving never runs out of digits (a float would after about 50). The server calculates it; the client never sends it. Deleting a board deletes its lists. It also has a unique constraint on `(id, board_id)`: `id` is already unique, so it adds no new rule, but the foreign key of `cards` must point at it.
+**`lists`**: id, board_id (FK → boards, `ON DELETE CASCADE`), title varchar(200), position numeric (fractional ordering), created_at, updated_at. One index on `(board_id, position)` serves "the lists of this board, in order". `position` is a `numeric` with no size, so the column has no limit on digits (a float would run out after about 50 halvings). When two neighbours get closer than 0.001, the server numbers the items again (ADR 0006). The server calculates it; the client never sends it. Deleting a board deletes its lists. It also has a unique constraint on `(id, board_id)`: `id` is already unique, so it adds no new rule, but the foreign key of `cards` must point at it.
 
 **`cards`**: id, list_id (FK), board_id (FK, copied for fast permission checks), title varchar(200), description text (nullable), due_date date (nullable; a day with no time, so it shows the same for every time zone), position numeric (fractional ordering, like lists), version integer (starts at 1, goes up by 1 on every update; optimistic locking: stale update → 409), created_at, updated_at.
 

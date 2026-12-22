@@ -1,4 +1,4 @@
-"""List endpoints: add, read, rename and delete (FR-LST-01 to FR-LST-03, FR-BRD-05).
+"""List endpoints: add, read, rename, move and delete (FR-LST-01 to FR-LST-04, FR-BRD-05).
 
 They live under the board, so the {board_id} in the URL lets require_board_permission work.
 """
@@ -12,7 +12,7 @@ from app.core.database import SessionDep
 from app.core.dependencies import require_board_permission
 from app.core.permissions import PermissionKey
 from app.models.user import User
-from app.schemas.list import ListCreate, ListRead, ListUpdate
+from app.schemas.list import ListCreate, ListMove, ListRead, ListUpdate
 from app.services import lists as lists_service
 
 router = APIRouter(prefix="/boards/{board_id}/lists", tags=["lists"])
@@ -50,6 +50,22 @@ async def rename_list(
 ) -> ListRead:
     """Rename a list. Editor, Admin, Owner or Super Admin (FR-LST-02)."""
     list_ = await lists_service.rename_list(session, board_id, list_id, data)
+    return ListRead.model_validate(list_)
+
+
+@router.post("/{list_id}/move")
+async def move_list(
+    board_id: uuid.UUID,
+    list_id: uuid.UUID,
+    data: ListMove,
+    _: CanUpdateList,
+    session: SessionDep,
+) -> ListRead:
+    """Reorder the lists. Editor, Admin, Owner or Super Admin (FR-LST-04).
+
+    409 if the list to go after is no longer on the board.
+    """
+    list_ = await lists_service.move_list(session, board_id, list_id, data)
     return ListRead.model_validate(list_)
 
 

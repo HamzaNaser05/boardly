@@ -93,7 +93,7 @@ Every endpoint needs a valid access token (401 otherwise).
 - A member is a user who has a group on this board. A Super Admin or an Auditor can read the list, but is not in it unless they also have a group on the board.
 - Inviting members, changing roles and removing members come in M5.
 
-## Lists (FR-LST-01 to FR-LST-03, FR-BRD-05)
+## Lists (FR-LST-01 to FR-LST-04, FR-BRD-05)
 
 Lists live under their board, so the board ID in the URL is what the permission check uses. Every endpoint needs a valid access token (401 otherwise).
 
@@ -102,14 +102,16 @@ Lists live under their board, so the board ID in the URL is what the permission 
 | `POST /api/v1/boards/{board_id}/lists` | Body `{"title": "..."}`. Title: 1 to 200 characters, spaces at both ends removed. The server puts the list at the end of the board: a client never sends a position. Needs `list.create` (Owner, Admin, Editor, Super Admin). | 201 with the list. 403 `forbidden` for a Viewer or an Auditor. 404 `not_found` if the user cannot see the board, **and** if the board does not exist. 422 `validation_error` (empty title, too long, unknown field such as `position` or `board_id`). |
 | `GET /api/v1/boards/{board_id}/lists` | The lists of the board, in order. Needs `board.view`. | 200 with a list (empty if the board has none). 404 `not_found` as above. |
 | `PATCH /api/v1/boards/{board_id}/lists/{list_id}` | Body `{"title": "..."}`. Same rules as when adding a list. Only the title can change: the position is not accepted. Needs `list.update` (Owner, Admin, Editor, Super Admin). | 200 with the list. 403 `forbidden` for a Viewer or an Auditor. 404 `not_found` if the user cannot see the board, **and** if the list does not exist, **and** if the list belongs to another board. 422 `validation_error` (empty title, too long, unknown field). |
+| `POST /api/v1/boards/{board_id}/lists/{list_id}/move` | Reorders the lists (FR-LST-04). Body `{"after_list_id": "..."}`: the list it goes right after, or `null` for the first place. The field is required. Needs `list.update` (Owner, Admin, Editor, Super Admin). | 200 with the list. 403 `forbidden` for a Viewer or an Auditor. 404 `not_found` as above. **409 `conflict`** if `after_list_id` is not another list of this board (for example, it was just deleted): nothing moves, and the client reloads the board. 422 `validation_error` (field missing, not a UUID, unknown field such as `position`). |
 | `DELETE /api/v1/boards/{board_id}/lists/{list_id}` | Deletes the list. Needs `list.delete` (Owner, Admin, Super Admin). The "are you sure?" step is in the web app: the API deletes at once. The cards of the list are deleted with it by the database. | 204 with no body. 403 `forbidden` for an Editor, Viewer or Auditor. 404 `not_found` as above. |
 
-- List answers have `id`, `board_id`, `title`, `created_at` and `updated_at`. The position is not sent: the lists already come in order. It is added when moving lists needs it (M4).
+- List answers have `id`, `board_id`, `title`, `created_at` and `updated_at`. The position is not sent: the lists already come in order. It is added when the live events need it (M4).
 - A new list gets the highest position on the board plus 1024, so there is room to drop a list between two others later.
+- **Moving:** the client only says which list the moved one goes after. The server finds the next one and takes the position in the middle. If the two are too close (less than 0.001 apart), the server first numbers the lists of the board again (1024, 2048, ...), in the same transaction. Moves of lists on one board wait for each other (a lock on the board row), so two of them never choose the same position. See ADR 0006.
 - The list must belong to the board in the URL. A list of another board gets the same 404 as a list that does not exist.
-- Live events (`list.created`, `list.updated`, `list.deleted`) start in M4.
+- Live events (`list.created`, `list.updated`, `list.moved`, `list.deleted`) start in M4.
 
-## Cards (FR-CRD-01 to FR-CRD-08, FR-BRD-05)
+## Cards (FR-CRD-01 to FR-CRD-08, FR-RT-01, FR-BRD-05)
 
 Cards live under their board, so the board ID in the URL is what the permission check uses. Every endpoint needs a valid access token (401 otherwise).
 
@@ -119,15 +121,17 @@ Cards live under their board, so the board ID in the URL is what the permission 
 | `GET /api/v1/boards/{board_id}/cards` | All the cards of the board, from every list, in order. Each card has its `list_id`, so the client groups them by list. Needs `board.view`. | 200 with a list (empty if the board has no cards). 404 `not_found` as above. |
 | `GET /api/v1/boards/{board_id}/cards/{card_id}` | One card, for the card modal (FR-CRD-03). Needs `board.view`. | 200. 404 `not_found` if the user cannot see the board, **and** if the card does not exist, **and** if the card belongs to another board. 422 if an ID is not a UUID. |
 | `PATCH /api/v1/boards/{board_id}/cards/{card_id}` | Body `{"version": 1, "title": "...", "description": "...", "due_date": "2027-01-15"}`. `version` is required: the version the client saw. Send only the other fields that should change, at least one. Title: 1 to 200 characters. Description: up to 10,000 characters; `null` (or only spaces) removes it. Due date: a date with no time; `null` clears it. `"title": null` is refused. The list, the board and the position cannot be changed here. Needs `card.update` (Owner, Admin, Editor, Super Admin). | 200 with the card and its new `version`. 403 `forbidden` for a Viewer or an Auditor. 404 `not_found` as for reading a card. **409 `conflict`** if the card changed since the client read it (the version no longer matches): nothing is saved and `details` is `{"current_version": N}`, so the client reloads the card. 422 `validation_error` (no `version`, nothing to change, empty or too long title, a bad date, an unknown field such as `position` or `list_id`). |
+| `POST /api/v1/boards/{board_id}/cards/{card_id}/move` | Moves the card in its list or to another list of the same board (FR-RT-01). Body `{"version": 1, "list_id": "...", "after_card_id": "..."}`: the version the client saw, the list it goes to, and the card it goes right after, or `null` for the first place. All three are required. Needs `card.update` (Owner, Admin, Editor, Super Admin). | 200 with the card and its new `version`. 403 `forbidden` for a Viewer or an Auditor (FR-RT-06). 404 `not_found` as for reading a card, **and** if the list does not exist or belongs to another board. **409 `conflict`** if the version is stale (`details` is `{"current_version": N}`), or if `after_card_id` is not another card of that list: nothing moves, and the client reloads the board. 422 `validation_error` (field missing, not a UUID, unknown field such as `position`). |
 | `DELETE /api/v1/boards/{board_id}/cards/{card_id}` | Deletes the card. Needs `card.delete` (Owner, Admin, Super Admin). The "are you sure?" step is in the web app: the API deletes at once, and it does not check a version. | 204 with no body. 403 `forbidden` for an Editor, Viewer or Auditor. 404 `not_found` as for reading a card. |
 | `PUT /api/v1/boards/{board_id}/cards/{card_id}/assignees/{user_id}` | Assigns a board member to the card (FR-CRD-06). No body. Repeating it changes nothing. Any member can be assigned, even a Viewer. Needs `card.update` (Owner, Admin, Editor, Super Admin). | 200 with the card. 403 `forbidden` for a Viewer or an Auditor. 404 `not_found` as for reading a card, **and** if the user is not a member of the board or does not exist (both look the same). A Super Admin with no group on the board is not a member. |
 | `DELETE /api/v1/boards/{board_id}/cards/{card_id}/assignees/{user_id}` | Removes the user from the card. Needs `card.update`. | 204 with no body, also if the user was not assigned. 403 and 404 as for reading and editing a card. |
 
 - Card answers have `id`, `list_id`, `board_id`, `title`, `description`, `due_date`, `version`, `assignees`, `created_at` and `updated_at`. The position is not sent: the cards already come in order.
 - `assignees` is a list of `{"id", "display_name"}`, sorted by name, and empty if nobody is assigned. It never contains emails. Assigning and unassigning do not change `version`: they cannot overwrite somebody's edit.
-- `version` starts at 1 and goes up by 1 on every edit (`PATCH`). An edit must send the version the client saw. The database checks it and writes in one step (`UPDATE ... WHERE version = ...`), so when two people save at the same moment only one wins and the other gets 409 (FR-CRD-08). The permission is checked first, so a Viewer gets 403, never 409.
+- `version` starts at 1 and goes up by 1 on every edit (`PATCH`) and every move. Both must send the version the client saw. The database checks it and writes in one step (`UPDATE ... WHERE version = ...`), so when two people save at the same moment only one wins and the other gets 409 (FR-CRD-08). The permission is checked first, so a Viewer gets 403, never 409.
 - A new card gets the highest position in its list plus 1024, as for lists.
-- Live events (`card.created`, `card.updated`, `card.deleted`) start in M4.
+- **Moving** works as for lists, inside the list the card goes to; the lock is on that list. Numbering cards again does not change their `version` or `updated_at`, so it never refuses an edit somebody has open.
+- Live events (`card.created`, `card.updated`, `card.moved`, `card.deleted`) start in M4.
 
 ## Errors
 

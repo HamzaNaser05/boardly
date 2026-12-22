@@ -1,5 +1,5 @@
-"""Card endpoints: add, read, edit, delete, assign and unassign (FR-CRD-01 to FR-CRD-08,
-FR-BRD-05).
+"""Card endpoints: add, read, edit, move, delete, assign and unassign (FR-CRD-01 to FR-CRD-08,
+FR-RT-01, FR-BRD-05).
 
 They live under the board, so the {board_id} in the URL lets require_board_permission work.
 """
@@ -13,7 +13,7 @@ from app.core.database import SessionDep
 from app.core.dependencies import require_board_permission
 from app.core.permissions import PermissionKey
 from app.models.user import User
-from app.schemas.card import CardCreate, CardRead, CardUpdate
+from app.schemas.card import CardCreate, CardMove, CardRead, CardUpdate
 from app.services import cards as cards_service
 
 router = APIRouter(prefix="/boards/{board_id}", tags=["cards"])
@@ -60,6 +60,23 @@ async def update_card(
 ) -> CardRead:
     """Edit a card. Editor, Admin, Owner or Super Admin. A stale version gets 409 (FR-CRD-08)."""
     card = await cards_service.update_card(session, board_id, card_id, data)
+    return CardRead.model_validate(card)
+
+
+@router.post("/cards/{card_id}/move")
+async def move_card(
+    board_id: uuid.UUID,
+    card_id: uuid.UUID,
+    data: CardMove,
+    _: CanUpdateCard,
+    session: SessionDep,
+) -> CardRead:
+    """Move a card in its list or to another list of the board (FR-RT-01, FR-RT-06).
+
+    Editor, Admin, Owner or Super Admin. 409 if the version is stale, or if the card to go
+    after is no longer in the target list.
+    """
+    card = await cards_service.move_card(session, board_id, card_id, data)
     return CardRead.model_validate(card)
 
 
