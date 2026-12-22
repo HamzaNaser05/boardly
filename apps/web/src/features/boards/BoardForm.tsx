@@ -3,11 +3,10 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
 
+import { TextareaField } from '@/components/TextareaField'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { DialogClose, DialogFooter } from '@/components/ui/dialog'
-import { Label } from '@/components/ui/label'
-import { Textarea } from '@/components/ui/textarea'
 import { authErrorMessage } from '@/features/auth/auth-errors'
 import { FormField } from '@/features/auth/FormField'
 
@@ -38,8 +37,6 @@ export function BoardForm({
     defaultValues,
   })
 
-  const descriptionError = errors.description?.message
-
   return (
     <form
       noValidate
@@ -60,24 +57,14 @@ export function BoardForm({
         error={errors.title?.message}
         {...register('title')}
       />
-      <div className="space-y-2">
-        <Label htmlFor="board-description">Description (optional)</Label>
-        <Textarea
-          id="board-description"
-          // Grows with the text, but never taller than this: then it scrolls.
-          className="max-h-48"
-          aria-invalid={descriptionError ? true : undefined}
-          aria-describedby={
-            descriptionError ? 'board-description-error' : undefined
-          }
-          {...register('description')}
-        />
-        {descriptionError && (
-          <p id="board-description-error" className="text-sm text-destructive">
-            {descriptionError}
-          </p>
-        )}
-      </div>
+      <TextareaField
+        id="board-description"
+        label="Description (optional)"
+        // Grows with the text, but never taller than this: then it scrolls.
+        className="max-h-48"
+        error={errors.description?.message}
+        {...register('description')}
+      />
       <DialogFooter>
         <DialogClose asChild>
           <Button type="button" variant="outline">
