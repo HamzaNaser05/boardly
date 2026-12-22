@@ -4,6 +4,7 @@ Every built-in group is tried, as the Definition of Done asks.
 """
 
 import uuid
+from datetime import UTC, datetime
 from decimal import Decimal
 
 import pytest
@@ -23,10 +24,13 @@ from app.core.builtin_groups import (
 )
 from app.core.database import get_session_factory
 from app.core.redis import get_redis
+from app.core.tokens import INVITATION_LIFETIME
 from app.models.board import Board
 from app.models.list import List
 from app.models.user import User
 from app.repositories.boards import get_board_for_update
+from app.repositories.invitations import create_invitation
+from app.repositories.permissions import get_group_by_key
 from app.schemas.list import ListMove
 from app.services import lists as lists_service
 from tests.helpers import SavedBoard, make_list
@@ -306,3 +310,31 @@ async def test_a_move_waits_while_another_move_holds_the_board(saved_board: Save
                 saved_board.list_id,
                 ListMove(after_list_id=None),
             )
+
+
+async def test_an_invitation_being_sent_does_not_block_moving_lists(
+    saved_board: SavedBoard,
+) -> None:
+    # The invitation is added, then its email is sent, then it is saved. Moving a list must
+    # not wait for the mail server.
+    factory = get_session_factory()
+    async with factory() as sender, factory() as mover:
+        board = await sender.get(Board, saved_board.board_id)
+        group = await get_group_by_key(sender, BOARD_EDITOR_GROUP_KEY)
+        assert board is not None and group is not None
+        now = datetime.now(UTC)
+        await create_invitation(
+            sender,
+            board_id=board.id,
+            invited_by=board.owner_id,
+            email="guest@example.com",
+            group_id=group.id,
+            token_hash="not-committed",
+            sent_at=now,
+            expires_at=now + INVITATION_LIFETIME,
+        )
+
+        await mover.execute(text("SET LOCAL lock_timeout = '100ms'"))
+        locked = await get_board_for_update(mover, saved_board.board_id)
+
+    assert locked is not None

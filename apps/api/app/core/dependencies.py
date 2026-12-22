@@ -16,7 +16,12 @@ from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.core.database import SessionDep
-from app.core.errors import ForbiddenError, NotFoundError, UnauthorizedError
+from app.core.errors import (
+    EmailNotVerifiedError,
+    ForbiddenError,
+    NotFoundError,
+    UnauthorizedError,
+)
 from app.core.permissions import PermissionKey
 from app.core.redis import RedisDep
 from app.core.tokens import decode_access_token
@@ -53,6 +58,13 @@ async def get_current_user(
 
 # Use this as a parameter type in a router: `user: CurrentUserDep`.
 CurrentUserDep = Annotated[User, Depends(get_current_user)]
+
+
+async def require_verified_user(user: CurrentUserDep) -> User:
+    """Only a user with a verified email may send or accept invitations (FR-AUTH-10)."""
+    if not user.is_verified:
+        raise EmailNotVerifiedError("Please verify your email address first.")
+    return user
 
 
 def require_permission(key: PermissionKey) -> Callable[..., Awaitable[User]]:

@@ -33,8 +33,15 @@ async def get_board_for_update(session: AsyncSession, board_id: uuid.UUID) -> Bo
 
     Another request that asks for the same lock waits, so moves of lists on one board happen
     one after the other.
+
+    key_share=True is a slightly weaker lock (FOR NO KEY UPDATE). Adding a row that points to
+    the board, like an invitation, does not have to wait for it, or make it wait. An invitation
+    is saved only after its email is sent, so with the full lock nobody could move a list
+    during those seconds.
     """
-    return await session.scalar(select(Board).where(Board.id == board_id).with_for_update())
+    return await session.scalar(
+        select(Board).where(Board.id == board_id).with_for_update(key_share=True)
+    )
 
 
 async def get_board_member_ids(session: AsyncSession, board_id: uuid.UUID) -> list[uuid.UUID]:

@@ -17,8 +17,8 @@ from app.core.errors import (
 )
 from app.core.tokens import (
     VERIFICATION_TOKEN_LIFETIME,
-    hash_verification_token,
-    new_verification_token,
+    hash_link_token,
+    new_link_token,
 )
 from app.models.user import User
 from app.repositories.users import get_user_by_id
@@ -47,8 +47,8 @@ async def send_verification_email(redis: Redis, user: User) -> None:
     if not await start_cooldown(redis, user.id, RESEND_COOLDOWN_SECONDS):
         raise TooManyRequestsError("Please wait a minute before asking for another email.")
 
-    token = new_verification_token()
-    token_hash = hash_verification_token(token)
+    token = new_link_token()
+    token_hash = hash_link_token(token)
     await store_token(redis, token_hash, user.id)
 
     # The expiry shown in the email comes from the same constant Redis uses to delete the
@@ -81,7 +81,7 @@ async def send_verification_email(redis: Redis, user: User) -> None:
 
 async def verify_email(session: AsyncSession, redis: Redis, token: str) -> None:
     """Use the link from the email: mark the account verified (FR-AUTH-09)."""
-    user_id = await take_token(redis, hash_verification_token(token))
+    user_id = await take_token(redis, hash_link_token(token))
     if user_id is None:
         raise InvalidTokenError(INVALID_LINK_MESSAGE)
 

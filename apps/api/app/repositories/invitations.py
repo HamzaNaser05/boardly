@@ -10,6 +10,8 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.invitation import Invitation, InvitationStatus
+from app.models.permission_group import PermissionGroup
+from app.models.user import User
 
 
 async def create_invitation(
@@ -72,3 +74,45 @@ async def revoke_expired_invitation(
         )
         .values(status=InvitationStatus.REVOKED, responded_at=now)
     )
+
+
+async def get_pending_invitations(
+    session: AsyncSession, board_id: uuid.UUID
+) -> list[tuple[Invitation, str, str | None]]:
+    """The pending invitations of a board, the newest first. Expired ones are included.
+
+    Each comes with the key of the group it offers, and the name of the user who sent it (None
+    if that user was deleted: that is why it is an outer join).
+    """
+    rows = await session.execute(
+        select(Invitation, PermissionGroup.key, User.display_name)
+        .join(PermissionGroup, PermissionGroup.id == Invitation.group_id)
+        .outerjoin(User, User.id == Invitation.invited_by)
+        .where(Invitation.board_id == board_id, Invitation.status == InvitationStatus.PENDING)
+        .order_by(Invitation.sent_at.desc(), Invitation.id)
+    )
+    return [(invitation, group_key, name) for invitation, group_key, name in rows]
+
+
+async def get_pending_invitation_for_update(
+    session: AsyncSession, *, board_id: uuid.UUID, invitation_id: uuid.UUID
+) -> tuple[Invitation, str] | None:
+    """A pending invitation of this board with the key of the group it offers, or None.
+
+    The invitation is locked until this transaction ends, so it cannot be accepted and revoked
+    at the same moment: the second request waits, and then it is not pending any more.
+    """
+    row = (
+        await session.execute(
+            select(Invitation, PermissionGroup.key)
+            .join(PermissionGroup, PermissionGroup.id == Invitation.group_id)
+            .where(
+                Invitation.id == invitation_id,
+                Invitation.board_id == board_id,
+                Invitation.status == InvitationStatus.PENDING,
+            )
+            # Lock the invitation only, not the group: every invitation shares the groups.
+            .with_for_update(of=Invitation)
+        )
+    ).one_or_none()
+    return None if row is None else (row[0], row[1])

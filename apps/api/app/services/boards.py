@@ -118,8 +118,8 @@ async def delete_board(
 ) -> None:
     """Delete the board (FR-BRD-04).
 
-    The database deletes its group assignments, lists and cards with it. Comments and
-    invitations will be deleted the same way once their tables exist.
+    The database deletes its group assignments, lists, cards and invitations with it. Comments
+    will be deleted the same way once their table exists.
     """
     board = await get_board(session, board_id)
     # Read the members first: after the delete, nobody is linked to the board any more.

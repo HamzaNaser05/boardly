@@ -27,7 +27,7 @@ from app.core.security import hash_password
 from app.core.tokens import (
     VERIFICATION_TOKEN_LIFETIME,
     create_access_token,
-    hash_verification_token,
+    hash_link_token,
 )
 from app.models.user import User
 from app.repositories.users import create_user
@@ -116,7 +116,7 @@ async def test_only_the_hash_of_the_token_is_kept_in_redis(
 
     redis = get_redis()
     keys = [key.decode() async for key in redis.scan_iter(f"{TOKEN_KEY_PREFIX}*")]
-    assert keys == [TOKEN_KEY_PREFIX + hash_verification_token(token)]
+    assert keys == [TOKEN_KEY_PREFIX + hash_link_token(token)]
     assert token not in keys[0]
     assert (await redis.get(keys[0])) == str(user.id).encode()
 
@@ -126,7 +126,7 @@ async def test_the_token_expires_after_24_hours(
 ) -> None:
     await request_email(client, user)
 
-    key = TOKEN_KEY_PREFIX + hash_verification_token(outbox[0].token)
+    key = TOKEN_KEY_PREFIX + hash_link_token(outbox[0].token)
     seconds_left = await get_redis().ttl(key)
     assert 0 < seconds_left <= VERIFICATION_TOKEN_LIFETIME.total_seconds()
     assert seconds_left > VERIFICATION_TOKEN_LIFETIME.total_seconds() - 60
@@ -301,7 +301,7 @@ async def test_an_expired_token_is_400(
 ) -> None:
     await request_email(client, user)
     # Redis deletes a key when its time is up. Here we delete it ourselves.
-    await get_redis().delete(TOKEN_KEY_PREFIX + hash_verification_token(outbox[0].token))
+    await get_redis().delete(TOKEN_KEY_PREFIX + hash_link_token(outbox[0].token))
 
     response = await client.post(VERIFY_URL, json={"token": outbox[0].token})
 
@@ -357,7 +357,7 @@ async def test_verifying_needs_no_login(
 
 async def test_a_token_of_an_unknown_user_is_400(client: AsyncClient) -> None:
     token = "a-valid-looking-token"
-    await get_redis().set(TOKEN_KEY_PREFIX + hash_verification_token(token), str(uuid.uuid4()))
+    await get_redis().set(TOKEN_KEY_PREFIX + hash_link_token(token), str(uuid.uuid4()))
 
     response = await client.post(VERIFY_URL, json={"token": token})
 

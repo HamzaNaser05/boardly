@@ -61,6 +61,12 @@ class AccountDisabledError(ForbiddenError):
     code = "account_disabled"
 
 
+class EmailNotVerifiedError(ForbiddenError):
+    """The user must verify their email address before doing this (FR-AUTH-10)."""
+
+    code = "email_not_verified"
+
+
 class NotFoundError(AppError):
     """The thing does not exist, or the user may not know it exists."""
 
