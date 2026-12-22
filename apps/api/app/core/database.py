@@ -43,3 +43,8 @@ async def get_session() -> AsyncIterator[AsyncSession]:
 
 # Use this as a parameter type in a router: `session: SessionDep`.
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
+
+# For code that lives longer than one request, like a WebSocket. It opens a short session each
+# time it needs one, so an open board does not keep a database connection busy for hours:
+# `async with session_factory() as session:`.
+SessionFactoryDep = Annotated[async_sessionmaker[AsyncSession], Depends(get_session_factory)]

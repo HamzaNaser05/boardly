@@ -135,7 +135,7 @@ Cards live under their board, so the board ID in the URL is what the permission 
 
 ## Live events (FR-RT-04, FR-RT-05, ADR 0007)
 
-After every saved change on a board, the service publishes one event to Redis, on the channel `board_events:{board_id}`. The API does not send them to browsers yet: the WebSocket comes next.
+After every saved change on a board, the service publishes one event to Redis, on the channel `board_events:{board_id}`. The WebSocket below sends them to the browsers.
 
 ```json
 {
@@ -152,6 +152,28 @@ After every saved change on a board, the service publishes one event to Redis, o
 - **If Redis cannot take the event, the request still succeeds,** because the change is already saved. The error is logged (`event not published`), and the others see the change when they load the board again.
 - **Moves say "after which card", not a position number.** A move sometimes numbers the whole list again, so one number would not be enough, and the browser never sees positions.
 - Deleting a list publishes only `list.deleted`: its cards go with it, without events of their own.
+
+### The WebSocket: `/api/v1/boards/{board_id}/ws`
+
+It only sends: changes are still made with the normal endpoints. Needs `board.view` on the board.
+
+1. The browser connects and sends `{"token": "<access token>"}` within 10 seconds. The token is not in the URL, because URLs end up in server logs, and a browser cannot add an `Authorization` header to a WebSocket.
+2. The API checks the token and the permission, starts listening to Redis, and sends `{"type": "ready"}`. **Load the board after "ready":** then no change can fall between loading and listening.
+3. The API forwards every event of the board, in the shape above. Every 25 seconds it sends `{"type": "ping"}` (NFR-RT-03), so proxies keep the connection open and the browser can notice a dead one.
+
+Messages about the connection have a `type`; events have an `event`. Anything the browser sends after the token is ignored.
+
+| Close code | Reason | Meaning |
+|---|---|---|
+| 4401 | `unauthorized` | No token in time, or an invalid or expired one. |
+| 4403 | `account_disabled` | The account was deactivated. |
+| 4404 | `not_found` | The board does not exist, was deleted, or the user cannot see it (any more). |
+| 1011 | | The API lost Redis. Connect again and reload the board. |
+| 1012 | | The API is stopping or restarting. Connect again and reload the board. |
+
+- Our own codes are 4000 + the HTTP status a normal endpoint would answer.
+- **Losing access:** the account and the permission are checked again with every ping, so a removed member is disconnected within about 25 seconds. M5 makes this immediate (FR-RT-07). The token is only checked at the start: the connection stays open after its 15 minutes.
+- Each open connection uses one connection to Redis, so the limit in `app/core/redis.py` is 2000 for each API process.
 
 ## Errors
 

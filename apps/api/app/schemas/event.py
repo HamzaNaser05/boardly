@@ -2,7 +2,7 @@
 
 import uuid
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel
 
@@ -19,3 +19,18 @@ class BoardEvent(BaseModel):
     created_at: datetime
     # What changed. The fields of each event are listed in docs/requirements.md.
     payload: dict[str, Any]
+
+
+class LiveLogin(BaseModel):
+    """The first message a browser sends after opening the WebSocket."""
+
+    # An access token, the same as in the Authorization header.
+    token: str
+
+
+class LiveControl(BaseModel):
+    """A message about the connection itself, not about the board. It has no `event` field."""
+
+    # ready: the server is listening, so load the board now.
+    # ping: nothing happened, but the connection still works.
+    type: Literal["ready", "ping"]
