@@ -6,12 +6,11 @@ import type { ReactNode } from 'react'
 import { Link, Outlet, useParams } from 'react-router'
 
 import { LoadingPlaceholder } from '@/components/LoadingPlaceholder'
-import { UserAvatar } from '@/components/UserAvatar'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { AvatarGroup, AvatarGroupCount } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { authErrorMessage } from '@/features/auth/auth-errors'
+import { MembersDialog } from '@/features/members/MembersDialog'
 import { LiveStatus } from '@/features/realtime/LiveStatus'
 import { useLiveBoard, type LiveState } from '@/features/realtime/useLiveBoard'
 import { useSettings } from '@/features/settings/useSettings'
@@ -30,7 +29,6 @@ const HTTP_NOT_FOUND = 404
 // The API's answer when the ID in the address is not an ID at all (/boards/abc).
 const HTTP_INVALID = 422
 
-const MAX_AVATARS = 5
 const SKELETON_LISTS = 3
 
 // The API's own defaults, used only if the settings could not be loaded.
@@ -173,28 +171,11 @@ function BoardHeader({
         </div>
         <div className="flex shrink-0 items-center gap-3">
           <LiveStatus state={liveState} />
-          <MemberAvatars members={members} />
+          <MembersDialog board={board} members={members} />
           <BoardMenu board={board} />
         </div>
       </div>
     </div>
-  )
-}
-
-// The first members (the Owner comes first) and how many more there are.
-function MemberAvatars({ members }: { members: Member[] }) {
-  const hidden = members.length - MAX_AVATARS
-  return (
-    <AvatarGroup role="group" aria-label="Members" className="shrink-0">
-      {members.slice(0, MAX_AVATARS).map((member) => (
-        <UserAvatar key={member.id} name={member.display_name} />
-      ))}
-      {hidden > 0 && (
-        <AvatarGroupCount role="img" aria-label={`${hidden} more`}>
-          +{hidden}
-        </AvatarGroupCount>
-      )}
-    </AvatarGroup>
   )
 }
 

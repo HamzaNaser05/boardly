@@ -246,7 +246,7 @@ describe('BoardPage', () => {
     fakeBoardApi({ members: names.map(member) })
     renderBoard()
 
-    const group = await screen.findByRole('group', { name: 'Members' })
+    const group = await screen.findByRole('button', { name: 'Members (7)' })
     const labels = within(group)
       .getAllByRole('img')
       .map((avatar) => avatar.getAttribute('aria-label'))

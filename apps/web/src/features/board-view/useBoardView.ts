@@ -12,9 +12,10 @@ export const boardKeys = {
   members: (boardId: string) => ['board', boardId, 'members'] as const,
 }
 
-// The name of the "delete this board" action. The live updates use it to see that it was this
-// page that deleted the board, and not someone else.
-export const deleteBoardKey = (boardId: string) => ['delete-board', boardId]
+// The name of the actions after which this user cannot see the board any more: deleting or
+// leaving it. The live updates use it to see that it was this page that did it, and not someone
+// else.
+export const leavePageKey = (boardId: string) => ['leave-page', boardId]
 
 // Everything the board page needs. The four calls run at the same time. They are kept apart
 // so that later a change to one card does not load the whole board again.

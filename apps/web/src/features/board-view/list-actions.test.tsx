@@ -165,7 +165,11 @@ describe('which actions are shown', () => {
     await renderBoard()
 
     expect(shownLists()).toEqual(['To do'])
-    expect(screen.queryByRole('button')).toBeNull()
+    // Only the window with the members, which everyone may open.
+    const buttons = screen.getAllByRole('button')
+    expect(buttons.map((button) => button.getAttribute('aria-label'))).toEqual([
+      'Members (0)',
+    ])
   })
 
   it('lets an Editor add and rename, but not delete', async () => {

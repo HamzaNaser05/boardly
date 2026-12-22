@@ -19,6 +19,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import { isInToast } from '@/lib/notify'
 
 import { Assignees } from './Assignees'
 import type { BoardCard, BoardList, Member } from './board-view-api'
@@ -110,13 +111,6 @@ export function CardWindow() {
         )}
       </DialogContent>
     </Dialog>
-  )
-}
-
-// Sonner, the toast library, puts this attribute on every toast.
-function isInToast(target: EventTarget | null) {
-  return (
-    target instanceof Element && target.closest('[data-sonner-toast]') !== null
   )
 }
 
