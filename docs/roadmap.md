@@ -1,6 +1,6 @@
 # Roadmap
 
-Current milestone: **M3 — Boards, lists, cards**. M0, M1 and M2 are done (tags `v0.1.0`, `v0.2.0` and `v0.3.0`).
+Current milestone: **M4 — Drag-and-drop + live sync**. M0, M1, M2 and M3 are done (tags `v0.1.0`, `v0.2.0`, `v0.3.0` and `v0.4.0`).
 
 Everything runs locally with Docker Compose. AWS deployment is not planned yet; it comes later, when Hamza asks (ADR 0011).
 
@@ -9,8 +9,8 @@ Everything runs locally with Docker Compose. AWS deployment is not planned yet; 
 | M0 Foundation | Repo structure, docs, docker compose, empty backend and frontend, CI green, `/health/live` and `/health/ready`. Tag `v0.1.0`. | Done |
 | M1 Auth & accounts | Sign-up, log-in, refresh rotation, log-out, email verification (Mailpit by default, Gmail when configured), settings (JSONB), protected routes. Tag `v0.2.0`. | Done |
 | M2 Permissions | Permission tables, seed of permissions and built-in groups (incl. Auditor), Super Admin seed command, permission dependency, permission tests. Tag `v0.3.0`. | Done |
-| M3 Boards, lists, cards | CRUD, dashboard, board view, card modal. | Planned |
-| M4 Drag-and-drop + live sync | Fractional positions, move endpoint, optimistic UI, WebSockets, Redis pub/sub, activity events enum, version check. | Planned |
+| M3 Boards, lists, cards | CRUD, dashboard, board view, card modal, version check on cards. Tag `v0.4.0`. | Done |
+| M4 Drag-and-drop + live sync | Fractional positions, move endpoint, optimistic UI, WebSockets, Redis pub/sub, activity events enum. | Planned |
 | M5 Collaboration | Invitations by email (Mailpit by default, Gmail when configured), accept flow for verified users, member management, ownership transfer (FR-BRD-06), all member events live. | Planned |
 | M6 Comments, admin, caching | Comments, admin pages for groups and users, activity log + admin activity page, Redis caching and rate limits. | Planned |
 | M7 Release (local) | E2E tests, 2 API containers in Docker Compose, docs pass, demo rehearsal. Tag `v1.0.0`. | Planned |
@@ -67,3 +67,23 @@ Left for later on purpose, and what M3 and later must remember:
 - Every new endpoint uses `require_permission` or `require_board_permission` and adds a test for each built-in group (Definition of Done).
 - At least one Super Admin must always exist (FR-ADM-06): enforced in the M6 admin pages.
 - The permission keys are not generated into frontend types yet: done when the first screen needs them.
+
+## M3 checklist (done)
+
+The numbers are the squash-merged PRs on `main`.
+
+1. ✅ Boards table and its migration, with the foreign key from `user_group_assignments.board_id` (#39), then the endpoints to create, list and read (#40) and to edit and delete boards (#41), FR-BRD-01 to FR-BRD-05.
+2. ✅ Lists table and its migration (#42), then the endpoints to create and read (#43) and to rename and delete lists (#44), FR-LST-01 to FR-LST-03.
+3. ✅ Cards table and its migration (#45), then the endpoints to create and read (#46) and to edit and delete cards, with the version check (#47), FR-CRD-01 to FR-CRD-05, FR-CRD-07, FR-CRD-08.
+4. ✅ Card assignees (#48) and the endpoint that reads the board members (#49), FR-CRD-02, FR-CRD-06.
+5. ✅ Dashboard with the create board dialog and the chosen sort order (#50), FR-BRD-01, FR-BRD-02, FR-SET-02.
+6. ✅ Board page: read-only view with overdue cards marked (#51), add, rename and delete lists (#52), edit and delete the board (#53), FR-BRD-03 to FR-BRD-05, FR-LST-01 to FR-LST-03, FR-CRD-05.
+7. ✅ Card window with its own URL (#54), editing the title, description and due date (#55), assigning people and deleting the card (#56), FR-CRD-01 to FR-CRD-08.
+8. ✅ Tag `v0.4.0` on the commit that merges this checklist.
+
+Left for later on purpose, and what M4 and later must remember:
+- Reordering lists by drag-and-drop (FR-LST-04) is part of M4. List and card answers do not include `position` yet: it is added when moving needs it.
+- No board change publishes a live event yet. M4 adds the events to the existing board, list and card services too, not only to the new move endpoints.
+- "Last activity" on the dashboard is the board's `updated_at` for now: it changes when the title or description is edited, not when a list or card changes.
+- The board page makes four calls (board, lists, cards, members). NFR-PERF-04 asks for one call, served from Redis when cached: planned with the caching in M6.
+- When a member is removed from a board, their rows in `card_assignees` for that board are deleted in the same transaction (M5, see `docs/data-model.md`).
