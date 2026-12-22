@@ -9,6 +9,7 @@ from datetime import datetime
 from sqlalchemy import ColumnElement, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.board import Board
 from app.models.invitation import Invitation, InvitationStatus
 from app.models.permission_group import PermissionGroup
 from app.models.user import User
@@ -100,6 +101,21 @@ async def get_pending_invitation_for_update(
     """A pending invitation of this board, locked, with the key of the group it offers."""
     return await _lock_pending(
         session, Invitation.id == invitation_id, Invitation.board_id == board_id
+    )
+
+
+async def keep_board_of_invitation(session: AsyncSession, token_hash: str) -> None:
+    """Make sure the board of this invitation is not deleted until this transaction ends.
+
+    Deleting a board locks the board first and then its invitations. Accepting must use the
+    same order: with the opposite order, each could hold what the other one waits for.
+    """
+    await session.execute(
+        select(Board.id)
+        .join(Invitation, Invitation.board_id == Board.id)
+        .where(Invitation.token_hash == token_hash)
+        # FOR KEY SHARE: the weakest lock. It only stops the board from being deleted.
+        .with_for_update(read=True, key_share=True, of=Board)
     )
 
 

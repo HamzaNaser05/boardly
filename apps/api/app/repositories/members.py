@@ -52,6 +52,31 @@ async def get_membership_for_update(
     return membership, group.key
 
 
+async def get_other_members_for_update(
+    session: AsyncSession, *, board_id: uuid.UUID, user_id: uuid.UUID
+) -> list[tuple[UserGroupAssignment, str, bool]]:
+    """Every member except this one: their membership, group key and "is the account active".
+
+    The memberships are locked until this transaction ends, so nobody in the answer can leave
+    or get another role. Like above, they are read after the lock, in a second query.
+    """
+    others = (UserGroupAssignment.board_id == board_id, UserGroupAssignment.user_id != user_id)
+    await session.execute(
+        select(UserGroupAssignment.id)
+        .where(*others)
+        # Always in the same order, so two requests never wait for each other forever.
+        .order_by(UserGroupAssignment.id)
+        .with_for_update()
+    )
+    rows = await session.execute(
+        select(UserGroupAssignment, PermissionGroup.key, User.is_active)
+        .join(PermissionGroup, PermissionGroup.id == UserGroupAssignment.group_id)
+        .join(User, User.id == UserGroupAssignment.user_id)
+        .where(*others)
+    )
+    return [(membership, group_key, is_active) for membership, group_key, is_active in rows]
+
+
 async def delete_membership(session: AsyncSession, membership: UserGroupAssignment) -> None:
     """Take away the user's group on the board, so they are not a member any more."""
     await session.delete(membership)

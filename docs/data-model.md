@@ -109,7 +109,7 @@ The group's scope must match: board groups need a `board_id`, system groups must
 
 `RESTRICT` means a user who still owns a board cannot be deleted: the service first passes the board to another member, or deletes the board if nobody is left (FR-BRD-06). `CASCADE` would silently delete the board together with the user.
 
-The Owner is stored in two places: `boards.owner_id` and an Owner row in `user_group_assignments`. They must always agree. Only one service function, `transfer_ownership`, changes the Owner, and it updates both in one database transaction. When the Owner is removed or their account is deleted, the new Owner is the longest-standing Admin, then Editor, then Viewer (earliest `user_group_assignments.created_at`). If there is nobody, the board is deleted (FR-BRD-06).
+The Owner is stored in two places: `boards.owner_id` and an Owner row in `user_group_assignments`. They must always agree. Only one service function, `transfer_ownership`, changes the Owner, and it updates both in one database transaction. When the Owner is removed or their account is deleted, the new Owner is the longest-standing Admin, then Editor, then Viewer (earliest `user_group_assignments.created_at`; deactivated accounts last). If there is nobody, the board is deleted (FR-BRD-06).
 
 **`invitations`**
 

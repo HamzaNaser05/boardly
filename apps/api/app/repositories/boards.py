@@ -44,6 +44,23 @@ async def get_board_for_update(session: AsyncSession, board_id: uuid.UUID) -> Bo
     )
 
 
+async def get_board_and_stop_new_members(
+    session: AsyncSession, board_id: uuid.UUID
+) -> Board | None:
+    """Like get_board_for_update, but with the full lock (FOR UPDATE).
+
+    Nobody can add a row that points to the board until this transaction ends. So nobody joins
+    while we look at who is left on the board.
+    """
+    return await session.scalar(
+        select(Board)
+        .where(Board.id == board_id)
+        .with_for_update()
+        # If we had to wait, use the values of now, not the ones this session read before.
+        .execution_options(populate_existing=True)
+    )
+
+
 async def get_board_member_ids(session: AsyncSession, board_id: uuid.UUID) -> list[uuid.UUID]:
     """Everyone who has a group on this board (the Owner included)."""
     user_ids = await session.scalars(

@@ -84,19 +84,20 @@ Every endpoint needs a valid access token (401 otherwise).
 - Board answers have `id`, `owner_id`, `title`, `description`, `created_at` and `updated_at`.
 - Editing and deleting a board publish a live event (see "Live events" below).
 
-## Board members (FR-CRD-06, FR-BRD-05, FR-COL-08 to FR-COL-10)
+## Board members (FR-CRD-06, FR-BRD-05, FR-BRD-06, FR-COL-08 to FR-COL-10)
 
 | Endpoint | What it does | Answers |
 |---|---|---|
 | `GET /api/v1/boards/{board_id}/members` | The members of the board, so the card modal can show who can be assigned. Each one has `id`, `display_name` and `role` (`owner`, `admin`, `editor` or `viewer`), never the email. The Owner comes first, then Admins, Editors and Viewers, sorted by name inside each role. Needs `board.view`. | 200 with a list. 401 without a valid access token. 404 `not_found` if the user cannot see the board, **and** if the board does not exist. |
-| `PATCH /api/v1/boards/{board_id}/members/{user_id}` | Body `{"role": "viewer"}`. Role: `admin`, `editor` or `viewer`, never `owner`. Needs `member.manage` (Owner, Admin, Super Admin). Making someone Admin, or changing an Admin, also needs `member.manage_admins` (Owner, Super Admin). | 200 with the member. 403 `forbidden` without the permission, or if the member is the Owner. 404 `not_found` as above, **and** if the user is not a member or does not exist. 422 `validation_error`. |
-| `DELETE /api/v1/boards/{board_id}/members/{user_id}` | Removes the member and unassigns them from every card of this board. Same permissions as changing a role. | 204 with no body. 403 and 404 as for changing a role. |
+| `PATCH /api/v1/boards/{board_id}/members/{user_id}` | Body `{"role": "viewer"}`. Role: `admin`, `editor` or `viewer`, never `owner`. Needs `member.manage` (Owner, Admin, Super Admin). Making someone Admin, or changing an Admin, also needs `member.manage_admins` (Owner, Super Admin). Only a Super Admin can change the Owner. | 200 with the member. 403 `forbidden` without the permission. 409 `conflict` if the member is the Owner and nobody else is on the board. 404 `not_found` as above, **and** if the user is not a member or does not exist. 422 `validation_error`. |
+| `DELETE /api/v1/boards/{board_id}/members/{user_id}` | Removes the member and unassigns them from every card of this board. Same permissions as changing a role. **If the Owner is removed and nobody else is on the board, the board is deleted.** The "are you sure?" step is in the web app. | 204 with no body. 403 and 404 as for changing a role. |
 | `DELETE /api/v1/boards/{board_id}/members/me` | The logged-in user leaves the board. Every member can, except the Owner. Needs `board.view`. | 204 with no body. 403 `forbidden` for the Owner. 404 `not_found` as above, **and** if the user can see the board but is not a member (a Super Admin or an Auditor). |
 
 - A member is a user who has a group on this board. A Super Admin or an Auditor can read the list, but is not in it unless they also have a group on the board.
-- **The Owner cannot be changed or removed here,** not even by a Super Admin yet. Removing the Owner also has to pass the board to someone else (FR-BRD-06): that comes in the next step of M5.
+- **Removing or demoting the Owner (FR-BRD-06, ADR 0013):** only a Super Admin can. In the same transaction, the board passes to the Admin who has been on it the longest, then Editor, then Viewer. Deactivated accounts come last, whatever their role. The API recognises a Super Admin by asking for `member.manage_admins` system-wide: the Owner has that permission only on their own board.
+- **Events when the Owner changes:** `member.role_changed` for the new Owner, then `member.removed` or `member.role_changed` for the old one. If the board is deleted: only `board.deleted`.
 - Setting the role a member already has answers 200, but changes nothing and publishes nothing.
-- **At the same moment:** every change locks the membership row, so the role that is checked is still the role when it changes. Assigning someone to a card takes a weaker lock on the same row, so a person who is being removed cannot end up assigned.
+- **At the same moment:** every change locks the membership row, so the role that is checked is still the role when it changes. Assigning someone to a card takes a weaker lock on the same row, so a person who is being removed cannot end up assigned. Before choosing a new Owner, the board and all its memberships are locked, so nobody can join, leave or change role at that moment.
 - A change publishes `member.role_changed` or `member.removed` (also when someone leaves).
 
 ## Invitations (FR-COL-01 to FR-COL-07, FR-AUTH-10)

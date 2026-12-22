@@ -49,8 +49,9 @@ async def change_role(
 ) -> MemberRead:
     """Change the role of a member. Admin, Owner or Super Admin (FR-COL-08).
 
-    Only the Owner or a Super Admin can make someone Admin, or change an Admin. The role of the
-    Owner cannot be changed.
+    Only the Owner or a Super Admin can make someone Admin, or change an Admin. Only a
+    Super Admin can change the Owner: the board then passes to somebody else (FR-BRD-06), or 409
+    if there is nobody else.
     """
     return await members_service.change_role(session, redis, actor, board_id, user_id, data)
 
@@ -65,7 +66,8 @@ async def remove_member(
 ) -> None:
     """Remove a member, and unassign them from every card of the board (FR-COL-08, FR-COL-09).
 
-    Admin, Owner or Super Admin. Only the Owner or a Super Admin can remove an Admin. The Owner
-    cannot be removed.
+    Admin, Owner or Super Admin. Only the Owner or a Super Admin can remove an Admin. Only a
+    Super Admin can remove the Owner: the board then passes to somebody else, or is deleted if
+    nobody is left (FR-BRD-06).
     """
     await members_service.remove_member(session, redis, actor, board_id, user_id)
