@@ -56,7 +56,7 @@ All are in `src/components/ui/`. Import them with the `@/` shortcut, e.g. `impor
 | `Alert` | `AlertTitle`, `AlertDescription` | Banners, error messages |
 | `Dialog` | `DialogTrigger`, `DialogContent`, `DialogHeader`, `DialogTitle`, `DialogDescription`, `DialogFooter` | Card modal, confirmations |
 | `Toaster` (sonner) | `Toaster` is mounted once, in `App.tsx` (as `AppToaster`). Pages call `notifySuccess` and `notifyError` from `src/lib/notify.ts`. | "Saved" and server errors after an action |
-| `Skeleton` | A grey pulsing block. Wrap the blocks in `LoadingPlaceholder` (`src/components/`), which adds `role="status"` and the words "Loading..." for screen readers | Placeholders while data loads (Settings cards; the dashboard and board next) |
+| `Skeleton` | A grey pulsing block. Wrap the blocks in `LoadingPlaceholder` (`src/components/`), which adds `role="status"` and the words "Loading..." for screen readers | Placeholders while data loads (Settings cards, the dashboard; the board next) |
 
 They are used by the real pages, for example the sign-up and log-in forms in `src/features/auth/`. Run `npm run dev` and open http://localhost:5173/login to see Input, Label, Button and Alert in use. There is no separate demo page: the other components appear on the pages that need them.
 

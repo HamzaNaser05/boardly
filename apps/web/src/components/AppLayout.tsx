@@ -1,7 +1,6 @@
 // The frame around every page for a logged-in user: a header with the logo (a link to the
 // boards), who is logged in, a link to Settings and the "Log out" button, and the banner
 // for unverified users.
-// A temporary version: the real navigation comes with the dashboard (M3).
 import { Link, Outlet } from 'react-router'
 
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
