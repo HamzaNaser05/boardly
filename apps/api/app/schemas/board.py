@@ -7,6 +7,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, StringConstraints, model_validator
 
+from app.core.permissions import PermissionKey
 from app.models.board import BOARD_TITLE_MAX_LENGTH
 
 # Checked here only. The database column is plain text, so changing it needs no migration.
@@ -75,6 +76,16 @@ class BoardRead(BaseModel):
     description: str | None
     created_at: datetime
     updated_at: datetime
+
+
+class BoardDetail(BoardRead):
+    """One opened board, with what the logged-in user may do on it.
+
+    The web app uses the permissions to hide the buttons the user cannot use. That is only
+    for convenience: every endpoint still checks the permission itself (NFR-SEC-05).
+    """
+
+    permissions: list[PermissionKey]
 
 
 class BoardListItem(BoardRead):

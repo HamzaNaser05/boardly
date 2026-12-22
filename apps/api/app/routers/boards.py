@@ -10,8 +10,9 @@ from app.core.dependencies import CurrentUserDep, require_board_permission, requ
 from app.core.permissions import PermissionKey
 from app.core.redis import RedisDep
 from app.models.user import User
-from app.schemas.board import BoardCreate, BoardListItem, BoardRead, BoardUpdate
+from app.schemas.board import BoardCreate, BoardDetail, BoardListItem, BoardRead, BoardUpdate
 from app.services import boards as boards_service
+from app.services.permissions import get_user_permissions
 
 router = APIRouter(prefix="/boards", tags=["boards"])
 
@@ -41,10 +42,21 @@ async def list_my_boards(user: CurrentUserDep, session: SessionDep) -> list[Boar
 
 
 @router.get("/{board_id}")
-async def read_board(board_id: uuid.UUID, _: CanViewBoard, session: SessionDep) -> BoardRead:
-    """One board. A user who cannot see it gets 404, never 403 (FR-BRD-05)."""
+async def read_board(
+    board_id: uuid.UUID, user: CanViewBoard, session: SessionDep, redis: RedisDep
+) -> BoardDetail:
+    """One board, with the user's permissions on it.
+
+    A user who cannot see the board gets 404, never 403 (FR-BRD-05).
+    """
     board = await boards_service.get_board(session, board_id)
-    return BoardRead.model_validate(board)
+    # The permission check has just saved these in Redis, so this is a quick read.
+    permissions = await get_user_permissions(session, redis, user.id, board_id)
+    return BoardDetail(
+        **BoardRead.model_validate(board).model_dump(),
+        # A set has no order. Sorted, the same user always gets the same answer.
+        permissions=sorted(permissions),
+    )
 
 
 @router.patch("/{board_id}")

@@ -1,5 +1,5 @@
-// One board: its lists side by side, with their cards. Read only for now: adding and editing
-// come in the next steps.
+// One board: its lists side by side, with their cards. Lists can be added, renamed and
+// deleted here. The cards are read only for now.
 import { ArrowLeftIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
@@ -14,7 +14,8 @@ import { authErrorMessage } from '@/features/auth/auth-errors'
 import { useSettings } from '@/features/settings/useSettings'
 import { ApiError } from '@/lib/api-client'
 
-import type { Board, Member } from './board-view-api'
+import { AddList } from './AddList'
+import type { Board, Member, PermissionKey } from './board-view-api'
 import type { DateSettings } from './CardTile'
 import { groupCardsByList } from './group-cards'
 import { ListColumn } from './ListColumn'
@@ -66,18 +67,21 @@ export function BoardPage() {
   }
 
   const cardsByList = groupCardsByList(cards)
+  // Only decides which buttons are shown. The API checks every request again.
+  const can = (key: PermissionKey) => board.permissions.includes(key)
 
   return (
     <BoardFrame>
       <BoardHeader board={board} members={members} />
-      {lists.length === 0 ? (
+      {lists.length === 0 && (
         <div className="mx-6 space-y-1 rounded-xl border border-dashed border-input px-6 py-16 text-center">
           <h2 className="font-medium">This board has no lists yet</h2>
           <p className="text-sm text-muted-foreground">
             Lists hold the cards, for example "To do", "Doing" and "Done".
           </p>
         </div>
-      ) : (
+      )}
+      {(lists.length > 0 || can('list.create')) && (
         // "relative" keeps the hidden screen reader texts of the columns inside this scroll
         // area. Without it they make the whole page scroll sideways.
         <ul
@@ -90,9 +94,16 @@ export function BoardPage() {
                 list={list}
                 cards={cardsByList.get(list.id) ?? []}
                 dateSettings={settings.data ?? DEFAULT_DATE_SETTINGS}
+                canRename={can('list.update')}
+                canDelete={can('list.delete')}
               />
             </li>
           ))}
+          {can('list.create') && (
+            <li className={LIST_WIDTH}>
+              <AddList boardId={board.id} listCount={lists.length} />
+            </li>
+          )}
         </ul>
       )}
     </BoardFrame>

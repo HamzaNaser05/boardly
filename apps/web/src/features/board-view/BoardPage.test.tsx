@@ -71,6 +71,8 @@ function fakeBoardApi({
         owner_id: crypto.randomUUID(),
         title: 'Roadmap',
         description: 'Plans for the year',
+        // A Viewer: the list actions have their own tests (list-actions.test.tsx).
+        permissions: ['board.view'],
         created_at: NOW,
         updated_at: NOW,
       }),
