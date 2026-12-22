@@ -43,6 +43,7 @@
 
 /* Light mode. */
 :root {
+  color-scheme: light; /* scrollbars and other parts the browser draws */
   --radius: 0.625rem;
   --background: #f1f5f9; /* the page */
   --foreground: #0f172a; /* normal text */
@@ -69,6 +70,7 @@
 
 /* Dark mode. */
 .dark {
+  color-scheme: dark;
   --background: #0b1120;
   --foreground: #f1f5f9;
   --card: #151e2e;

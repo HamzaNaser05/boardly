@@ -3,19 +3,19 @@
 // for unverified users.
 import { Link, Outlet } from 'react-router'
 
-import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { BrandMark } from '@/components/BrandMark'
 import { Button } from '@/components/ui/button'
+import { UserAvatar } from '@/components/UserAvatar'
 import { LogOutDialog } from '@/features/auth/LogOutDialog'
 import { useCurrentUser } from '@/features/auth/useCurrentUser'
 import { VerifyEmailBanner } from '@/features/auth/VerifyEmailBanner'
-import { getInitials } from '@/lib/initials'
 
 export function AppLayout() {
   const { data: user } = useCurrentUser()
 
   return (
-    <div className="min-h-screen">
+    // A column as tall as the window, so the board page can fill the space that is left.
+    <div className="flex min-h-screen flex-col">
       <header className="flex items-center justify-between border-b bg-card px-6 py-3">
         <Link
           to="/boards"
@@ -30,11 +30,7 @@ export function AppLayout() {
               <span className="hidden text-sm md:inline">
                 {user.display_name}
               </span>
-              <Avatar role="img" aria-label={user.display_name}>
-                <AvatarFallback>
-                  {getInitials(user.display_name)}
-                </AvatarFallback>
-              </Avatar>
+              <UserAvatar name={user.display_name} />
             </>
           )}
           <Button asChild variant="ghost">

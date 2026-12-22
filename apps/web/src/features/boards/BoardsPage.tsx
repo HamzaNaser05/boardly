@@ -1,5 +1,7 @@
 // The dashboard: every board the user owns or is a member of, with their role on each
 // (FR-BRD-02), and the "Create board" button (FR-BRD-01).
+import { Link } from 'react-router'
+
 import { LoadingPlaceholder } from '@/components/LoadingPlaceholder'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -35,7 +37,7 @@ const GRID = 'grid gap-4 md:grid-cols-2 lg:grid-cols-3'
 
 export function BoardsPage() {
   return (
-    <main className="mx-auto max-w-6xl space-y-6 px-6 py-10">
+    <main className="mx-auto w-full max-w-6xl space-y-6 px-6 py-10">
       <div className="flex items-center justify-between gap-4">
         <h1 className="text-3xl font-bold tracking-tight">Your boards</h1>
         <CreateBoardDialog />
@@ -88,7 +90,12 @@ function BoardGrid() {
     <ul className={GRID}>
       {sortBoards(boards, sort).map((board) => (
         <li key={board.id}>
-          <BoardCard board={board} />
+          <Link
+            to={`/boards/${board.id}`}
+            className="group block h-full rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            <BoardCard board={board} />
+          </Link>
         </li>
       ))}
     </ul>
@@ -97,7 +104,7 @@ function BoardGrid() {
 
 function BoardCard({ board }: { board: BoardListItem }) {
   return (
-    <Card className="h-full">
+    <Card className="h-full transition-shadow group-hover:ring-ring">
       <CardHeader>
         {/* wrap-anywhere: a very long word must not push the role out of the card. */}
         <CardTitle className="line-clamp-2 wrap-anywhere">

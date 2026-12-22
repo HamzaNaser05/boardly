@@ -2,6 +2,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { delay, http, HttpResponse } from 'msw'
+import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import type { Settings } from '@/features/settings/settings-options'
@@ -68,6 +69,15 @@ function fakeBoardsApi(
   return postBodies
 }
 
+// The boards are links, so the page needs a router around it.
+function renderDashboard() {
+  return renderWithQuery(
+    <MemoryRouter>
+      <BoardsPage />
+    </MemoryRouter>,
+  )
+}
+
 async function openDialog(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: 'Create board' }))
   return screen.findByRole('dialog', { name: 'Create board' })
@@ -86,7 +96,7 @@ describe('BoardsPage', () => {
         await delay('infinite')
       }),
     )
-    renderWithQuery(<BoardsPage />)
+    renderDashboard()
 
     expect((await screen.findByRole('status')).textContent).toBe('Loading...')
   })
@@ -96,7 +106,7 @@ describe('BoardsPage', () => {
       board({ title: 'Mine', description: 'My plans', role: 'owner' }),
       board({ title: 'Shared', role: 'viewer' }),
     ])
-    renderWithQuery(<BoardsPage />)
+    renderDashboard()
 
     const mine = (await screen.findByRole('heading', { name: 'Mine' })).closest(
       'li',
@@ -110,6 +120,15 @@ describe('BoardsPage', () => {
     expect(within(shared).getByText('Viewer')).toBeTruthy()
   })
 
+  it('links each board to its own page', async () => {
+    const roadmap = board({ title: 'Roadmap' })
+    fakeBoardsApi([roadmap])
+    renderDashboard()
+
+    const link = await screen.findByRole('link', { name: /Roadmap/ })
+    expect(link.getAttribute('href')).toBe(`/boards/${roadmap.id}`)
+  })
+
   it('uses the sort order from the settings', async () => {
     fakeBoardsApi(
       [
@@ -118,7 +137,7 @@ describe('BoardsPage', () => {
       ],
       'name',
     )
-    renderWithQuery(<BoardsPage />)
+    renderDashboard()
 
     await screen.findByText('Ant')
     const titles = screen
@@ -130,14 +149,14 @@ describe('BoardsPage', () => {
   it('still shows the boards when the settings cannot be loaded', async () => {
     fakeBoardsApi([board({ title: 'Roadmap' })])
     server.use(http.get(SETTINGS_URL, () => HttpResponse.error()))
-    renderWithQuery(<BoardsPage />)
+    renderDashboard()
 
     expect(await screen.findByText('Roadmap')).toBeTruthy()
   })
 
   it('says so when there are no boards', async () => {
     fakeBoardsApi()
-    renderWithQuery(<BoardsPage />)
+    renderDashboard()
 
     expect(await screen.findByText('You have no boards yet')).toBeTruthy()
   })
@@ -146,7 +165,7 @@ describe('BoardsPage', () => {
     fakeBoardsApi([board({ title: 'Roadmap' })])
     server.use(http.get(BOARDS_URL, () => HttpResponse.error(), { once: true }))
     const user = userEvent.setup()
-    renderWithQuery(<BoardsPage />)
+    renderDashboard()
 
     expect(
       await screen.findByText('Cannot reach the server', { exact: false }),
@@ -161,7 +180,7 @@ describe('Create board', () => {
   it('creates the board, closes the dialog and shows the new board', async () => {
     const postBodies = fakeBoardsApi()
     const user = userEvent.setup()
-    renderWithQuery(<BoardsPage />)
+    renderDashboard()
     await screen.findByText('You have no boards yet')
 
     await openDialog(user)
@@ -185,7 +204,7 @@ describe('Create board', () => {
   it('does not send an empty title', async () => {
     const postBodies = fakeBoardsApi()
     const user = userEvent.setup()
-    renderWithQuery(<BoardsPage />)
+    renderDashboard()
 
     await openDialog(user)
     await user.type(screen.getByLabelText('Title'), '   ')
@@ -200,7 +219,7 @@ describe('Create board', () => {
   it('does not send a title or a description that is too long', async () => {
     const postBodies = fakeBoardsApi()
     const user = userEvent.setup()
-    renderWithQuery(<BoardsPage />)
+    renderDashboard()
 
     await openDialog(user)
     await user.click(screen.getByLabelText('Title'))
@@ -234,7 +253,7 @@ describe('Create board', () => {
       ),
     )
     const user = userEvent.setup()
-    renderWithQuery(<BoardsPage />)
+    renderDashboard()
 
     const dialog = await openDialog(user)
     await user.type(screen.getByLabelText('Title'), 'Capstone')
@@ -251,7 +270,7 @@ describe('Create board', () => {
   it('starts empty again after it was cancelled', async () => {
     fakeBoardsApi()
     const user = userEvent.setup()
-    renderWithQuery(<BoardsPage />)
+    renderDashboard()
 
     await openDialog(user)
     await user.type(screen.getByLabelText('Title'), 'Draft')

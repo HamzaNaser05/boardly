@@ -10,7 +10,7 @@ export function NotFoundPage() {
         note="This address does not exist."
       />
       <p className="mx-auto max-w-xl px-6">
-        <Link className="font-semibold text-primary underline" to="/boards">
+        <Link className="font-semibold underline" to="/boards">
           Go to your boards
         </Link>
       </p>
