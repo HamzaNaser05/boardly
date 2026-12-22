@@ -5,9 +5,10 @@ from datetime import date
 from decimal import Decimal
 
 from sqlalchemy import ForeignKeyConstraint, Index, Numeric, String, Text, func
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin
+from app.models.user import User
 
 CARD_TITLE_MAX_LENGTH = 200
 
@@ -38,6 +39,17 @@ class Card(TimestampMixin, Base):
     # Starts at 1 and goes up by 1 on every update. An update that carries an old version is
     # refused with 409 (FR-CRD-08).
     version: Mapped[int] = mapped_column(server_default="1")
+
+    # The users assigned to this card, by name. Only for reading: assigning and unassigning
+    # write to the card_assignees table directly (app/repositories/card_assignees.py).
+    # lazy="selectin": loading many cards loads all their assignees in ONE more query, not one
+    # query per card. (A lazy load cannot run inside an async request.)
+    assignees: Mapped[list[User]] = relationship(
+        secondary="card_assignees",
+        order_by="(User.display_name, User.id)",
+        lazy="selectin",
+        viewonly=True,
+    )
 
     __table_args__ = (
         ForeignKeyConstraint(

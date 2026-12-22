@@ -140,7 +140,10 @@ Constraints: unique `(board_id, email)` where `status = 'pending'` (a partial un
 - **Indexes:** `(list_id, position)` for "the cards of this list, in order" (it also covers a search by `list_id`), and `board_id` for "all the cards of this board".
 - The service copies `board_id` from the list when it adds a card or moves it to another list. The client never sends it.
 
-**`card_assignees`**: card_id (PK, FK), user_id (PK, FK). Assignees must be board members.
+**`card_assignees`**: card_id (PK, FK → cards, `ON DELETE CASCADE`), user_id (PK, FK → users, `ON DELETE CASCADE`, indexed). The pair is the primary key, so a user is assigned to a card only once. Deleting a card or a user removes the assignment. A card may have no assignees.
+
+- Assignees must be board members. The database cannot check this (a foreign key cannot point at the partial unique index of `user_group_assignments`), so the service checks it when assigning.
+- **For M5:** the service that removes a member from a board must also delete that user's rows in `card_assignees` for the cards of that board, in the same transaction.
 
 **`comments`**: id, card_id (FK), author_id (FK → users), body text (max 5,000 chars), edited_at, created_at.
 

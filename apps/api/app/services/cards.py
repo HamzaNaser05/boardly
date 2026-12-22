@@ -1,4 +1,4 @@
-"""Business rules for cards (FR-CRD-01, FR-CRD-03 to FR-CRD-05, FR-CRD-07, FR-CRD-08)."""
+"""Business rules for cards (FR-CRD-01 to FR-CRD-08)."""
 
 import uuid
 from typing import Any
@@ -8,7 +8,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.errors import ConflictError, NotFoundError
 from app.core.positions import position_after
 from app.models.card import Card
+from app.repositories import card_assignees as card_assignees_repo
 from app.repositories import cards as cards_repo
+from app.repositories.permissions import is_board_member
 from app.schemas.card import CardCreate, CardUpdate
 from app.services.boards import get_board
 from app.services.lists import get_list
@@ -95,8 +97,39 @@ async def update_card(
 async def delete_card(session: AsyncSession, board_id: uuid.UUID, card_id: uuid.UUID) -> None:
     """Delete a card (FR-CRD-07).
 
-    Its assignees and comments will be deleted by the database once those tables exist.
+    The database deletes its assignments with it. Comments will be deleted the same way once
+    their table exists.
     """
     card = await get_card(session, board_id, card_id)
     await cards_repo.delete_card(session, card)
+    await session.commit()
+
+
+async def assign_user(
+    session: AsyncSession, board_id: uuid.UUID, card_id: uuid.UUID, user_id: uuid.UUID
+) -> Card:
+    """Assign a board member to a card (FR-CRD-06). Doing it twice changes nothing.
+
+    The card's version stays the same: adding a person cannot overwrite somebody's edit.
+    """
+    card = await get_card(session, board_id, card_id)
+    # The same answer for a user who does not exist, so nobody can use this to find accounts.
+    if not await is_board_member(session, user_id=user_id, board_id=board_id):
+        raise NotFoundError("This user is not a member of the board.")
+
+    await card_assignees_repo.add_assignee(session, card_id=card.id, user_id=user_id)
+    await session.commit()
+    # The session still holds the card with its old assignees, so read it again.
+    return await get_card(session, board_id, card_id, reload=True)
+
+
+async def unassign_user(
+    session: AsyncSession, board_id: uuid.UUID, card_id: uuid.UUID, user_id: uuid.UUID
+) -> None:
+    """Remove a user from a card (FR-CRD-06). Fine if they were not assigned.
+
+    Membership is not checked: removing somebody who is no longer a member must work.
+    """
+    card = await get_card(session, board_id, card_id)
+    await card_assignees_repo.remove_assignee(session, card_id=card.id, user_id=user_id)
     await session.commit()

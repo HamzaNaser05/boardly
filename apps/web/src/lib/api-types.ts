@@ -390,6 +390,32 @@ export interface paths {
         patch: operations["update_card_api_v1_boards__board_id__cards__card_id__patch"];
         trace?: never;
     };
+    "/api/v1/boards/{board_id}/cards/{card_id}/assignees/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Assign User
+         * @description Assign a board member to a card. Editor, Admin, Owner or Super Admin (FR-CRD-06).
+         *
+         *     PUT, because repeating it gives the same result.
+         */
+        put: operations["assign_user_api_v1_boards__board_id__cards__card_id__assignees__user_id__put"];
+        post?: never;
+        /**
+         * Unassign User
+         * @description Remove a user from a card. Editor, Admin, Owner or Super Admin (FR-CRD-06).
+         */
+        delete: operations["unassign_user_api_v1_boards__board_id__cards__card_id__assignees__user_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -484,6 +510,19 @@ export interface components {
             description?: string | null;
         };
         /**
+         * CardAssigneeRead
+         * @description A user assigned to a card. Only what the card shows: never the email.
+         */
+        CardAssigneeRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Display Name */
+            display_name: string;
+        };
+        /**
          * CardCreate
          * @description Body of POST /boards/{board_id}/lists/{list_id}/cards (FR-CRD-01).
          */
@@ -495,8 +534,7 @@ export interface components {
          * CardRead
          * @description A card as the API returns it.
          *
-         *     The position is not sent: the cards already come in order. The assignees will be added
-         *     with the assignees endpoints (FR-CRD-06).
+         *     The position is not sent: the cards already come in order.
          */
         CardRead: {
             /**
@@ -522,6 +560,8 @@ export interface components {
             due_date: string | null;
             /** Version */
             version: number;
+            /** Assignees */
+            assignees: components["schemas"]["CardAssigneeRead"][];
             /**
              * Created At
              * Format: date-time
@@ -1511,6 +1551,70 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CardRead"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assign_user_api_v1_boards__board_id__cards__card_id__assignees__user_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                board_id: string;
+                card_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unassign_user_api_v1_boards__board_id__cards__card_id__assignees__user_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                board_id: string;
+                card_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

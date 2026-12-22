@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.board import Board
 from app.models.card import Card
+from app.models.card_assignee import CardAssignee
 from app.models.list import List
 from app.models.user import User
 from app.repositories.users import create_user
@@ -61,3 +62,9 @@ async def make_card(
     session.add(card)
     await session.flush()
     return card
+
+
+async def make_assignee(session: AsyncSession, card: Card, user: User) -> None:
+    """Assign a user to a card, without checking that they are a board member."""
+    session.add(CardAssignee(card_id=card.id, user_id=user.id))
+    await session.flush()

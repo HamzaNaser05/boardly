@@ -1,5 +1,5 @@
-"""Card endpoints: add, read, edit and delete (FR-CRD-01, FR-CRD-03 to FR-CRD-05, FR-CRD-07,
-FR-CRD-08, FR-BRD-05).
+"""Card endpoints: add, read, edit, delete, assign and unassign (FR-CRD-01 to FR-CRD-08,
+FR-BRD-05).
 
 They live under the board, so the {board_id} in the URL lets require_board_permission work.
 """
@@ -72,3 +72,31 @@ async def delete_card(
     The "are you sure?" step is in the web app. The API deletes at once.
     """
     await cards_service.delete_card(session, board_id, card_id)
+
+
+@router.put("/cards/{card_id}/assignees/{user_id}")
+async def assign_user(
+    board_id: uuid.UUID,
+    card_id: uuid.UUID,
+    user_id: uuid.UUID,
+    _: CanUpdateCard,
+    session: SessionDep,
+) -> CardRead:
+    """Assign a board member to a card. Editor, Admin, Owner or Super Admin (FR-CRD-06).
+
+    PUT, because repeating it gives the same result.
+    """
+    card = await cards_service.assign_user(session, board_id, card_id, user_id)
+    return CardRead.model_validate(card)
+
+
+@router.delete("/cards/{card_id}/assignees/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def unassign_user(
+    board_id: uuid.UUID,
+    card_id: uuid.UUID,
+    user_id: uuid.UUID,
+    _: CanUpdateCard,
+    session: SessionDep,
+) -> None:
+    """Remove a user from a card. Editor, Admin, Owner or Super Admin (FR-CRD-06)."""
+    await cards_service.unassign_user(session, board_id, card_id, user_id)
