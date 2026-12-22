@@ -1,5 +1,5 @@
 // The window with all the details of one card (FR-CRD-03), where they can be edited
-// (FR-CRD-04, FR-CRD-05).
+// (FR-CRD-04 to FR-CRD-06) and the card deleted (FR-CRD-07).
 // It has its own address, /boards/:boardId/cards/:cardId, and the address alone decides if it
 // is open. So a card can be shared as a link, and it stays open after a reload.
 import { PencilIcon } from 'lucide-react'
@@ -11,7 +11,6 @@ import {
   useParams,
 } from 'react-router'
 
-import { UserAvatar } from '@/components/UserAvatar'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -21,8 +20,10 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 
-import type { BoardCard, BoardList } from './board-view-api'
+import { Assignees } from './Assignees'
+import type { BoardCard, BoardList, Member } from './board-view-api'
 import { cardLinkId, type CardLinkState } from './card-link'
+import { CardMenu } from './CardMenu'
 import { DueDate, type DateSettings } from './DueDate'
 import { EditCardForm } from './EditCardForm'
 import { EditDueDateForm } from './EditDueDateForm'
@@ -31,9 +32,11 @@ import { EditDueDateForm } from './EditDueDateForm'
 export type CardWindowContext = {
   lists: BoardList[]
   cards: BoardCard[]
+  members: Member[]
   dateSettings: DateSettings
-  // Only decides which buttons are shown. The API checks every request again.
+  // These only decide which buttons are shown. The API checks every request again.
   canEdit: boolean
+  canDelete: boolean
 }
 
 type EditablePart = 'text' | 'dueDate'
@@ -47,7 +50,7 @@ const CARD_WINDOW_SIZE =
 export function CardWindow() {
   // The route is /boards/:boardId/cards/:cardId, so both are always there.
   const { boardId = '', cardId = '' } = useParams()
-  const { lists, cards, dateSettings, canEdit } =
+  const { lists, cards, members, dateSettings, canEdit, canDelete } =
     useOutletContext<CardWindowContext>()
   const navigate = useNavigate()
   const state = useLocation().state as CardLinkState | null
@@ -88,10 +91,13 @@ export function CardWindow() {
           <CardDetails
             card={card}
             listTitle={lists.find((list) => list.id === card.list_id)?.title}
+            members={members}
             dateSettings={dateSettings}
             canEdit={canEdit}
+            canDelete={canDelete}
             editing={editing}
             onEdit={setEditing}
+            onDeleted={close}
           />
         ) : (
           <DialogHeader>
@@ -111,17 +117,23 @@ export function CardWindow() {
 function CardDetails({
   card,
   listTitle,
+  members,
   dateSettings,
   canEdit,
+  canDelete,
   editing,
   onEdit,
+  onDeleted,
 }: {
   card: BoardCard
   listTitle: string | undefined
+  members: Member[]
   dateSettings: DateSettings
   canEdit: boolean
+  canDelete: boolean
   editing: EditablePart | null
   onEdit: (part: EditablePart | null) => void
+  onDeleted: () => void
 }) {
   // The part that was edited last. When its form closes, the keyboard focus goes back to its
   // button.
@@ -135,12 +147,15 @@ function CardDetails({
 
   return (
     <>
-      {/* pr-16 leaves room for the close button. */}
-      <div className="shrink-0 border-b py-5 pr-16 pl-6">
+      {/* pr-14 leaves room for the close button. */}
+      <div className="flex h-16 shrink-0 items-center justify-between gap-2 border-b pr-14 pl-6">
         <DialogDescription className="truncate">
           In list:{' '}
           <span className="font-medium text-foreground">{listTitle}</span>
         </DialogDescription>
+        {canDelete && editing === null && (
+          <CardMenu card={card} onDeleted={onDeleted} />
+        )}
       </div>
       {/* On a narrow screen the two parts are under each other and scroll together. */}
       <div className="min-h-0 grow overflow-y-auto md:flex md:overflow-hidden">
@@ -213,23 +228,11 @@ function CardDetails({
             )}
           </Detail>
           <Detail title="Assigned to">
-            {card.assignees.length > 0 ? (
-              <ul className="space-y-2">
-                {card.assignees.map((user) => (
-                  <li key={user.id} className="flex items-center gap-2">
-                    {/* The name is written next to it, so screen readers skip the circle. */}
-                    <span aria-hidden>
-                      <UserAvatar name={user.display_name} size="sm" />
-                    </span>
-                    <span className="min-w-0 wrap-anywhere">
-                      {user.display_name}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <Empty>Nobody</Empty>
-            )}
+            <Assignees
+              card={card}
+              members={members}
+              canChange={showEditButtons}
+            />
           </Detail>
         </div>
       </div>

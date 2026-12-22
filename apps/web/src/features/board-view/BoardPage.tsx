@@ -1,6 +1,6 @@
 // One board: its lists side by side, with their cards. The board can be edited
 // and deleted here, and its lists added, renamed and deleted. Cards can be added, and
-// opened and edited in the card window.
+// opened, edited and deleted in the card window.
 import { ArrowLeftIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, Outlet, useParams } from 'react-router'
@@ -117,8 +117,10 @@ export function BoardPage() {
           {
             lists,
             cards,
+            members,
             dateSettings,
             canEdit: can('card.update'),
+            canDelete: can('card.delete'),
           } satisfies CardWindowContext
         }
       />
