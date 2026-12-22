@@ -55,6 +55,7 @@ All are in `src/components/ui/`. Import them with the `@/` shortcut, e.g. `impor
 | `Avatar` | `AvatarFallback` with the initials. For a user, use `UserAvatar` (`src/components/`): it adds the initials and the full name as the label | Members, presence (see the rule below) |
 | `Alert` | `AlertTitle`, `AlertDescription` | Banners, error messages |
 | `Dialog` | `DialogTrigger`, `DialogContent`, `DialogHeader`, `DialogTitle`, `DialogDescription`, `DialogFooter` | Card modal, confirmations |
+| `DropdownMenu` | `DropdownMenuTrigger`, `DropdownMenuContent`, `DropdownMenuItem` (`default`, `destructive`) | The "..." menu of a list |
 | `Toaster` (sonner) | `Toaster` is mounted once, in `App.tsx` (as `AppToaster`). Pages call `notifySuccess` and `notifyError` from `src/lib/notify.ts`. | "Saved" and server errors after an action |
 | `Skeleton` | A grey pulsing block. Wrap the blocks in `LoadingPlaceholder` (`src/components/`), which adds `role="status"` and the words "Loading..." for screen readers | Placeholders while data loads (Settings cards, the dashboard, the board) |
 
@@ -68,7 +69,7 @@ npx shadcn@latest add <name>
 
 Then, in the new file, change `import { cn } from "cn"` to `import { cn } from "@/lib/utils"` (the command adds a newer `cn` package that we do not use), run `npm run format`, and check the file for hard-coded colors. If `package.json` got a `cn` entry, run `npm uninstall cn`. The same for any other package the command adds that we do not use (for `sonner` it added `next-themes`, which we removed).
 
-Parts we may need later: dropdown menu, tooltip.
+Parts we may need later: tooltip.
 
 ## Loading states
 

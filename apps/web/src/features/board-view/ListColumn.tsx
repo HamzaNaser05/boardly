@@ -1,15 +1,20 @@
-// One list of the board: a column with its title and its cards.
+// One list of the board: a column with its title, its menu and its cards.
 import type { BoardCard, BoardList } from './board-view-api'
 import { CardTile, type DateSettings } from './CardTile'
+import { ListMenu } from './ListMenu'
 
 export function ListColumn({
   list,
   cards,
   dateSettings,
+  canRename,
+  canDelete,
 }: {
   list: BoardList
   cards: BoardCard[]
   dateSettings: DateSettings
+  canRename: boolean
+  canDelete: boolean
 }) {
   const titleId = `list-${list.id}`
 
@@ -23,12 +28,20 @@ export function ListColumn({
         <h2 id={titleId} className="font-semibold wrap-anywhere">
           {list.title}
         </h2>
-        <span className="text-muted-foreground">
-          {cards.length}
-          <span className="sr-only">
-            {cards.length === 1 ? ' card' : ' cards'}
+        <div className="flex shrink-0 items-center gap-1">
+          <span className="text-muted-foreground">
+            {cards.length}
+            <span className="sr-only">
+              {cards.length === 1 ? ' card' : ' cards'}
+            </span>
           </span>
-        </span>
+          <ListMenu
+            list={list}
+            cardCount={cards.length}
+            canRename={canRename}
+            canDelete={canDelete}
+          />
+        </div>
       </div>
       {cards.length === 0 ? (
         <p className="px-3 pb-3 text-sm text-muted-foreground">No cards yet</p>

@@ -16,9 +16,11 @@ from app.core.builtin_groups import (
     BOARD_EDITOR_GROUP_KEY,
     BOARD_OWNER_GROUP_KEY,
     BOARD_VIEWER_GROUP_KEY,
+    BUILTIN_GROUPS,
     SUPER_ADMIN_GROUP_KEY,
     USER_GROUP_KEY,
 )
+from app.core.permissions import PermissionKey
 from app.core.redis import get_redis
 from app.core.tokens import create_access_token
 from app.models.board import BOARD_TITLE_MAX_LENGTH, Board
@@ -41,6 +43,9 @@ BOARD_GROUPS = [
     BOARD_EDITOR_GROUP_KEY,
     BOARD_VIEWER_GROUP_KEY,
 ]
+
+# What each built-in group may do, by group key.
+PERMISSIONS_OF = {group.key: group.permissions for group in BUILTIN_GROUPS}
 
 
 async def make_user(
@@ -334,6 +339,49 @@ async def test_a_super_admin_and_an_auditor_can_read_any_board(
     response = await client.get(f"{BOARDS_URL}/{board.id}", headers=auth(reader))
 
     assert response.status_code == 200
+
+
+@pytest.mark.parametrize("group_key", BOARD_GROUPS)
+async def test_the_board_says_what_each_member_may_do(
+    client: AsyncClient, db_session: AsyncSession, group_key: str
+) -> None:
+    """The permissions of the board group, plus board.create from the User group."""
+    owner = await make_user(db_session, "owner")
+    board = await board_owned_by(db_session, owner)
+    member = await make_user(db_session, "member")
+    await give(db_session, member, group_key, board)
+
+    response = await client.get(f"{BOARDS_URL}/{board.id}", headers=auth(member))
+
+    expected = PERMISSIONS_OF[group_key] | {PermissionKey.BOARD_CREATE}
+    assert response.json()["permissions"] == sorted(expected)
+
+
+@pytest.mark.parametrize("system_group", [SUPER_ADMIN_GROUP_KEY, AUDITOR_GROUP_KEY])
+async def test_the_board_says_what_a_super_admin_and_an_auditor_may_do(
+    client: AsyncClient, db_session: AsyncSession, system_group: str
+) -> None:
+    owner = await make_user(db_session, "owner")
+    board = await board_owned_by(db_session, owner)
+    reader = await make_user(db_session, "reader", system_group=system_group)
+
+    response = await client.get(f"{BOARDS_URL}/{board.id}", headers=auth(reader))
+
+    assert response.json()["permissions"] == sorted(PERMISSIONS_OF[system_group])
+
+
+async def test_the_permissions_are_for_this_board_only(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """The Owner of one board who is a Viewer on another one gets only the Viewer's rights there."""
+    user = await make_user(db_session, "user")
+    await board_owned_by(db_session, user, "Mine")
+    other_board = await board_owned_by(db_session, await make_user(db_session, "owner"))
+    await give(db_session, user, BOARD_VIEWER_GROUP_KEY, other_board)
+
+    response = await client.get(f"{BOARDS_URL}/{other_board.id}", headers=auth(user))
+
+    assert response.json()["permissions"] == ["board.create", "board.view"]
 
 
 @pytest.mark.parametrize("system_group", [USER_GROUP_KEY, None])

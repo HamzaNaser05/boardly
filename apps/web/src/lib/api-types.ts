@@ -249,7 +249,9 @@ export interface paths {
         };
         /**
          * Read Board
-         * @description One board. A user who cannot see it gets 404, never 403 (FR-BRD-05).
+         * @description One board, with the user's permissions on it.
+         *
+         *     A user who cannot see the board gets 404, never 403 (FR-BRD-05).
          */
         get: operations["read_board_api_v1_boards__board_id__get"];
         put?: never;
@@ -449,6 +451,41 @@ export interface components {
             title: string;
             /** Description */
             description?: string | null;
+        };
+        /**
+         * BoardDetail
+         * @description One opened board, with what the logged-in user may do on it.
+         *
+         *     The web app uses the permissions to hide the buttons the user cannot use. That is only
+         *     for convenience: every endpoint still checks the permission itself (NFR-SEC-05).
+         */
+        BoardDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Owner Id
+             * Format: uuid
+             */
+            owner_id: string;
+            /** Title */
+            title: string;
+            /** Description */
+            description: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Permissions */
+            permissions: components["schemas"]["PermissionKey"][];
         };
         /**
          * BoardListItem
@@ -696,6 +733,11 @@ export interface components {
             display_name: string;
             role: components["schemas"]["BoardRole"];
         };
+        /**
+         * PermissionKey
+         * @enum {string}
+         */
+        PermissionKey: "board.create" | "board.view" | "board.update" | "board.delete" | "member.manage" | "member.manage_admins" | "list.create" | "list.update" | "list.delete" | "card.create" | "card.update" | "card.delete" | "comment.create" | "comment.update_own" | "comment.delete_own" | "comment.delete_any" | "user.view" | "user.update" | "user.delete" | "group.view" | "group.create" | "group.update" | "group.delete" | "group.assign" | "activity.read";
         /**
          * Theme
          * @enum {string}
@@ -1222,7 +1264,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["BoardRead"];
+                    "application/json": components["schemas"]["BoardDetail"];
                 };
             };
             /** @description Validation Error */
