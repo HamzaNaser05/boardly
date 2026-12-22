@@ -16,10 +16,12 @@ import {
 } from './auth-schemas'
 import { AuthLayout } from './AuthLayout'
 import { FormField } from './FormField'
+import { useReturnTo, type ReturnState } from './return-to'
 import { CURRENT_USER_KEY } from './useCurrentUser'
 
 export function SignUpPage() {
   const navigate = useNavigate()
+  const returnTo = useReturnTo()
   const queryClient = useQueryClient()
 
   const {
@@ -41,7 +43,8 @@ export function SignUpPage() {
     onSuccess: async (token) => {
       startSession(token.access_token)
       await queryClient.invalidateQueries({ queryKey: CURRENT_USER_KEY })
-      await navigate('/boards')
+      // "replace": PublicOnly goes there too, and the Back button should not show it twice.
+      await navigate(returnTo, { replace: true })
     },
   })
 
@@ -99,7 +102,11 @@ export function SignUpPage() {
       </form>
       <p className="mt-5 text-sm text-muted-foreground">
         Already have an account?{' '}
-        <Link to="/login" className="font-semibold underline">
+        <Link
+          to="/login"
+          state={{ returnTo } satisfies ReturnState}
+          className="font-semibold underline"
+        >
           Log in
         </Link>
       </p>

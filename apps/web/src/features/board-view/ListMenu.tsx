@@ -49,7 +49,6 @@ export function ListMenu({
             ref={menuButtonRef}
             variant="ghost"
             size="icon-xs"
-            className="cursor-pointer"
             aria-label={`Actions for ${list.title}`}
           >
             <MoreHorizontalIcon aria-hidden />

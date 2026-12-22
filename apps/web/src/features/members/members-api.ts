@@ -52,3 +52,11 @@ export function revokeInvitation(boardId: string, invitationId: string) {
     method: 'DELETE',
   })
 }
+
+// The logged-in user joins the board. The token comes from the link in the email (FR-COL-05).
+export function acceptInvitation(token: string) {
+  return apiFetch<components['schemas']['InvitationAccepted']>(
+    '/invitations/accept',
+    { method: 'POST', body: { token } },
+  )
+}

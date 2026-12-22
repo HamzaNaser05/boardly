@@ -68,7 +68,7 @@ export function Assignees({
       {canChange && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="sm" className="cursor-pointer">
+            <Button variant="outline" size="sm">
               Assign people
             </Button>
           </DropdownMenuTrigger>

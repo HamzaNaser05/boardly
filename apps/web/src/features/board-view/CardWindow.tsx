@@ -172,7 +172,6 @@ function CardDetails({
                   <Button
                     variant="outline"
                     size="sm"
-                    className="cursor-pointer"
                     aria-label="Edit title and description"
                     autoFocus={lastEdited === 'text'}
                     onClick={() => startEditing('text')}
@@ -212,7 +211,7 @@ function CardDetails({
                   <Button
                     variant="outline"
                     size="sm"
-                    className="mt-1 flex cursor-pointer"
+                    className="mt-1 flex"
                     autoFocus={lastEdited === 'place'}
                     onClick={() => startEditing('place')}
                   >
@@ -243,7 +242,7 @@ function CardDetails({
                   <Button
                     variant="outline"
                     size="sm"
-                    className="mt-1 flex cursor-pointer"
+                    className="mt-1 flex"
                     autoFocus={lastEdited === 'dueDate'}
                     onClick={() => startEditing('dueDate')}
                   >

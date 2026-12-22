@@ -10,6 +10,7 @@ import { VerifyEmailPage } from '@/features/auth/VerifyEmailPage'
 import { BoardPage } from '@/features/board-view/BoardPage'
 import { CardWindow } from '@/features/board-view/CardWindow'
 import { BoardsPage } from '@/features/boards/BoardsPage'
+import { AcceptInvitationPage } from '@/features/members/AcceptInvitationPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 
 export const router = createBrowserRouter([
@@ -22,8 +23,9 @@ export const router = createBrowserRouter([
       { path: '/sign-up', element: <SignUpPage /> },
     ],
   },
-  // The link in the email opens here, logged in or not.
+  // The links in the emails open here, logged in or not.
   { path: '/verify-email', element: <VerifyEmailPage /> },
+  { path: '/accept-invitation', element: <AcceptInvitationPage /> },
   {
     // Every page inside needs a logged-in user, and gets the header.
     element: <RequireAuth />,

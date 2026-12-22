@@ -41,7 +41,6 @@ export function BoardMenu({ board }: { board: Board }) {
             ref={menuButtonRef}
             variant="ghost"
             size="icon-sm"
-            className="cursor-pointer"
             aria-label="Board actions"
           >
             <MoreHorizontalIcon aria-hidden />

@@ -47,7 +47,7 @@ All are in `src/components/ui/`. Import them with the `@/` shortcut, e.g. `impor
 
 | Component | Variants and parts | Where it is used (planned) |
 |---|---|---|
-| `Button` | `default`, `outline`, `secondary`, `ghost`, `destructive`, `link`; sizes `default` (40px high), `xs`, `sm`, `lg`, `icon` | Everywhere |
+| `Button` | `default`, `outline`, `secondary`, `ghost`, `destructive`, `link`; sizes `default` (40px high), `xs`, `sm`, `lg`, `icon`. The mouse shows a hand over it, and over menu and dropdown items: this is set in the component, so do not add `cursor-pointer` again | Everywhere |
 | `Input`, `Textarea`, `Label` | Always pair a `Label` (with `htmlFor`) and a field | Forms, card modal |
 | `Select` | `SelectTrigger`, `SelectContent`, `SelectItem`, `SelectValue` | Settings (theme, time zone, date format, sort) and moving a card, through `OptionSelect` in `src/components/`; the role of a member or an invitation |
 | `Card` | `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter` | Log-in form, dashboard boards, settings sections |

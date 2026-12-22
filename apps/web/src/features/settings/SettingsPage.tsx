@@ -1,7 +1,5 @@
 // The Settings page: the Account card (email and verification, FR-AUTH-07, FR-AUTH-08), the
 // Profile card (display name) and the Preferences card (theme, time zone, ...).
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { LoadingPlaceholder } from '@/components/LoadingPlaceholder'
 import { Badge } from '@/components/ui/badge'
@@ -14,19 +12,12 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { sendVerificationEmail } from '@/features/auth/auth-api'
 import { authErrorMessage } from '@/features/auth/auth-errors'
-import {
-  CURRENT_USER_KEY,
-  useCurrentUser,
-} from '@/features/auth/useCurrentUser'
-import { ApiError } from '@/lib/api-client'
-import { notifyError, notifySuccess } from '@/lib/notify'
+import { useCurrentUser } from '@/features/auth/useCurrentUser'
+import { useSendVerificationEmail } from '@/features/auth/useSendVerificationEmail'
 
 import { PreferencesCard } from './PreferencesCard'
 import { ProfileCard } from './ProfileCard'
-
-const ALREADY_VERIFIED_CODE = 'already_verified'
 
 // The two lines (email and status) that the card shows once the user has loaded.
 function AccountSkeleton() {
@@ -39,23 +30,9 @@ function AccountSkeleton() {
 }
 
 export function SettingsPage() {
-  const queryClient = useQueryClient()
   const { data: user, error, isPending } = useCurrentUser()
 
-  const sendMutation = useMutation({
-    mutationFn: sendVerificationEmail,
-    onSuccess: () => notifySuccess('Email sent. Check your inbox.'),
-    onError: (sendError) => {
-      notifyError(authErrorMessage(sendError))
-      // Verified in another tab or browser: our copy of the user is out of date.
-      if (
-        sendError instanceof ApiError &&
-        sendError.code === ALREADY_VERIFIED_CODE
-      ) {
-        void queryClient.invalidateQueries({ queryKey: CURRENT_USER_KEY })
-      }
-    },
-  })
+  const sendMutation = useSendVerificationEmail()
 
   return (
     <main className="mx-auto w-full max-w-2xl space-y-6 px-6 py-10">

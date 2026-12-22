@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { endSession, startSession } from '@/lib/session-store'
 import { resetSession } from '@/test/session'
 
+import type { ReturnState } from './return-to'
 import { PublicOnly, RequireAuth } from './RouteGuards'
 
 beforeEach(() => {
@@ -13,9 +14,9 @@ beforeEach(() => {
 })
 
 // The same shape as router.tsx, with simple pages.
-function renderAt(path: string) {
+function renderAt(path: string, state?: ReturnState) {
   return render(
-    <MemoryRouter initialEntries={[path]}>
+    <MemoryRouter initialEntries={[{ pathname: path, state }]}>
       <Routes>
         <Route element={<PublicOnly />}>
           <Route path="/login" element={<p>Log in page</p>} />
@@ -24,6 +25,7 @@ function renderAt(path: string) {
         <Route element={<RequireAuth />}>
           <Route path="/boards" element={<p>Boards page</p>} />
         </Route>
+        <Route path="/accept-invitation" element={<p>Invitation page</p>} />
       </Routes>
     </MemoryRouter>,
   )
@@ -70,6 +72,14 @@ describe('PublicOnly', () => {
     renderAt('/login')
 
     expect(screen.getByText('Boards page')).toBeTruthy()
+  })
+
+  it('sends them back to the invitation they came from', () => {
+    startSession('token')
+
+    renderAt('/login', { returnTo: '/accept-invitation' })
+
+    expect(screen.getByText('Invitation page')).toBeTruthy()
   })
 
   it('shows "Loading..." instead of a flash of the log-in page', () => {
