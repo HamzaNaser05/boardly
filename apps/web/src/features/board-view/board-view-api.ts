@@ -84,3 +84,24 @@ export function updateCard(boardId: string, cardId: string, data: CardUpdate) {
     body: data,
   })
 }
+
+// Deletes the card (FR-CRD-07).
+export function deleteCard(boardId: string, cardId: string) {
+  return apiFetch<void>(`/boards/${boardId}/cards/${cardId}`, {
+    method: 'DELETE',
+  })
+}
+
+// Assigns a board member to the card, or removes them from it (FR-CRD-06). Doing the same one
+// twice changes nothing, and neither changes the card's version.
+export function setAssigned(
+  boardId: string,
+  cardId: string,
+  userId: string,
+  isAssigned: boolean,
+) {
+  return apiFetch<unknown>(
+    `/boards/${boardId}/cards/${cardId}/assignees/${userId}`,
+    { method: isAssigned ? 'PUT' : 'DELETE' },
+  )
+}
