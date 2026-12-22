@@ -215,7 +215,8 @@ async def assign_user(
     """
     card = await get_card(session, board_id, card_id)
     # The same answer for a user who does not exist, so nobody can use this to find accounts.
-    if not await is_board_member(session, user_id=user_id, board_id=board_id):
+    # keep=True: they cannot be removed from the board before the assignment is saved.
+    if not await is_board_member(session, user_id=user_id, board_id=board_id, keep=True):
         raise NotFoundError("This user is not a member of the board.")
 
     await card_assignees_repo.add_assignee(session, card_id=card.id, user_id=user_id)

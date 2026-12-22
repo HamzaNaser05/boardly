@@ -39,14 +39,24 @@ function card(id: string, title: string, version = 1): BoardCard {
 }
 
 // What the "API" has now. A test changes it, like another user would.
-let saved: { title: string; lists: string[]; cards: BoardCard[] }
+let saved: {
+  title: string
+  lists: string[]
+  cards: BoardCard[]
+  permissions: string[]
+}
 // The parts that were asked for, in order.
 let calls: string[]
 
 beforeEach(() => {
   resetSession()
   startSession('token-1')
-  saved = { title: 'Roadmap', lists: ['To do'], cards: [card('c1', 'First')] }
+  saved = {
+    title: 'Roadmap',
+    lists: ['To do'],
+    cards: [card('c1', 'First')],
+    permissions: ['board.view', 'board.delete', 'card.update'],
+  }
   calls = []
   const answer = (path: string, name: string, data: () => object) =>
     http.get(BOARD_URL + path, () => {
@@ -68,7 +78,7 @@ beforeEach(() => {
       owner_id: 'u1',
       title: saved.title,
       description: null,
-      permissions: ['board.view', 'board.delete', 'card.update'],
+      permissions: saved.permissions,
     })),
     answer('/lists', 'lists', () =>
       saved.lists.map((title, index) => ({
@@ -139,6 +149,8 @@ describe('a live board', () => {
     ['list.deleted', ['cards', 'lists']],
     ['board.updated', ['board']],
     ['member.added', ['board', 'cards', 'lists', 'members']],
+    ['member.role_changed', ['board', 'cards', 'lists', 'members']],
+    ['member.removed', ['board', 'cards', 'lists', 'members']],
   ])('loads only what changed after %s', async (event, parts) => {
     await openLiveBoard()
 
@@ -154,6 +166,21 @@ describe('a live board', () => {
     receive('card.updated')
 
     expect(await screen.findByText('Renamed by Sara')).toBeDefined()
+  })
+
+  it('hides what the user may not do any more when their role changes', async () => {
+    await openLiveBoard()
+    expect(screen.getByRole('button', { name: 'Board actions' })).toBeDefined()
+    saved.permissions = ['board.view']
+
+    receive('member.role_changed')
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Board actions' }),
+      ).toBeNull(),
+    )
+    expect(screen.getByText('First')).toBeDefined()
   })
 
   it('shows a lost connection, and catches up when it is back', async () => {

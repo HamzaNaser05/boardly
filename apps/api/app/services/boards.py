@@ -14,6 +14,7 @@ from app.core.builtin_groups import (
 from app.core.errors import NotFoundError
 from app.core.events import ActivityEvent
 from app.models.board import Board
+from app.models.permission_group import PermissionGroup
 from app.models.user import User
 from app.repositories import boards as boards_repo
 from app.repositories.permissions import assign_group, get_group_by_key
@@ -28,6 +29,16 @@ ROLE_BY_GROUP_KEY = {
     BOARD_EDITOR_GROUP_KEY: BoardRole.EDITOR,
     BOARD_VIEWER_GROUP_KEY: BoardRole.VIEWER,
 }
+GROUP_KEY_BY_ROLE = {role: group_key for group_key, role in ROLE_BY_GROUP_KEY.items()}
+
+
+async def get_role_group(session: AsyncSession, role: BoardRole) -> PermissionGroup:
+    """The built-in group that gives this role on a board."""
+    group = await get_group_by_key(session, GROUP_KEY_BY_ROLE[role])
+    if group is None:
+        # The seed runs when the API starts, so this should never happen.
+        raise RuntimeError(f"The built-in group for the role '{role}' is missing: run the seed.")
+    return group
 
 
 async def create_board(session: AsyncSession, redis: Redis, user: User, data: BoardCreate) -> Board:
@@ -37,11 +48,7 @@ async def create_board(session: AsyncSession, redis: Redis, user: User, data: Bo
     without an Owner. The Owner is stored twice (boards.owner_id and the assignment) and
     both are written here, so they agree (docs/data-model.md).
     """
-    owner_group = await get_group_by_key(session, BOARD_OWNER_GROUP_KEY)
-    if owner_group is None:
-        # The seed runs when the API starts, so this should never happen.
-        raise RuntimeError("The built-in 'board_owner' group is missing: run the seed.")
-
+    owner_group = await get_role_group(session, BoardRole.OWNER)
     board = await boards_repo.add_board(
         session,
         owner_id=user.id,

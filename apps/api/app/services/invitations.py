@@ -25,18 +25,16 @@ from app.core.tokens import INVITATION_LIFETIME, hash_link_token, new_link_token
 from app.models.invitation import InvitationStatus
 from app.models.user import User
 from app.repositories import invitations as invitations_repo
-from app.repositories.permissions import assign_group, get_group_by_key, is_board_member
+from app.repositories.permissions import assign_group, is_board_member
 from app.repositories.users import get_user_by_email
 from app.schemas.board import BoardRole
 from app.schemas.invitation import InvitationAccepted, InvitationCreate, InvitationRead
 from app.schemas.member import MemberRead
-from app.services.boards import ROLE_BY_GROUP_KEY, get_board
+from app.services.boards import ROLE_BY_GROUP_KEY, get_board, get_role_group
 from app.services.events import publish_event
 from app.services.permissions import clear_user_permissions, get_user_permissions
 
 logger = logging.getLogger(__name__)
-
-GROUP_KEY_BY_ROLE = {role: group_key for group_key, role in ROLE_BY_GROUP_KEY.items()}
 
 # The database rule that allows one pending invitation per board and email (FR-COL-06).
 ONE_PENDING_INDEX = "uq_invitations_board_id_email_pending"
@@ -89,10 +87,7 @@ async def send_invitation(
     if await invitations_repo.get_pending_invitation(session, board_id=board_id, email=data.email):
         raise ConflictError(ALREADY_INVITED_MESSAGE)
 
-    group = await get_group_by_key(session, GROUP_KEY_BY_ROLE[data.role])
-    if group is None:
-        # The seed runs when the API starts, so this should never happen.
-        raise RuntimeError("A built-in board group is missing: run the seed.")
+    group = await get_role_group(session, data.role)
 
     token = new_link_token()
     # Prepared before the row is added: after a rollback, `actor` and `board` cannot be read.

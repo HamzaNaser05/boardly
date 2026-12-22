@@ -132,15 +132,20 @@ async def has_system_group(
 
 
 async def is_board_member(
-    session: AsyncSession, *, user_id: uuid.UUID, board_id: uuid.UUID
+    session: AsyncSession, *, user_id: uuid.UUID, board_id: uuid.UUID, keep: bool = False
 ) -> bool:
-    """Does this user have a group on this board? A system group does not count."""
-    found = await session.scalar(
-        select(UserGroupAssignment.id).where(
-            UserGroupAssignment.user_id == user_id, UserGroupAssignment.board_id == board_id
-        )
+    """Does this user have a group on this board? A system group does not count.
+
+    keep=True makes sure the answer stays true until this transaction ends: a request that
+    removes the member waits. Other requests that only ask the same do not wait.
+    """
+    query = select(UserGroupAssignment.id).where(
+        UserGroupAssignment.user_id == user_id, UserGroupAssignment.board_id == board_id
     )
-    return found is not None
+    if keep:
+        # FOR KEY SHARE: the weakest lock. It only stops the row from being deleted.
+        query = query.with_for_update(read=True, key_share=True)
+    return await session.scalar(query) is not None
 
 
 async def get_permission_keys(

@@ -2,15 +2,12 @@
 
 import uuid
 from datetime import datetime
-from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
 from app.schemas.auth import LINK_TOKEN_MAX_LENGTH
 from app.schemas.board import BoardRole
-
-# The roles an invitation can offer. Owner is left out: nobody can be invited as Owner.
-InvitationRole = Literal[BoardRole.ADMIN, BoardRole.EDITOR, BoardRole.VIEWER]
+from app.schemas.member import AssignableRole
 
 
 class InvitationCreate(BaseModel):
@@ -19,7 +16,8 @@ class InvitationCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     email: EmailStr
-    role: InvitationRole
+    # Nobody can be invited as Owner.
+    role: AssignableRole
 
 
 class InvitationRead(BaseModel):
