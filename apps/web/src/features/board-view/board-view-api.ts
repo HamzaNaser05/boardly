@@ -12,6 +12,9 @@ type BoardUpdate = components['schemas']['BoardUpdate']
 type ListCreate = components['schemas']['ListCreate']
 type ListUpdate = components['schemas']['ListUpdate']
 type CardCreate = components['schemas']['CardCreate']
+type CardUpdate = components['schemas']['CardUpdate']
+// What an edit of a card changes. The version is sent next to it.
+export type CardChanges = Omit<CardUpdate, 'version'>
 
 export function getBoard(boardId: string, signal?: AbortSignal) {
   return apiFetch<Board>(`/boards/${boardId}`, { signal })
@@ -70,6 +73,14 @@ export function deleteList(boardId: string, listId: string) {
 export function createCard(boardId: string, listId: string, data: CardCreate) {
   return apiFetch<BoardCard>(`/boards/${boardId}/lists/${listId}/cards`, {
     method: 'POST',
+    body: data,
+  })
+}
+
+// Changes only the fields that are sent. 409 if the card is newer than `version` (FR-CRD-08).
+export function updateCard(boardId: string, cardId: string, data: CardUpdate) {
+  return apiFetch<BoardCard>(`/boards/${boardId}/cards/${cardId}`, {
+    method: 'PATCH',
     body: data,
   })
 }
