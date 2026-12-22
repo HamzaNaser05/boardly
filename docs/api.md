@@ -93,22 +93,27 @@ Every endpoint needs a valid access token (401 otherwise).
 - A member is a user who has a group on this board. A Super Admin or an Auditor can read the list, but is not in it unless they also have a group on the board.
 - Changing roles and removing members come later in M5.
 
-## Invitations (FR-COL-01 to FR-COL-04, FR-COL-06, FR-COL-07, FR-AUTH-10)
+## Invitations (FR-COL-01 to FR-COL-07, FR-AUTH-10)
 
-Every endpoint needs a valid access token (401 otherwise) and `member.manage` on the board (Owner, Admin, Super Admin). Offering the Admin role, or revoking an invitation that offers it, also needs `member.manage_admins` (Owner, Super Admin).
+Every endpoint needs a valid access token (401 otherwise). Sending, listing and revoking need `member.manage` on the board (Owner, Admin, Super Admin). Offering the Admin role, or revoking an invitation that offers it, also needs `member.manage_admins` (Owner, Super Admin).
 
 | Endpoint | What it does | Answers |
 |---|---|---|
 | `POST /api/v1/boards/{board_id}/invitations` | Body `{"email": "...", "role": "editor"}`. Role: `admin`, `editor` or `viewer`, never `owner`. Emails the person a single-use link, valid for 7 days. | 201 with the invitation. 403 `email_not_verified` if the sender has not verified their email. 403 `forbidden` without the permission. 404 `not_found` if the user cannot see the board, **and** if the board does not exist. 409 `conflict` if the person is already a member or already has a pending invitation (the message says which). 422 `validation_error`. 503 `email_unavailable` if the email cannot be sent: nothing is saved, so the user can try again at once. |
 | `GET /api/v1/boards/{board_id}/invitations` | The pending invitations, the newest first. Expired ones are included, with `is_expired: true`. | 200 with a list (empty if none). 403 `forbidden`, 404 `not_found` as above. |
 | `DELETE /api/v1/boards/{board_id}/invitations/{invitation_id}` | Revokes a pending invitation (also an expired one): its link stops working. | 204 with no body. 403 `forbidden`. 404 `not_found` as above, **and** if the invitation does not exist, belongs to another board, or was already accepted or revoked. |
+| `POST /api/v1/invitations/accept` | Body `{"token": "..."}`, the token from the link. The logged-in user joins the board with the offered role. | 200 with `board_id` and `role`. 400 `invalid_token` if the link is wrong, expired, revoked or already used (one answer for all). 403 `email_not_verified`. 403 `wrong_account` if the invitation was sent to another email address. 409 `conflict` if the user is already a member. 422 `validation_error`. |
 
 - Invitation answers have `id`, `email`, `role`, `invited_by_name` (`null` if that user was deleted), `sent_at`, `expires_at` and `is_expired`. They never have the token or the link: only the owner of the inbox gets it.
-- The link is `<FRONTEND_URL>/accept-invitation?token=<token>`. The database keeps only the SHA-256 hash of the token (NFR-SEC-10). Accepting comes in the next step of M5.
+- The link is `<FRONTEND_URL>/accept-invitation?token=<token>`. The database keeps only the SHA-256 hash of the token (NFR-SEC-10).
 - A verified email is checked before the permission, so an unverified user gets the same 403 for every board ID, real or not.
 - **Order of sending:** the row is added, the email is sent, and only then is the row committed. If the email fails, the row is undone. The cost is a database transaction that stays open while the mail server answers. In the rare case that the commit fails after the email was sent, the link in that email does not work.
 - Two invitations for the same person at the same moment: the database allows one pending invitation per board and email, so the second gets the same 409.
 - Inviting and revoking publish no live event. Board viewers get `member.added` when someone accepts.
+- **Accepting has no board ID in the URL and no permission key:** the user only has the token, and is not a member yet. The token together with a verified account that has the invited email is what lets them join. The email is checked because an invitation can be forwarded.
+- **A refused accept changes nothing,** so the link still works: a new user can sign up, verify, and open it again.
+- **Accepting twice, or accepting while someone revokes, at the same moment:** both lock the invitation row, so the second waits and then finds that it is not pending any more.
+- An invitation keeps working if the person who sent it leaves the board or loses their role. An Admin can still revoke it.
 - Not built yet: a limit on how many invitations a user can send (rate limits come in M6).
 
 ## Lists (FR-LST-01 to FR-LST-04, FR-BRD-05)
@@ -230,11 +235,12 @@ Every error response has the same shape:
 
 | Status | `code` | When |
 |---|---|---|
-| 400 | `invalid_token` | A link token (e.g. in a verification email) is wrong, expired or already used. |
+| 400 | `invalid_token` | A link token (in a verification email or an invitation) is wrong, expired, revoked or already used. |
 | 401 | `unauthorized` | Not logged in, or the token is invalid or expired. |
 | 401 | `invalid_credentials` | Log-in with a wrong email or password. Both cases get the same answer, so log-in cannot reveal which emails have accounts. |
 | 403 | `forbidden` | Logged in, but without the permission. |
 | 403 | `email_not_verified` | The user must verify their email address first, e.g. to send an invitation. |
+| 403 | `wrong_account` | The invitation was sent to another email address than this account's. |
 | 403 | `account_disabled` | The account was deactivated (log-in, or any request with a token). |
 | 404 | `not_found` | The thing does not exist, the URL does not exist, or the user may not know it exists (non-members of a board get 404, not 403). |
 | 405 | `method_not_allowed` | The URL exists, but not with this method. The `Allow` header lists the methods. |

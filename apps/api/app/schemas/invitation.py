@@ -4,8 +4,9 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
+from app.schemas.auth import LINK_TOKEN_MAX_LENGTH
 from app.schemas.board import BoardRole
 
 # The roles an invitation can offer. Owner is left out: nobody can be invited as Owner.
@@ -33,3 +34,18 @@ class InvitationRead(BaseModel):
     expires_at: datetime
     # True once expires_at has passed: the link does not work any more.
     is_expired: bool
+
+
+class InvitationAccept(BaseModel):
+    """Body of POST /invitations/accept: the token from the link in the email (FR-COL-05)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    token: str = Field(min_length=1, max_length=LINK_TOKEN_MAX_LENGTH)
+
+
+class InvitationAccepted(BaseModel):
+    """The board the user just joined, so the web app can open it."""
+
+    board_id: uuid.UUID
+    role: BoardRole

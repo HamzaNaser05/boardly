@@ -1,4 +1,4 @@
-"""Business rules for board invitations: send, list and revoke (FR-COL-01 to FR-COL-07)."""
+"""Business rules for board invitations: send, list, revoke, accept (FR-COL-01 to FR-COL-07)."""
 
 import logging
 import uuid
@@ -15,19 +15,24 @@ from app.core.errors import (
     ConflictError,
     EmailUnavailableError,
     ForbiddenError,
+    InvalidTokenError,
     NotFoundError,
+    WrongAccountError,
 )
+from app.core.events import ActivityEvent
 from app.core.permissions import PermissionKey
 from app.core.tokens import INVITATION_LIFETIME, hash_link_token, new_link_token
 from app.models.invitation import InvitationStatus
 from app.models.user import User
 from app.repositories import invitations as invitations_repo
-from app.repositories.permissions import get_group_by_key, is_board_member
+from app.repositories.permissions import assign_group, get_group_by_key, is_board_member
 from app.repositories.users import get_user_by_email
 from app.schemas.board import BoardRole
-from app.schemas.invitation import InvitationCreate, InvitationRead
+from app.schemas.invitation import InvitationAccepted, InvitationCreate, InvitationRead
+from app.schemas.member import MemberRead
 from app.services.boards import ROLE_BY_GROUP_KEY, get_board
-from app.services.permissions import get_user_permissions
+from app.services.events import publish_event
+from app.services.permissions import clear_user_permissions, get_user_permissions
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +41,9 @@ GROUP_KEY_BY_ROLE = {role: group_key for group_key, role in ROLE_BY_GROUP_KEY.it
 # The database rule that allows one pending invitation per board and email (FR-COL-06).
 ONE_PENDING_INDEX = "uq_invitations_board_id_email_pending"
 ALREADY_INVITED_MESSAGE = "This person already has a pending invitation to this board."
+
+# One message for every bad link (wrong, expired, revoked, used), so it does not say which.
+INVALID_LINK_MESSAGE = "This invitation is invalid or has expired. Please ask for a new one."
 
 
 async def _check_may_manage(
@@ -186,3 +194,56 @@ async def revoke_invitation(
     invitation.status = InvitationStatus.REVOKED
     invitation.responded_at = datetime.now(UTC)
     await session.commit()
+
+
+async def accept_invitation(
+    session: AsyncSession, redis: Redis, user: User, token: str
+) -> InvitationAccepted:
+    """Join the board with the link from the email (FR-COL-04, FR-COL-05).
+
+    There is no permission key to check: the user is not a member yet. What gives them the right
+    to join is the token together with a verified account that has the invited email (the router
+    has already checked "verified"). A refusal changes nothing, so the link still works after it.
+    """
+    found = await invitations_repo.get_pending_invitation_by_token_for_update(
+        session, hash_link_token(token)
+    )
+    now = datetime.now(UTC)
+    if found is None or found[0].expires_at <= now:
+        raise InvalidTokenError(INVALID_LINK_MESSAGE)
+    invitation, group_key = found
+
+    # An email can be forwarded, so the token alone is not enough. Upper/lower case does not
+    # matter, as in the database. The message does not say which email was invited.
+    if invitation.email.lower() != user.email.lower():
+        raise WrongAccountError(
+            "This invitation was sent to another email address. Log in with that account."
+        )
+    if await is_board_member(session, user_id=user.id, board_id=invitation.board_id):
+        raise ConflictError("You are already a member of this board.")
+
+    # One commit for both: nobody can join without using up the invitation.
+    await assign_group(
+        session,
+        user_id=user.id,
+        group_id=invitation.group_id,
+        board_id=invitation.board_id,
+        granted_by=invitation.invited_by,
+    )
+    invitation.status = InvitationStatus.ACCEPTED
+    invitation.accepted_by = user.id
+    invitation.responded_at = now
+    await session.commit()
+
+    # The user's groups changed, so forget what we saved about them (docs/permissions.md).
+    await clear_user_permissions(redis, user.id)
+    role = ROLE_BY_GROUP_KEY[group_key]
+    await publish_event(
+        redis,
+        ActivityEvent.MEMBER_ADDED,
+        board_id=invitation.board_id,
+        actor_id=user.id,
+        # The same as in the list of members: never the email.
+        payload={"member": MemberRead(id=user.id, display_name=user.display_name, role=role)},
+    )
+    return InvitationAccepted(board_id=invitation.board_id, role=role)

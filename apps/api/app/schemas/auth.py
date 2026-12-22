@@ -7,7 +7,7 @@ from pydantic import BaseModel, ConfigDict, EmailStr, Field
 from app.core.security import PASSWORD_MAX_LENGTH
 
 # Our tokens are about 43 characters. The limit only stops absurdly long input.
-VERIFICATION_TOKEN_MAX_LENGTH = 200
+LINK_TOKEN_MAX_LENGTH = 200
 
 
 class LoginRequest(BaseModel):
@@ -24,7 +24,7 @@ class VerifyEmailRequest(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    token: str = Field(min_length=1, max_length=VERIFICATION_TOKEN_MAX_LENGTH)
+    token: str = Field(min_length=1, max_length=LINK_TOKEN_MAX_LENGTH)
 
 
 class TokenRead(BaseModel):

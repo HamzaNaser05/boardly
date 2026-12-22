@@ -178,7 +178,7 @@ Each live message carries the event key, board ID, the user who made the change,
 | `comment.created` | A comment is added | comment |
 | `comment.updated` | A comment is edited | comment ID, body |
 | `comment.deleted` | A comment is deleted | comment ID |
-| `member.added` | Someone accepts an invitation | user, role |
+| `member.added` | Someone accepts an invitation | the member: user ID, name, role (never the email) |
 | `member.role_changed` | A member's role changes, including when ownership passes to them | user ID, new role |
 | `member.removed` | A member is removed or leaves | user ID |
 | `presence.joined` | A member opens the board (stretch) | user ID |

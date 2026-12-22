@@ -67,6 +67,10 @@ async def require_verified_user(user: CurrentUserDep) -> User:
     return user
 
 
+# Like CurrentUserDep, but only for users with a verified email.
+VerifiedUserDep = Annotated[User, Depends(require_verified_user)]
+
+
 def require_permission(key: PermissionKey) -> Callable[..., Awaitable[User]]:
     """For pages that are not about one board, like the admin pages.
 

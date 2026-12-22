@@ -6,7 +6,7 @@ Like every repository, these functions never commit: the service decides when.
 import uuid
 from datetime import datetime
 
-from sqlalchemy import select, update
+from sqlalchemy import ColumnElement, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.invitation import Invitation, InvitationStatus
@@ -97,20 +97,35 @@ async def get_pending_invitations(
 async def get_pending_invitation_for_update(
     session: AsyncSession, *, board_id: uuid.UUID, invitation_id: uuid.UUID
 ) -> tuple[Invitation, str] | None:
-    """A pending invitation of this board with the key of the group it offers, or None.
+    """A pending invitation of this board, locked, with the key of the group it offers."""
+    return await _lock_pending(
+        session, Invitation.id == invitation_id, Invitation.board_id == board_id
+    )
 
-    The invitation is locked until this transaction ends, so it cannot be accepted and revoked
-    at the same moment: the second request waits, and then it is not pending any more.
+
+async def get_pending_invitation_by_token_for_update(
+    session: AsyncSession, token_hash: str
+) -> tuple[Invitation, str] | None:
+    """The pending invitation with this token, locked, with the key of the group it offers.
+
+    It may have expired: the service checks that.
+    """
+    return await _lock_pending(session, Invitation.token_hash == token_hash)
+
+
+async def _lock_pending(
+    session: AsyncSession, *conditions: ColumnElement[bool]
+) -> tuple[Invitation, str] | None:
+    """Find one pending invitation and lock it until this transaction ends, or return None.
+
+    So it cannot be accepted twice, or accepted and revoked, at the same moment: the second
+    request waits, and then the invitation is not pending any more.
     """
     row = (
         await session.execute(
             select(Invitation, PermissionGroup.key)
             .join(PermissionGroup, PermissionGroup.id == Invitation.group_id)
-            .where(
-                Invitation.id == invitation_id,
-                Invitation.board_id == board_id,
-                Invitation.status == InvitationStatus.PENDING,
-            )
+            .where(Invitation.status == InvitationStatus.PENDING, *conditions)
             # Lock the invitation only, not the group: every invitation shares the groups.
             .with_for_update(of=Invitation)
         )
