@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Adding, renaming and deleting lists on the board page (FR-LST-01 to FR-LST-03).
-import { screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { MemoryRouter, Route, Routes } from 'react-router'
@@ -256,6 +256,21 @@ describe('adding a list', () => {
 })
 
 describe('renaming a list', () => {
+  it('does not drag the list while selecting text in the dialog', async () => {
+    fakeBoardApi({ permissions: EDITOR, titles: ['To do'] })
+    const user = userEvent.setup()
+    await renderBoard()
+
+    await chooseInMenu(user, 'To do', 'Rename')
+    const field = screen.getByLabelText('Title')
+    fireEvent.mouseDown(field, { button: 0, clientX: 0, clientY: 0 })
+    fireEvent.mouseMove(document, { clientX: 20, clientY: 0 })
+
+    // A drag would show a copy of the list, with a second heading.
+    expect(screen.getAllByText('To do', { selector: 'h2' })).toHaveLength(1)
+    fireEvent.mouseUp(document)
+  })
+
   it('starts with the old title and shows the new one', async () => {
     fakeBoardApi({ titles: ['To do', 'Done'] })
     const user = userEvent.setup()
