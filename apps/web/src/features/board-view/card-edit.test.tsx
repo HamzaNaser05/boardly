@@ -189,6 +189,7 @@ describe('editing the title and description', () => {
       await open.dialog.findByRole('heading', { name: 'Write docs' }),
     ).toBeTruthy()
     expect(open.dialog.getByText('New text')).toBeTruthy()
+    expect(await screen.findByText('Card saved.')).toBeTruthy()
     expect(document.activeElement).toBe(
       open.dialog.getByRole('button', { name: 'Edit title and description' }),
     )
@@ -365,12 +366,14 @@ describe('editing the due date', () => {
     })
     await save(open)
     expect(await open.dialog.findByText('Due 31/01/2999')).toBeTruthy()
+    expect(await screen.findByText('Due date saved.')).toBeTruthy()
 
     const change = open.dialog.getByRole('button', { name: 'Change due date' })
     expect(document.activeElement).toBe(change)
     await open.user.click(change)
     await open.user.click(open.dialog.getByRole('button', { name: 'Remove' }))
     expect(await open.dialog.findByText('No due date')).toBeTruthy()
+    expect(await screen.findByText('Due date removed.')).toBeTruthy()
 
     expect(api.sent).toEqual([
       { version: 1, due_date: '2999-01-31' },

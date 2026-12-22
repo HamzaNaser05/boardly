@@ -152,6 +152,7 @@ describe('adding a card', () => {
     await waitFor(() => expect(shownCards('Done')).toEqual(['Plan', 'Write']))
     const field = screen.getByLabelText<HTMLInputElement>('Card title')
     await waitFor(() => expect(field.value).toBe(''))
+    expect(await screen.findByText('Card added.')).toBeTruthy()
     await user.keyboard('  Test  {Enter}')
 
     await waitFor(() =>

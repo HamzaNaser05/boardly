@@ -121,6 +121,7 @@ describe('useMoveList', () => {
       expect(saved.map((item) => item.id).join('')).toBe('CAB'),
     )
     expect(shownLists()).toBe('CAB')
+    expect(await screen.findByText('List moved.')).toBeTruthy()
   })
 
   it.each([

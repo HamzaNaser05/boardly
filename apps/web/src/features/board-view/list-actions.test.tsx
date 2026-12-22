@@ -202,6 +202,7 @@ describe('adding a list', () => {
     await waitFor(() => expect(shownLists()).toEqual(['To do']))
     const field = screen.getByLabelText<HTMLInputElement>('List title')
     await waitFor(() => expect(field.value).toBe(''))
+    expect(await screen.findByText('List added.')).toBeTruthy()
     await user.keyboard('  Done  {Enter}')
 
     await waitFor(() => expect(shownLists()).toEqual(['To do', 'Done']))

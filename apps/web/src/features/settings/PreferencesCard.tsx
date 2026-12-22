@@ -6,6 +6,7 @@ import { useState } from 'react'
 
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { LoadingPlaceholder } from '@/components/LoadingPlaceholder'
+import { OptionSelect } from '@/components/OptionSelect'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -18,7 +19,6 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { authErrorMessage } from '@/features/auth/auth-errors'
 import { notifyError, notifySuccess } from '@/lib/notify'
 
-import { OptionSelect } from './OptionSelect'
 import { updateSettings } from './settings-api'
 import {
   DASHBOARD_SORT_OPTIONS,

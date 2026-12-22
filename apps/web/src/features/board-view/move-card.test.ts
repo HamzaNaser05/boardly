@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
 
 import type { BoardCard } from './board-view-api'
-import { currentPlace, isSamePlace, moveCard, placeOver } from './move-card'
+import {
+  currentPlace,
+  currentPosition,
+  isSamePlace,
+  lastPosition,
+  moveCard,
+  placeAt,
+  placeOver,
+} from './move-card'
 
 const NOW = '2026-12-20T09:00:00Z'
 
@@ -111,4 +119,33 @@ describe('currentPlace', () => {
     const dropped = placeOver(CARDS, b, 'todo', 'B')
     expect(isSamePlace(dropped, currentPlace(CARDS, b))).toBe(true)
   })
+})
+
+describe('placeAt', () => {
+  it.each([
+    ['A', 'todo', 1, 'ABC', 'XY'],
+    ['A', 'todo', 2, 'BAC', 'XY'],
+    ['A', 'todo', 3, 'BCA', 'XY'],
+    ['C', 'todo', 1, 'CAB', 'XY'],
+    ['B', 'done', 1, 'AC', 'BXY'],
+    ['B', 'done', 2, 'AC', 'XBY'],
+    ['B', 'done', 3, 'AC', 'XYB'],
+  ])('puts %s in "%s" at place %i', (id, listId, position, todo, done) => {
+    const moved = moveCard(CARDS, placeAt(CARDS, find(id), listId, position))
+
+    expect([idsIn(moved, 'todo'), idsIn(moved, 'done')]).toEqual([todo, done])
+  })
+
+  it('has only the first place in an empty list', () => {
+    expect(lastPosition(CARDS, find('B'), 'empty')).toBe(1)
+    expect(placeAt(CARDS, find('B'), 'empty', 1).afterCardId).toBeNull()
+  })
+})
+
+it('counts the places of a list from 1', () => {
+  expect(currentPosition(CARDS, find('A'))).toBe(1)
+  expect(currentPosition(CARDS, find('C'))).toBe(3)
+  // The card itself does not count twice in its own list.
+  expect(lastPosition(CARDS, find('A'), 'todo')).toBe(3)
+  expect(lastPosition(CARDS, find('A'), 'done')).toBe(3)
 })

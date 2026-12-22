@@ -2,6 +2,8 @@
 import { useQueryClient } from '@tanstack/react-query'
 import type { RefObject } from 'react'
 
+import { notifySuccess } from '@/lib/notify'
+
 import { AddForm } from './AddForm'
 import { createCard, type BoardList } from './board-view-api'
 import { boardKeys } from './useBoardView'
@@ -27,6 +29,7 @@ export function AddCard({
         await queryClient.invalidateQueries({
           queryKey: boardKeys.cards(list.board_id),
         })
+        notifySuccess('Card added.')
       }}
       itemCount={cardCount}
       scrollToRef={lastCardRef}

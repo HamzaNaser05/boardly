@@ -47,7 +47,6 @@ import {
   type CardMove,
 } from './move-card'
 import { placeOverList } from './move-list'
-import { useMoveCard } from './useMoveCard'
 import { useMoveList } from './useMoveList'
 
 // A drag starts only after the mouse has moved this many pixels, so a click
@@ -86,19 +85,18 @@ function isList(item: Pick<Over | Active, 'id' | 'data'>) {
 export function BoardLists({
   board,
   lists: savedLists,
-  cards: savedCards,
+  cards: movedCards,
+  onMoveCard,
   dateSettings,
 }: {
   board: Board
   lists: BoardList[]
+  // With the moves that are not saved yet (see useMoveCard.ts).
   cards: BoardCard[]
+  onMoveCard: (move: CardMove) => void
   dateSettings: DateSettings
 }) {
   const { lists, move: saveList } = useMoveList(board.id, savedLists)
-  const { cards: movedCards, move: saveCard } = useMoveCard(
-    board.id,
-    savedCards,
-  )
   // The ID of the card or the list that is being dragged.
   const [draggedId, setDraggedId] = useState<string | null>(null)
   // Set when the dragged card is over another list: it is shown there before it is dropped.
@@ -153,7 +151,7 @@ export function BoardLists({
     if (!cardBefore) return
     const place = placeOver(cards, card, listIdOf(over), cardIdOf(over))
     if (isSamePlace(place, currentPlace(movedCards, cardBefore))) return
-    saveCard(place)
+    onMoveCard(place)
   }
 
   return (

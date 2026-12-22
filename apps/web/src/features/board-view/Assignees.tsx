@@ -11,6 +11,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { authErrorMessage } from '@/features/auth/auth-errors'
+import { notifySuccess } from '@/lib/notify'
 
 import { setAssigned, type BoardCard, type Member } from './board-view-api'
 import { boardKeys } from './useBoardView'
@@ -31,10 +32,15 @@ export function Assignees({
   const assignMutation = useMutation({
     mutationFn: (change: { userId: string; isAssigned: boolean }) =>
       setAssigned(card.board_id, card.id, change.userId, change.isAssigned),
-    onSuccess: () =>
-      queryClient.invalidateQueries({
+    onSuccess: async (_, { userId, isAssigned }) => {
+      await queryClient.invalidateQueries({
         queryKey: boardKeys.cards(card.board_id),
-      }),
+      })
+      const name = members.find((member) => member.id === userId)?.display_name
+      notifySuccess(
+        isAssigned ? `Assigned to ${name}.` : `No longer assigned to ${name}.`,
+      )
+    },
   })
 
   const assignedIds = card.assignees.map((user) => user.id)

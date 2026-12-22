@@ -8,7 +8,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 
 import { ApiError } from '@/lib/api-client'
-import { notifyError } from '@/lib/notify'
+import { notifyError, notifySuccess } from '@/lib/notify'
 
 import { saveCardMove, type BoardCard } from './board-view-api'
 import { moveCard, type CardMove } from './move-card'
@@ -59,6 +59,7 @@ export function useMoveCard(boardId: string, savedCards: BoardCard[]) {
       )
       await queryClient.invalidateQueries({ queryKey: cardsKey })
       forget(move)
+      notifySuccess('Card moved.')
     },
     onError: async (error, move) => {
       forget(move)
@@ -71,6 +72,10 @@ export function useMoveCard(boardId: string, savedCards: BoardCard[]) {
   return {
     // The cards as the user should see them.
     cards: unsavedMoves.reduce(moveCard, savedCards),
+    // True until the move is saved. The card gets a new version then, so it must not be edited
+    // before that.
+    isMoving: (cardId: string) =>
+      unsavedMoves.some((move) => move.cardId === cardId),
     move: (move: CardMove) => {
       setUnsavedMoves((moves) => [...moves, move])
       mutation.mutate(move)

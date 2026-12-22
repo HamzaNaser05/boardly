@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { authErrorMessage } from '@/features/auth/auth-errors'
 import { formatDay } from '@/lib/dates'
+import { notifySuccess } from '@/lib/notify'
 
 import type { BoardCard } from './board-view-api'
 import type { DateSettings } from './DueDate'
@@ -23,7 +24,15 @@ export function EditDueDateForm({
   dateSettings: DateSettings
   onClose: () => void
 }) {
-  const { save, isSaving, hasConflict, error } = useCardEdit(card, onClose)
+  const { save, isSaving, hasConflict, error } = useCardEdit(
+    card,
+    (changes) => {
+      onClose()
+      notifySuccess(
+        changes.due_date === null ? 'Due date removed.' : 'Due date saved.',
+      )
+    },
+  )
   // The browser's date field gives and takes "2027-01-15", the same as the API.
   const [day, setDay] = useState(card.due_date ?? '')
 

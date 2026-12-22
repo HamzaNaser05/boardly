@@ -186,6 +186,10 @@ describe('assigning people', () => {
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
     expect(cardWindow().getByText('Hamza Naser')).toBeTruthy()
     expect(cardWindow().queryByText('Sara Ali')).toBeNull()
+    expect(await screen.findByText('Assigned to Hamza Naser.')).toBeTruthy()
+    expect(
+      await screen.findByText('No longer assigned to Sara Ali.'),
+    ).toBeTruthy()
   })
 
   it('shows an error from the API', async () => {
