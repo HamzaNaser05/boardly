@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { delay, http, HttpResponse } from 'msw'
 import { MemoryRouter, Route, Routes } from 'react-router'
@@ -10,7 +10,12 @@ import { renderWithQuery } from '@/test/render'
 import { server, startFakeApi } from '@/test/server'
 import { resetSession } from '@/test/session'
 
-import type { BoardCard, BoardList, Member } from './board-view-api'
+import type {
+  BoardCard,
+  BoardList,
+  Member,
+  PermissionKey,
+} from './board-view-api'
 import { BoardPage } from './BoardPage'
 
 startFakeApi()
@@ -51,10 +56,13 @@ function fakeBoardApi({
   lists = [],
   cards = [],
   members = [member('Hamza Naser')],
+  // A Viewer: the list actions have their own tests (list-actions.test.tsx).
+  permissions = ['board.view'],
 }: {
   lists?: BoardList[]
   cards?: BoardCard[]
   members?: Member[]
+  permissions?: PermissionKey[]
 } = {}) {
   server.use(
     http.get('/api/v1/users/me/settings', () =>
@@ -71,8 +79,7 @@ function fakeBoardApi({
         owner_id: crypto.randomUUID(),
         title: 'Roadmap',
         description: 'Plans for the year',
-        // A Viewer: the list actions have their own tests (list-actions.test.tsx).
-        permissions: ['board.view'],
+        permissions,
         created_at: NOW,
         updated_at: NOW,
       }),
@@ -153,6 +160,30 @@ describe('BoardPage', () => {
       ['Done', 'Plan'],
     ])
   })
+
+  // jsdom has no layout, so a drop cannot be tested here. But a drag can start: then a copy of
+  // the card follows the pointer, so its title is on the page twice.
+  it.each([
+    ['cannot be dragged by a Viewer', ['board.view'], 1],
+    ['can be dragged with card.update', ['board.view', 'card.update'], 2],
+  ] satisfies [string, PermissionKey[], number][])(
+    'a card %s',
+    async (_, permissions, copies) => {
+      fakeBoardApi({
+        lists: [list('todo', 'To do')],
+        cards: [card('todo', 'Write')],
+        permissions,
+      })
+      renderBoard()
+
+      const link = await screen.findByRole('link', { name: 'Write' })
+      fireEvent.mouseDown(link, { button: 0, clientX: 0, clientY: 0 })
+      fireEvent.mouseMove(document, { clientX: 0, clientY: 20 })
+
+      expect(await screen.findAllByText('Write')).toHaveLength(copies)
+      fireEvent.mouseUp(document)
+    },
+  )
 
   it('shows the due date in my format, and marks an overdue card', async () => {
     fakeBoardApi({

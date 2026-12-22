@@ -13,6 +13,7 @@ type ListCreate = components['schemas']['ListCreate']
 type ListUpdate = components['schemas']['ListUpdate']
 type CardCreate = components['schemas']['CardCreate']
 type CardUpdate = components['schemas']['CardUpdate']
+type CardMoveBody = components['schemas']['CardMove']
 // What an edit of a card changes. The version is sent next to it.
 export type CardChanges = Omit<CardUpdate, 'version'>
 
@@ -81,6 +82,19 @@ export function createCard(boardId: string, listId: string, data: CardCreate) {
 export function updateCard(boardId: string, cardId: string, data: CardUpdate) {
   return apiFetch<BoardCard>(`/boards/${boardId}/cards/${cardId}`, {
     method: 'PATCH',
+    body: data,
+  })
+}
+
+// Moves the card in its list or to another list of the board (FR-RT-01). 409 if the card is newer
+// than `version`, or if the card to go after is no longer in that list.
+export function saveCardMove(
+  boardId: string,
+  cardId: string,
+  data: CardMoveBody,
+) {
+  return apiFetch<BoardCard>(`/boards/${boardId}/cards/${cardId}/move`, {
+    method: 'POST',
     body: data,
   })
 }

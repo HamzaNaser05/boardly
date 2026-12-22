@@ -1,6 +1,6 @@
 // One board: its lists side by side, with their cards. The board can be edited
 // and deleted here, and its lists added, renamed and deleted. Cards can be added, and
-// opened, edited and deleted in the card window.
+// dragged to another place, and opened, edited and deleted in the card window.
 import { ArrowLeftIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, Outlet, useParams } from 'react-router'
@@ -15,13 +15,12 @@ import { authErrorMessage } from '@/features/auth/auth-errors'
 import { useSettings } from '@/features/settings/useSettings'
 import { ApiError } from '@/lib/api-client'
 
-import { AddList } from './AddList'
+import { BoardLists } from './BoardLists'
 import { BoardMenu } from './BoardMenu'
 import type { Board, Member, PermissionKey } from './board-view-api'
 import type { CardWindowContext } from './CardWindow'
 import type { DateSettings } from './DueDate'
-import { groupCardsByList } from './group-cards'
-import { ListColumn } from './ListColumn'
+import { LIST_WIDTH } from './list-width'
 import { useBoardView } from './useBoardView'
 
 const HTTP_NOT_FOUND = 404
@@ -36,8 +35,6 @@ const DEFAULT_DATE_SETTINGS: DateSettings = {
   date_format: 'DD/MM/YYYY',
   time_zone: 'UTC',
 }
-
-const LIST_WIDTH = 'w-72 shrink-0'
 
 export function BoardPage() {
   // The route is /boards/:boardId, so it is always there.
@@ -69,7 +66,6 @@ export function BoardPage() {
     return <BoardSkeleton />
   }
 
-  const cardsByList = groupCardsByList(cards)
   const dateSettings = settings.data ?? DEFAULT_DATE_SETTINGS
   // Only decides which buttons are shown. The API checks every request again.
   const can = (key: PermissionKey) => board.permissions.includes(key)
@@ -86,30 +82,12 @@ export function BoardPage() {
         </div>
       )}
       {(lists.length > 0 || can('list.create')) && (
-        // "relative" keeps the hidden screen reader texts of the columns inside this scroll
-        // area. Without it they make the whole page scroll sideways.
-        <ul
-          aria-label="Lists"
-          className="relative flex min-h-0 grow gap-4 overflow-x-auto px-6 pb-6"
-        >
-          {lists.map((list) => (
-            <li key={list.id} className={`flex flex-col ${LIST_WIDTH}`}>
-              <ListColumn
-                list={list}
-                cards={cardsByList.get(list.id) ?? []}
-                dateSettings={dateSettings}
-                canRename={can('list.update')}
-                canDelete={can('list.delete')}
-                canAddCard={can('card.create')}
-              />
-            </li>
-          ))}
-          {can('list.create') && (
-            <li className={LIST_WIDTH}>
-              <AddList boardId={board.id} listCount={lists.length} />
-            </li>
-          )}
-        </ul>
+        <BoardLists
+          board={board}
+          lists={lists}
+          cards={cards}
+          dateSettings={dateSettings}
+        />
       )}
       {/* The card window appears here when the address is that of a card (see router.tsx). */}
       <Outlet
