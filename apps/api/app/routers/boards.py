@@ -61,19 +61,23 @@ async def read_board(
 
 @router.patch("/{board_id}")
 async def update_board(
-    board_id: uuid.UUID, data: BoardUpdate, _: CanUpdateBoard, session: SessionDep
+    board_id: uuid.UUID,
+    data: BoardUpdate,
+    actor: CanUpdateBoard,
+    session: SessionDep,
+    redis: RedisDep,
 ) -> BoardRead:
     """Edit the title and/or description. Admin, Owner or Super Admin (FR-BRD-03)."""
-    board = await boards_service.update_board(session, board_id, data)
+    board = await boards_service.update_board(session, redis, actor, board_id, data)
     return BoardRead.model_validate(board)
 
 
 @router.delete("/{board_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_board(
-    board_id: uuid.UUID, _: CanDeleteBoard, session: SessionDep, redis: RedisDep
+    board_id: uuid.UUID, actor: CanDeleteBoard, session: SessionDep, redis: RedisDep
 ) -> None:
     """Delete the board. Only the Owner or a Super Admin (FR-BRD-04).
 
     The "are you sure?" step is in the web app. The API only deletes.
     """
-    await boards_service.delete_board(session, redis, board_id)
+    await boards_service.delete_board(session, redis, actor, board_id)

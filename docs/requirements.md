@@ -165,15 +165,15 @@ Each live message carries the event key, board ID, the user who made the change,
 
 | Event key | Sent when | Main payload fields |
 | --- | --- | --- |
-| `board.updated` | Title or description changes | changed fields |
-| `board.deleted` | The Owner or a Super Admin deletes the board | board ID |
+| `board.updated` | Title or description changes | changes |
+| `board.deleted` | The Owner or a Super Admin deletes the board | none (every message has the board ID) |
 | `list.created` | A list is added | list |
 | `list.updated` | A list is renamed | list ID, title |
-| `list.moved` | A list is reordered | list ID, position |
+| `list.moved` | A list is reordered | list ID, the list it goes after (null = first) |
 | `list.deleted` | A list is deleted | list ID |
 | `card.created` | A card is added | card |
-| `card.updated` | Title, description, due date or assignees change | card ID, changed fields, version |
-| `card.moved` | A card is dragged or moved | card ID, from list, to list, position, version |
+| `card.updated` | Title, description, due date or assignees change | card ID, version, changes |
+| `card.moved` | A card is dragged or moved | card ID, from list, to list, the card it goes after (null = first), version |
 | `card.deleted` | A card is deleted | card ID |
 | `comment.created` | A comment is added | comment |
 | `comment.updated` | A comment is edited | comment ID, body |

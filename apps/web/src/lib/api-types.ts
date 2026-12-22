@@ -742,8 +742,8 @@ export interface components {
          * ListRead
          * @description A list as the API returns it.
          *
-         *     The position is not sent: the lists already come in order. It will be added when the
-         *     live events need it (M4).
+         *     The position is not sent: the lists already come in order, and a live event says which
+         *     list the moved one goes after.
          */
         ListRead: {
             /**

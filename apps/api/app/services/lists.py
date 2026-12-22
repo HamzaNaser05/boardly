@@ -2,18 +2,24 @@
 
 import uuid
 
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import NotFoundError
+from app.core.events import ActivityEvent
 from app.core.positions import place_after, position_after
 from app.models.list import List
+from app.models.user import User
 from app.repositories import boards as boards_repo
 from app.repositories import lists as lists_repo
-from app.schemas.list import ListCreate, ListMove, ListUpdate
+from app.schemas.list import ListCreate, ListMove, ListRead, ListUpdate
 from app.services.boards import get_board
+from app.services.events import publish_event
 
 
-async def create_list(session: AsyncSession, board_id: uuid.UUID, data: ListCreate) -> List:
+async def create_list(
+    session: AsyncSession, redis: Redis, actor: User, board_id: uuid.UUID, data: ListCreate
+) -> List:
     """Add a list at the end of the board (FR-LST-01).
 
     The server chooses the position: a client never does. The permission check has already
@@ -29,6 +35,13 @@ async def create_list(session: AsyncSession, board_id: uuid.UUID, data: ListCrea
         session, board_id=board_id, title=data.title, position=position
     )
     await session.commit()
+    await publish_event(
+        redis,
+        ActivityEvent.LIST_CREATED,
+        board_id=board_id,
+        actor_id=actor.id,
+        payload={"list": ListRead.model_validate(list_)},
+    )
     return list_
 
 
@@ -54,19 +67,36 @@ async def get_list(
 
 
 async def rename_list(
-    session: AsyncSession, board_id: uuid.UUID, list_id: uuid.UUID, data: ListUpdate
+    session: AsyncSession,
+    redis: Redis,
+    actor: User,
+    board_id: uuid.UUID,
+    list_id: uuid.UUID,
+    data: ListUpdate,
 ) -> List:
     """Change the title of a list (FR-LST-02)."""
     list_ = await get_list(session, board_id, list_id)
     list_.title = data.title
     await session.commit()
+    await publish_event(
+        redis,
+        ActivityEvent.LIST_UPDATED,
+        board_id=board_id,
+        actor_id=actor.id,
+        payload={"list_id": list_id, "title": data.title},
+    )
     # updated_at was changed by the database, so read the list again before returning it.
     await session.refresh(list_)
     return list_
 
 
 async def move_list(
-    session: AsyncSession, board_id: uuid.UUID, list_id: uuid.UUID, data: ListMove
+    session: AsyncSession,
+    redis: Redis,
+    actor: User,
+    board_id: uuid.UUID,
+    list_id: uuid.UUID,
+    data: ListMove,
 ) -> List:
     """Put a list right after another list of the board, or first (FR-LST-04)."""
     # Lock the board first. Without this, two moves at the same moment could read the same
@@ -82,12 +112,21 @@ async def move_list(
 
     list_.position = placement.position
     await session.commit()
+    await publish_event(
+        redis,
+        ActivityEvent.LIST_MOVED,
+        board_id=board_id,
+        actor_id=actor.id,
+        payload={"list_id": list_id, "after_list_id": data.after_list_id},
+    )
     # updated_at was changed by the database, so read the list again before returning it.
     await session.refresh(list_)
     return list_
 
 
-async def delete_list(session: AsyncSession, board_id: uuid.UUID, list_id: uuid.UUID) -> None:
+async def delete_list(
+    session: AsyncSession, redis: Redis, actor: User, board_id: uuid.UUID, list_id: uuid.UUID
+) -> None:
     """Delete a list (FR-LST-03).
 
     Its cards are deleted by the database (ON DELETE CASCADE on cards).
@@ -95,3 +134,10 @@ async def delete_list(session: AsyncSession, board_id: uuid.UUID, list_id: uuid.
     list_ = await get_list(session, board_id, list_id)
     await lists_repo.delete_list(session, list_)
     await session.commit()
+    await publish_event(
+        redis,
+        ActivityEvent.LIST_DELETED,
+        board_id=board_id,
+        actor_id=actor.id,
+        payload={"list_id": list_id},
+    )

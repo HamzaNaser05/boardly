@@ -22,6 +22,7 @@ from app.core.builtin_groups import (
     USER_GROUP_KEY,
 )
 from app.core.database import get_session_factory
+from app.core.redis import get_redis
 from app.models.board import Board
 from app.models.list import List
 from app.models.user import User
@@ -298,5 +299,10 @@ async def test_a_move_waits_while_another_move_holds_the_board(saved_board: Save
         await other.execute(text("SET LOCAL lock_timeout = '100ms'"))
         with pytest.raises(DBAPIError, match="lock timeout"):
             await lists_service.move_list(
-                other, saved_board.board_id, saved_board.list_id, ListMove(after_list_id=None)
+                other,
+                get_redis(),
+                User(id=uuid.uuid4()),
+                saved_board.board_id,
+                saved_board.list_id,
+                ListMove(after_list_id=None),
             )

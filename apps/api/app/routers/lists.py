@@ -11,6 +11,7 @@ from fastapi import APIRouter, Depends, status
 from app.core.database import SessionDep
 from app.core.dependencies import require_board_permission
 from app.core.permissions import PermissionKey
+from app.core.redis import RedisDep
 from app.models.user import User
 from app.schemas.list import ListCreate, ListMove, ListRead, ListUpdate
 from app.services import lists as lists_service
@@ -26,10 +27,14 @@ CanDeleteList = Annotated[User, Depends(require_board_permission(PermissionKey.L
 
 @router.post("", status_code=status.HTTP_201_CREATED)
 async def create_list(
-    board_id: uuid.UUID, data: ListCreate, _: CanCreateList, session: SessionDep
+    board_id: uuid.UUID,
+    data: ListCreate,
+    actor: CanCreateList,
+    session: SessionDep,
+    redis: RedisDep,
 ) -> ListRead:
     """Add a list at the end of the board. Editor, Admin, Owner or Super Admin (FR-LST-01)."""
-    list_ = await lists_service.create_list(session, board_id, data)
+    list_ = await lists_service.create_list(session, redis, actor, board_id, data)
     return ListRead.model_validate(list_)
 
 
@@ -45,11 +50,12 @@ async def rename_list(
     board_id: uuid.UUID,
     list_id: uuid.UUID,
     data: ListUpdate,
-    _: CanUpdateList,
+    actor: CanUpdateList,
     session: SessionDep,
+    redis: RedisDep,
 ) -> ListRead:
     """Rename a list. Editor, Admin, Owner or Super Admin (FR-LST-02)."""
-    list_ = await lists_service.rename_list(session, board_id, list_id, data)
+    list_ = await lists_service.rename_list(session, redis, actor, board_id, list_id, data)
     return ListRead.model_validate(list_)
 
 
@@ -58,23 +64,28 @@ async def move_list(
     board_id: uuid.UUID,
     list_id: uuid.UUID,
     data: ListMove,
-    _: CanUpdateList,
+    actor: CanUpdateList,
     session: SessionDep,
+    redis: RedisDep,
 ) -> ListRead:
     """Reorder the lists. Editor, Admin, Owner or Super Admin (FR-LST-04).
 
     409 if the list to go after is no longer on the board.
     """
-    list_ = await lists_service.move_list(session, board_id, list_id, data)
+    list_ = await lists_service.move_list(session, redis, actor, board_id, list_id, data)
     return ListRead.model_validate(list_)
 
 
 @router.delete("/{list_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_list(
-    board_id: uuid.UUID, list_id: uuid.UUID, _: CanDeleteList, session: SessionDep
+    board_id: uuid.UUID,
+    list_id: uuid.UUID,
+    actor: CanDeleteList,
+    session: SessionDep,
+    redis: RedisDep,
 ) -> None:
     """Delete a list. Admin, Owner or Super Admin (FR-LST-03).
 
     The "are you sure?" step is in the web app. The API deletes at once.
     """
-    await lists_service.delete_list(session, board_id, list_id)
+    await lists_service.delete_list(session, redis, actor, board_id, list_id)

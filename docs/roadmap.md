@@ -82,7 +82,7 @@ The numbers are the squash-merged PRs on `main`.
 8. ✅ Tag `v0.4.0` on the commit that merges this checklist.
 
 Left for later on purpose, and what M4 and later must remember:
-- Reordering lists by drag-and-drop (FR-LST-04) is part of M4. List and card answers do not include `position` yet: it is added when the live events need it.
+- Reordering lists by drag-and-drop (FR-LST-04) is part of M4. List and card answers do not include `position`: the live events say what the moved item goes after instead.
 - No board change publishes a live event yet. M4 adds the events to the existing board, list and card services too, not only to the new move endpoints.
 - "Last activity" on the dashboard is the board's `updated_at` for now: it changes when the title or description is edited, not when a list or card changes.
 - The board page makes four calls (board, lists, cards, members). NFR-PERF-04 asks for one call, served from Redis when cached: planned with the caching in M6.
