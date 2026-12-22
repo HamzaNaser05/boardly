@@ -7,6 +7,7 @@ from app.models.base import Base
 from app.models.board import Board
 from app.models.card import Card
 from app.models.card_assignee import CardAssignee
+from app.models.invitation import Invitation, InvitationStatus
 from app.models.list import List
 from app.models.permission import Permission
 from app.models.permission_group import PermissionGroup, PermissionGroupPermission
@@ -19,6 +20,8 @@ __all__ = [
     "Board",
     "Card",
     "CardAssignee",
+    "Invitation",
+    "InvitationStatus",
     "List",
     "Permission",
     "PermissionGroup",
