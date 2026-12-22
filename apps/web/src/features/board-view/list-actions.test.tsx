@@ -13,7 +13,7 @@ import { resetSession } from '@/test/session'
 
 import type { PermissionKey } from './board-view-api'
 import { BoardPage } from './BoardPage'
-import { LIST_TITLE_MAX_LENGTH } from './list-schemas'
+import { TITLE_MAX_LENGTH } from './title-schema'
 
 startFakeApi()
 
@@ -217,11 +217,9 @@ describe('adding a list', () => {
     expect(await screen.findByText('Enter a title.')).toBeTruthy()
 
     await user.click(screen.getByLabelText('List title'))
-    await user.paste('x'.repeat(LIST_TITLE_MAX_LENGTH + 1))
+    await user.paste('x'.repeat(TITLE_MAX_LENGTH + 1))
     expect(
-      await screen.findByText(
-        `Use at most ${LIST_TITLE_MAX_LENGTH} characters.`,
-      ),
+      await screen.findByText(`Use at most ${TITLE_MAX_LENGTH} characters.`),
     ).toBeTruthy()
   })
 

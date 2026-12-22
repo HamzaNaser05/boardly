@@ -1,8 +1,9 @@
 // One board: its lists side by side, with their cards. The board can be edited
-// and deleted here, and its lists added, renamed and deleted. The cards are read only for now.
+// and deleted here, and its lists added, renamed and deleted. Cards can be added, and
+// opened in the card window.
 import { ArrowLeftIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, Outlet, useParams } from 'react-router'
 
 import { LoadingPlaceholder } from '@/components/LoadingPlaceholder'
 import { UserAvatar } from '@/components/UserAvatar'
@@ -17,7 +18,8 @@ import { ApiError } from '@/lib/api-client'
 import { AddList } from './AddList'
 import { BoardMenu } from './BoardMenu'
 import type { Board, Member, PermissionKey } from './board-view-api'
-import type { DateSettings } from './CardTile'
+import type { CardWindowContext } from './CardWindow'
+import type { DateSettings } from './DueDate'
 import { groupCardsByList } from './group-cards'
 import { ListColumn } from './ListColumn'
 import { useBoardView } from './useBoardView'
@@ -68,6 +70,7 @@ export function BoardPage() {
   }
 
   const cardsByList = groupCardsByList(cards)
+  const dateSettings = settings.data ?? DEFAULT_DATE_SETTINGS
   // Only decides which buttons are shown. The API checks every request again.
   const can = (key: PermissionKey) => board.permissions.includes(key)
 
@@ -94,9 +97,10 @@ export function BoardPage() {
               <ListColumn
                 list={list}
                 cards={cardsByList.get(list.id) ?? []}
-                dateSettings={settings.data ?? DEFAULT_DATE_SETTINGS}
+                dateSettings={dateSettings}
                 canRename={can('list.update')}
                 canDelete={can('list.delete')}
+                canAddCard={can('card.create')}
               />
             </li>
           ))}
@@ -107,6 +111,10 @@ export function BoardPage() {
           )}
         </ul>
       )}
+      {/* The card window appears here when the address is that of a card (see router.tsx). */}
+      <Outlet
+        context={{ lists, cards, dateSettings } satisfies CardWindowContext}
+      />
     </BoardFrame>
   )
 }

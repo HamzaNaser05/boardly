@@ -1,4 +1,4 @@
-// The calls that load and change one board and its lists. Each page uses these, never fetch directly.
+// The calls that load and change one board, its lists and its cards. Each page uses these, never fetch directly.
 import { apiFetch } from '@/lib/api-client'
 import type { components } from '@/lib/api-types'
 
@@ -11,6 +11,7 @@ export type Member = components['schemas']['MemberRead']
 type BoardUpdate = components['schemas']['BoardUpdate']
 type ListCreate = components['schemas']['ListCreate']
 type ListUpdate = components['schemas']['ListUpdate']
+type CardCreate = components['schemas']['CardCreate']
 
 export function getBoard(boardId: string, signal?: AbortSignal) {
   return apiFetch<Board>(`/boards/${boardId}`, { signal })
@@ -62,5 +63,13 @@ export function renameList(boardId: string, listId: string, data: ListUpdate) {
 export function deleteList(boardId: string, listId: string) {
   return apiFetch<void>(`/boards/${boardId}/lists/${listId}`, {
     method: 'DELETE',
+  })
+}
+
+// The API puts the new card at the end of the list (FR-CRD-01).
+export function createCard(boardId: string, listId: string, data: CardCreate) {
+  return apiFetch<BoardCard>(`/boards/${boardId}/lists/${listId}/cards`, {
+    method: 'POST',
+    body: data,
   })
 }
