@@ -4,7 +4,6 @@ import type { components } from '@/lib/api-types'
 
 // A board on the dashboard, with the logged-in user's role on it.
 export type BoardListItem = components['schemas']['BoardListItem']
-export type BoardRole = components['schemas']['BoardRole']
 type Board = components['schemas']['BoardRead']
 type BoardCreate = components['schemas']['BoardCreate']
 

@@ -19,3 +19,10 @@ export function notifyInfo(message: string) {
 export function notifyError(message: string) {
   toast.error(message, { id: message, duration: Infinity, closeButton: true })
 }
+
+// Sonner, the toast library, puts this attribute on every toast.
+export function isInToast(target: EventTarget | null) {
+  return (
+    target instanceof Element && target.closest('[data-sonner-toast]') !== null
+  )
+}

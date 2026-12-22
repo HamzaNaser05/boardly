@@ -1,7 +1,6 @@
 // What is inside the "Delete board?" dialog (FR-BRD-04). The API deletes at once, so this is
 // the "are you sure?" step.
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from 'react-router'
+import { useMutation } from '@tanstack/react-query'
 
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -13,25 +12,20 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { authErrorMessage } from '@/features/auth/auth-errors'
-import { MY_BOARDS_KEY } from '@/features/boards/useMyBoards'
 import { notifySuccess } from '@/lib/notify'
 
 import { deleteBoard, type Board } from './board-view-api'
-import { boardKeys, deleteBoardKey } from './useBoardView'
+import { leavePageKey } from './useBoardView'
+import { useLeavePage } from './useLeavePage'
 
 export function DeleteBoardContent({ board }: { board: Board }) {
-  const queryClient = useQueryClient()
-  const navigate = useNavigate()
+  const leavePage = useLeavePage(board.id)
 
   const deleteMutation = useMutation({
-    mutationKey: deleteBoardKey(board.id),
+    mutationKey: leavePageKey(board.id),
     mutationFn: () => deleteBoard(board.id),
     onSuccess: async () => {
-      void queryClient.invalidateQueries({ queryKey: MY_BOARDS_KEY })
-      // Leave the page first, then forget the board. The other way round, the open page
-      // would ask the API for a board that is gone.
-      await navigate('/boards')
-      queryClient.removeQueries({ queryKey: boardKeys.all(board.id) })
+      await leavePage()
       notifySuccess('Board deleted.')
     },
   })

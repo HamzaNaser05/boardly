@@ -1,0 +1,32 @@
+// The calls that change who is on a board. Reading the members is in board-view-api.ts, because
+// the board page needs them too.
+import type { Member } from '@/features/board-view/board-view-api'
+import { apiFetch } from '@/lib/api-client'
+import type { components } from '@/lib/api-types'
+
+// Every role except Owner: a board only gets a new Owner automatically (FR-BRD-06).
+export type AssignableRole = components['schemas']['MemberUpdate']['role']
+
+// FR-COL-08.
+export function changeRole(
+  boardId: string,
+  userId: string,
+  role: AssignableRole,
+) {
+  return apiFetch<Member>(`/boards/${boardId}/members/${userId}`, {
+    method: 'PATCH',
+    body: { role },
+  })
+}
+
+// Also unassigns them from every card of the board (FR-COL-09).
+export function removeMember(boardId: string, userId: string) {
+  return apiFetch<void>(`/boards/${boardId}/members/${userId}`, {
+    method: 'DELETE',
+  })
+}
+
+// The logged-in user leaves the board (FR-COL-10).
+export function leaveBoard(boardId: string) {
+  return apiFetch<void>(`/boards/${boardId}/members/me`, { method: 'DELETE' })
+}

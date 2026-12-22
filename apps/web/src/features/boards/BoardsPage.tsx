@@ -16,19 +16,12 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { authErrorMessage } from '@/features/auth/auth-errors'
 import { useSettings } from '@/features/settings/useSettings'
+import { ROLE_LABELS } from '@/lib/role-labels'
 
-import type { BoardListItem, BoardRole } from './boards-api'
+import type { BoardListItem } from './boards-api'
 import { CreateBoardDialog } from './CreateBoardDialog'
 import { sortBoards } from './sort-boards'
 import { useMyBoards } from './useMyBoards'
-
-// Typed as Record: a new role in the API is a TypeScript error here until it has a label.
-const ROLE_LABELS: Record<BoardRole, string> = {
-  owner: 'Owner',
-  admin: 'Admin',
-  editor: 'Editor',
-  viewer: 'Viewer',
-}
 
 const SKELETON_CARDS = 3
 

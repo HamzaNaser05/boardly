@@ -6,7 +6,7 @@ import { useQueryClient, type QueryKey } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 
-import { boardKeys, deleteBoardKey } from '@/features/board-view/useBoardView'
+import { boardKeys, leavePageKey } from '@/features/board-view/useBoardView'
 import { notifyInfo } from '@/lib/notify'
 
 import { connectToBoard, type BoardEvent } from './live-connection'
@@ -30,7 +30,8 @@ function partsToReload({ event, board_id }: BoardEvent): QueryKey[] {
     case 'board.updated':
       return [boardKeys.board(board_id)]
     default:
-      // Events that come in later milestones. Loading everything is always right.
+      // The members changed, or an event from a later milestone. A new role changes the board's
+      // permissions too, and a removed member is gone from the cards, so load everything.
       return [boardKeys.all(board_id)]
   }
 }
@@ -50,8 +51,8 @@ export function useLiveBoard(boardId: string, isLoaded: boolean): LiveState {
 
     const leave = async (message: string) => {
       disconnect()
-      // This page deleted the board itself: DeleteBoardContent.tsx does the rest.
-      const mutationKey = deleteBoardKey(boardId)
+      // The user deleted or left the board on this page: useLeavePage.ts does the rest.
+      const mutationKey = leavePageKey(boardId)
       if (queryClient.isMutating({ mutationKey }) > 0) return
       // Leave the page first, then forget the board, so the page does not ask for it again.
       await navigate('/boards', { replace: true })
