@@ -83,7 +83,8 @@ export function VerifyEmailPage() {
                 Your account is verified
               </CardTitle>
               <CardDescription>
-                Thank you. You can now invite people to your boards.
+                Thank you. You can now invite people to your boards and accept
+                invitations.
               </CardDescription>
             </CardHeader>
             <CardContent>

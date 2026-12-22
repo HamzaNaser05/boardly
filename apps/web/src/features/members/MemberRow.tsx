@@ -143,7 +143,7 @@ export function MemberRow({
         <Button
           variant="ghost"
           size="icon-sm"
-          className="shrink-0 cursor-pointer"
+          className="shrink-0"
           aria-label={`Remove ${name}`}
           title="Remove from board"
           onClick={() => setQuestion('remove')}

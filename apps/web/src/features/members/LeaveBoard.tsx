@@ -27,7 +27,7 @@ export function LeaveBoard({ board }: { board: Board }) {
   return (
     <Dialog onOpenChange={() => leaveMutation.reset()}>
       <DialogTrigger asChild>
-        <Button variant="outline" className="cursor-pointer">
+        <Button variant="outline">
           <LogOutIcon aria-hidden />
           Leave board
         </Button>

@@ -6,6 +6,8 @@ import { Link } from 'react-router'
 import { BrandMark } from '@/components/BrandMark'
 import { cn } from '@/lib/utils'
 
+import { useReturnTo, type ReturnState } from './return-to'
+
 const TABS = [
   { to: '/login', label: 'Log in' },
   { to: '/sign-up', label: 'Sign up' },
@@ -23,6 +25,9 @@ export function AuthLayout({
   subtitle: string
   children: ReactNode
 }) {
+  // Passed on when the user changes tabs, so `returnTo` is not lost (return-to.ts).
+  const state: ReturnState = { returnTo: useReturnTo() }
+
   return (
     <div className="flex min-h-screen">
       <section className="hidden flex-1 flex-col gap-12 bg-primary p-14 text-primary-foreground md:flex">
@@ -48,6 +53,7 @@ export function AuthLayout({
               <Link
                 key={tab.to}
                 to={tab.to}
+                state={state}
                 aria-current={tab.to === active ? 'page' : undefined}
                 className={cn(
                   'rounded-md px-4 py-2 text-sm font-semibold text-muted-foreground hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none',

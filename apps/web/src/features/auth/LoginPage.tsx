@@ -12,10 +12,12 @@ import { authErrorMessage } from './auth-errors'
 import { logInSchema, type LogInValues } from './auth-schemas'
 import { AuthLayout } from './AuthLayout'
 import { FormField } from './FormField'
+import { useReturnTo, type ReturnState } from './return-to'
 import { CURRENT_USER_KEY } from './useCurrentUser'
 
 export function LoginPage() {
   const navigate = useNavigate()
+  const returnTo = useReturnTo()
   const queryClient = useQueryClient()
 
   const {
@@ -31,7 +33,8 @@ export function LoginPage() {
       startSession(token.access_token)
       // Forget any "not logged in" answer from before, so the next page asks again.
       await queryClient.invalidateQueries({ queryKey: CURRENT_USER_KEY })
-      await navigate('/boards')
+      // "replace": PublicOnly goes there too, and the Back button should not show it twice.
+      await navigate(returnTo, { replace: true })
     },
   })
 
@@ -81,7 +84,11 @@ export function LoginPage() {
       </form>
       <p className="mt-5 text-sm text-muted-foreground">
         New to Boardly?{' '}
-        <Link to="/sign-up" className="font-semibold underline">
+        <Link
+          to="/sign-up"
+          state={{ returnTo } satisfies ReturnState}
+          className="font-semibold underline"
+        >
           Create an account
         </Link>
       </p>

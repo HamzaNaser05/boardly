@@ -33,7 +33,6 @@ export function CardMenu({
             ref={menuButtonRef}
             variant="ghost"
             size="icon-sm"
-            className="cursor-pointer"
             aria-label="Card actions"
           >
             <MoreHorizontalIcon aria-hidden />

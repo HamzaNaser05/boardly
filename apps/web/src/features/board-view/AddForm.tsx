@@ -44,10 +44,7 @@ export function AddForm(props: AddFormProps) {
     return (
       <Button
         variant={props.buttonVariant}
-        className={cn(
-          'w-full cursor-pointer justify-start',
-          props.buttonClassName,
-        )}
+        className={cn('w-full justify-start', props.buttonClassName)}
         autoFocus={wasClosed}
         onClick={() => setIsOpen(true)}
       >

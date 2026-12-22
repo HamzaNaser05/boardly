@@ -35,7 +35,7 @@ export function ShareDialog({
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button size="sm" className="cursor-pointer">
+        <Button size="sm">
           <UserPlusIcon aria-hidden />
           Share
         </Button>
