@@ -49,7 +49,7 @@ All are in `src/components/ui/`. Import them with the `@/` shortcut, e.g. `impor
 |---|---|---|
 | `Button` | `default`, `outline`, `secondary`, `ghost`, `destructive`, `link`; sizes `default` (40px high), `xs`, `sm`, `lg`, `icon` | Everywhere |
 | `Input`, `Textarea`, `Label` | Always pair a `Label` (with `htmlFor`) and a field | Forms, card modal |
-| `Select` | `SelectTrigger`, `SelectContent`, `SelectItem`, `SelectValue` | Settings (theme, time zone, date format, sort) and moving a card, through `OptionSelect` in `src/components/`; the role of a member |
+| `Select` | `SelectTrigger`, `SelectContent`, `SelectItem`, `SelectValue` | Settings (theme, time zone, date format, sort) and moving a card, through `OptionSelect` in `src/components/`; the role of a member or an invitation |
 | `Card` | `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter` | Log-in form, dashboard boards, settings sections |
 | `Badge` | `default` (soft blue), `solid`, `warning`, `secondary`, `destructive`, `outline` | Roles (Owner, Admin, Editor, Viewer), due dates, "Not verified" |
 | `Avatar` | `AvatarFallback` with the initials. For a user, use `UserAvatar` (`src/components/`): it adds the initials and the full name as the label | Members, presence (see the rule below) |

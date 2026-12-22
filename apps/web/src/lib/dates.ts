@@ -9,19 +9,19 @@ export function formatDay(day: string, format: Settings['date_format']) {
   return format.replace('YYYY', year).replace('MM', month).replace('DD', date)
 }
 
-// Today's date in a time zone, as "2027-01-15". `now` can be given by the tests.
-export function todayIn(timeZone: string, now = new Date()): string {
+// The day of a moment in a time zone, as "2027-01-15". Without a moment: today.
+export function dayIn(timeZone: string, moment = new Date()): string {
   // The Swedish way of writing a date is exactly year-month-day.
   return new Intl.DateTimeFormat('sv-SE', {
     timeZone,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-  }).format(now)
+  }).format(moment)
 }
 
 // Overdue starts the day after the due date, in the user's time zone (FR-CRD-05).
 // Dates written as year-month-day sort correctly as plain text, so "<" is enough.
 export function isOverdue(dueDate: string, timeZone: string, now?: Date) {
-  return dueDate < todayIn(timeZone, now)
+  return dueDate < dayIn(timeZone, now)
 }

@@ -1,5 +1,6 @@
 // The circles with the members in the board header, and the window they open: who is on the
-// board, their roles, and removing or leaving (FR-COL-08 to FR-COL-10).
+// board, their roles, and removing or leaving (FR-COL-08 to FR-COL-10). Inviting people is in
+// ShareDialog.tsx.
 import { useState } from 'react'
 
 import { UserAvatar } from '@/components/UserAvatar'
@@ -17,6 +18,7 @@ import {
 import { authErrorMessage } from '@/features/auth/auth-errors'
 import { useCurrentUser } from '@/features/auth/useCurrentUser'
 import type { Board, Member } from '@/features/board-view/board-view-api'
+import { focusDialogItself } from '@/lib/focus-dialog'
 import { isInToast } from '@/lib/notify'
 
 import { LeaveBoard } from './LeaveBoard'
@@ -41,6 +43,9 @@ export function MembersDialog({
         <MemberAvatars members={members} />
       </DialogTrigger>
       <DialogContent
+        // Never taller than the screen: then the part under the title scrolls.
+        className="flex max-h-[85vh] flex-col sm:max-w-lg"
+        onOpenAutoFocus={focusDialogItself}
         // Closing a toast is also a click outside, and must not close the window.
         onInteractOutside={(event) => {
           if (isInToast(event.target)) event.preventDefault()
@@ -72,27 +77,30 @@ function MembersContent({
           The people who can open this board.
         </DialogDescription>
       </DialogHeader>
-      {error && (
-        <Alert variant="destructive">
-          <AlertDescription>{authErrorMessage(error)}</AlertDescription>
-        </Alert>
-      )}
       {/* The negative margin and the padding leave room for the focus rings, which the
-            scrolling area would cut off. */}
-      <ul className="-mx-2 max-h-[50vh] space-y-3 overflow-y-auto p-2">
-        {user &&
-          members.map((member) => (
-            <MemberRow
-              key={member.id}
-              member={member}
-              board={board}
-              actions={actionsFor(member, members, board, user.id)}
-              isCurrentUser={member.id === user.id}
-              isAlone={members.length === 1}
-              onError={setError}
-            />
-          ))}
-      </ul>
+          scrolling area would cut off. */}
+      {user && (
+        <div className="-mx-2 min-h-0 space-y-6 overflow-y-auto p-2">
+          {error && (
+            <Alert variant="destructive">
+              <AlertDescription>{authErrorMessage(error)}</AlertDescription>
+            </Alert>
+          )}
+          <ul aria-label="Members" className="space-y-3">
+            {members.map((member) => (
+              <MemberRow
+                key={member.id}
+                member={member}
+                board={board}
+                actions={actionsFor(member, members, board, user.id)}
+                isCurrentUser={member.id === user.id}
+                isAlone={members.length === 1}
+                onError={setError}
+              />
+            ))}
+          </ul>
+        </div>
+      )}
       {user && canLeave(members, user.id) && (
         <DialogFooter>
           <LeaveBoard board={board} />

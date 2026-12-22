@@ -59,7 +59,7 @@ A visitor who is not signed in can only see the sign-up, log-in and email verifi
 
 ## Functional requirements
 
-There are 69 functional requirements across 9 areas. 54 are Must: the capstone spec, the mentor review of 11 December 2026, and the rules needed to make them safe. The other 15 are Should or Could. Where a requirement names an Admin, the Owner can do it too. Where it names an Editor, Admins and the Owner can too. A Super Admin can do anything on any board.
+There are 70 functional requirements across 9 areas. 54 are Must: the capstone spec, the mentor review of 11 December 2026, and the rules needed to make them safe. The other 16 are Should or Could. Where a requirement names an Admin, the Owner can do it too. Where it names an Editor, Admins and the Owner can too. A Super Admin can do anything on any board.
 
 ### Authentication and account
 
@@ -112,6 +112,7 @@ There are 69 functional requirements across 9 areas. 54 are Must: the capstone s
 | FR-COL-08 | Admins can change roles and remove members, within the limits of the board groups table. | Must |
 | FR-COL-09 | A removed member loses access immediately, is unassigned from all cards on that board, and is disconnected from its live updates. | Must |
 | FR-COL-10 | A member can leave a board, except the Owner. | Should |
+| FR-COL-11 | When inviting, the user can pick a person by name. Only people who already share a board with them are suggested, and their email is never shown. | Could |
 
 ### Lists
 
