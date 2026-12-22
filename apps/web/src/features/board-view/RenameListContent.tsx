@@ -17,7 +17,7 @@ import { FormField } from '@/features/auth/FormField'
 import { notifySuccess } from '@/lib/notify'
 
 import { renameList, type BoardList } from './board-view-api'
-import { listSchema, type ListValues } from './list-schemas'
+import { titleSchema, type TitleValues } from './title-schema'
 import { boardKeys } from './useBoardView'
 
 export function RenameListContent({
@@ -33,13 +33,13 @@ export function RenameListContent({
     register,
     handleSubmit,
     formState: { errors },
-  } = useForm<ListValues>({
-    resolver: zodResolver(listSchema),
+  } = useForm<TitleValues>({
+    resolver: zodResolver(titleSchema),
     defaultValues: { title: list.title },
   })
 
   const renameMutation = useMutation({
-    mutationFn: (values: ListValues) =>
+    mutationFn: (values: TitleValues) =>
       renameList(list.board_id, list.id, values),
     onSuccess: async () => {
       await queryClient.invalidateQueries({

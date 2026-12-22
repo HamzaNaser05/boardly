@@ -8,6 +8,7 @@ import { PublicOnly, RequireAuth } from '@/features/auth/RouteGuards'
 import { SignUpPage } from '@/features/auth/SignUpPage'
 import { VerifyEmailPage } from '@/features/auth/VerifyEmailPage'
 import { BoardPage } from '@/features/board-view/BoardPage'
+import { CardWindow } from '@/features/board-view/CardWindow'
 import { BoardsPage } from '@/features/boards/BoardsPage'
 import { SettingsPage } from '@/features/settings/SettingsPage'
 
@@ -31,7 +32,12 @@ export const router = createBrowserRouter([
         element: <AppLayout />,
         children: [
           { path: '/boards', element: <BoardsPage /> },
-          { path: '/boards/:boardId', element: <BoardPage /> },
+          {
+            path: '/boards/:boardId',
+            element: <BoardPage />,
+            // Opens on top of the board, which stays on the page behind it.
+            children: [{ path: 'cards/:cardId', element: <CardWindow /> }],
+          },
           { path: '/settings', element: <SettingsPage /> },
         ],
       },
