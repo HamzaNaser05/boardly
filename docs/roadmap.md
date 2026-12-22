@@ -1,6 +1,6 @@
 # Roadmap
 
-Current milestone: **M5 — Collaboration**. M0 to M4 are done (tags `v0.1.0` to `v0.5.0`).
+Current milestone: **M6 — Comments, admin, caching**. M0 to M5 are done (tags `v0.1.0` to `v0.6.0`).
 
 Everything runs locally with Docker Compose. AWS deployment is not planned yet; it comes later, when Hamza asks (ADR 0011).
 
@@ -11,7 +11,7 @@ Everything runs locally with Docker Compose. AWS deployment is not planned yet; 
 | M2 Permissions | Permission tables, seed of permissions and built-in groups (incl. Auditor), Super Admin seed command, permission dependency, permission tests. Tag `v0.3.0`. | Done |
 | M3 Boards, lists, cards | CRUD, dashboard, board view, card modal, version check on cards. Tag `v0.4.0`. | Done |
 | M4 Drag-and-drop + live sync | Fractional positions, move endpoint, optimistic UI, WebSockets, Redis pub/sub, activity events enum. Tag `v0.5.0`. | Done |
-| M5 Collaboration | Invitations by email (Mailpit by default, Gmail when configured), accept flow for verified users, member management, ownership transfer (FR-BRD-06), all member events live. | Planned |
+| M5 Collaboration | Invitations by email (Mailpit by default, Gmail when configured), accept flow for verified users, member management, ownership transfer (FR-BRD-06), all member events live. Tag `v0.6.0`. | Done |
 | M6 Comments, admin, caching | Comments, admin pages for groups and users, activity log + admin activity page, Redis caching and rate limits. | Planned |
 | M7 Release (local) | E2E tests, 2 API containers in Docker Compose, docs pass, demo rehearsal. Tag `v1.0.0`. | Planned |
 | Later: invite by name | Suggest people who already share a board with the user, without showing their email (FR-COL-11). There is no search over all accounts, on purpose: any user could look up who has an account. The pending invitations must show the name instead of the email, which needs a small data model change. After M7, if time allows. | Planned |
@@ -107,3 +107,23 @@ Left for later on purpose, and what M5 and later must remember:
 - The events are only sent live, not saved. The `activity_log` table comes in M6.
 - Live updates worked between two API processes on one computer. The official check with 2 API containers and 2 browsers is in M7 (NFR-RT-02).
 - Not planned in a milestone (both "Could"): dragging with the keyboard (FR-RT-11; the "Move" action works with the keyboard) and showing who is viewing the board (FR-RT-12).
+
+## M5 checklist (done)
+
+The numbers are the squash-merged PRs on `main`.
+
+1. ✅ Invitations table and its migration (#67), then the endpoints to send, list and revoke invitations, with a real email (#68), FR-COL-01 to FR-COL-04, FR-COL-06, FR-COL-07, FR-AUTH-10.
+2. ✅ Endpoint to accept an invitation, only with a verified account that has the invited email (#69), FR-COL-04, FR-COL-05, FR-AUTH-10.
+3. ✅ Endpoints to change roles, remove members and leave a board. A removed member is unassigned from the cards and disconnected at once (#70), FR-COL-08 to FR-COL-10, FR-RT-07.
+4. ✅ When a Super Admin removes or demotes the Owner, the board passes to another member, or is deleted if nobody is left (#71), FR-BRD-06.
+5. ✅ Members window: roles, removing and leaving, with buttons that change live with the user's role (#72), FR-COL-08 to FR-COL-10, FR-RT-07.
+6. ✅ "Share" window: invite by email, and revoke or send again the pending invitations (#73), FR-COL-01, FR-COL-02, FR-COL-06, FR-COL-07.
+7. ✅ Page that the invitation link opens: log in or sign up, verify, accept (#74), FR-COL-05, FR-AUTH-10. The same PR shows the hand cursor on every button and menu item.
+8. ✅ Tag `v0.6.0` on the commit that merges this checklist.
+
+Left for later on purpose, and what M6 and later must remember:
+- Deleting an account (M6 admin pages) must pass on every board that the user owns: call `transfer_ownership` in `app/services/members.py` for each one, in the same transaction, and delete the board if it returns nobody (FR-BRD-06).
+- There is no limit on how many invitations a user can send. It comes with the rate limits in M6.
+- Sending and revoking an invitation publish no live event, because nothing on the board changes. Another Admin sees it the next time the list is loaded.
+- After a log-in, only the invitation page brings people back. A link to a board or a card still leads to the dashboard. `return-to.ts` can be reused if this should change.
+- Inviting someone by name (FR-COL-11, "Could") is planned after M7, if time allows.
