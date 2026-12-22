@@ -67,6 +67,12 @@ class EmailNotVerifiedError(ForbiddenError):
     code = "email_not_verified"
 
 
+class WrongAccountError(ForbiddenError):
+    """The invitation was sent to another email address than this account's (FR-COL-05)."""
+
+    code = "wrong_account"
+
+
 class NotFoundError(AppError):
     """The thing does not exist, or the user may not know it exists."""
 

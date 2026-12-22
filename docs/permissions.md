@@ -25,6 +25,8 @@ Steps 3–5 are one FastAPI dependency (in `apps/api/app/core/dependencies.py`).
 
 Both return the logged-in user. Where the permission set comes from is described in "The permission cache" below.
 
+One endpoint on a board has no permission key: accepting an invitation. The user is not a member yet, so the token from the email and a matching verified account decide instead (FR-COL-05).
+
 Extra rules that depend on the target user stay in the service layer:
 - Only a Super Admin can remove or demote the Owner. Board members cannot.
 - Only the Owner or a Super Admin can add, demote or remove Admins.

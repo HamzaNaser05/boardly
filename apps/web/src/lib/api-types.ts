@@ -532,6 +532,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/invitations/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept Invitation
+         * @description Join a board with the token from the invitation email (FR-COL-05).
+         *
+         *     No permission key: the user is not a member yet, and the token is what lets them in. 400 if
+         *     the link does not work (any more). 403 if the account is not verified, or if its email is
+         *     not the invited one. 409 if the user is already a member.
+         */
+        post: operations["accept_invitation_api_v1_invitations_accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -770,6 +794,26 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * InvitationAccept
+         * @description Body of POST /invitations/accept: the token from the link in the email (FR-COL-05).
+         */
+        InvitationAccept: {
+            /** Token */
+            token: string;
+        };
+        /**
+         * InvitationAccepted
+         * @description The board the user just joined, so the web app can open it.
+         */
+        InvitationAccepted: {
+            /**
+             * Board Id
+             * Format: uuid
+             */
+            board_id: string;
+            role: components["schemas"]["BoardRole"];
         };
         /**
          * InvitationCreate
@@ -2093,6 +2137,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_invitation_api_v1_invitations_accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitationAccept"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationAccepted"];
+                };
             };
             /** @description Validation Error */
             422: {
