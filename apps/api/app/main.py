@@ -15,7 +15,7 @@ from app.core.errors import register_error_handlers
 from app.core.logging_config import setup_logging
 from app.core.middleware import request_context_middleware
 from app.core.redis import get_redis
-from app.routers import auth, boards, cards, health, lists, users
+from app.routers import auth, boards, cards, health, lists, members, users
 from app.services.permission_seed import seed_and_commit
 
 setup_logging()
@@ -50,3 +50,4 @@ app.include_router(users.router, prefix=API_V1_PREFIX)
 app.include_router(boards.router, prefix=API_V1_PREFIX)
 app.include_router(lists.router, prefix=API_V1_PREFIX)
 app.include_router(cards.router, prefix=API_V1_PREFIX)
+app.include_router(members.router, prefix=API_V1_PREFIX)
