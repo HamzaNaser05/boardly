@@ -49,7 +49,7 @@ All are in `src/components/ui/`. Import them with the `@/` shortcut, e.g. `impor
 |---|---|---|
 | `Button` | `default`, `outline`, `secondary`, `ghost`, `destructive`, `link`; sizes `default` (40px high), `xs`, `sm`, `lg`, `icon` | Everywhere |
 | `Input`, `Textarea`, `Label` | Always pair a `Label` (with `htmlFor`) and a field | Forms, card modal |
-| `Select` | `SelectTrigger`, `SelectContent`, `SelectItem`, `SelectValue` | Settings (theme, time zone, date format, sort), through `OptionSelect` in `src/features/settings/` |
+| `Select` | `SelectTrigger`, `SelectContent`, `SelectItem`, `SelectValue` | Settings (theme, time zone, date format, sort) and moving a card, through `OptionSelect` in `src/components/` |
 | `Card` | `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter` | Log-in form, dashboard boards, settings sections |
 | `Badge` | `default` (soft blue), `solid`, `warning`, `secondary`, `destructive`, `outline` | Roles (Owner, Admin, Editor, Viewer), due dates, "Not verified" |
 | `Avatar` | `AvatarFallback` with the initials. For a user, use `UserAvatar` (`src/components/`): it adds the initials and the full name as the label | Members, presence (see the rule below) |
@@ -81,8 +81,9 @@ Parts we may need later: tooltip.
 ## Messages after an action
 
 - **Toast** (`notifySuccess`, `notifyError` in `src/lib/notify.ts`) for the result of something the user did: "Name saved.", "Settings saved.", "Email sent. Check your inbox.", or a server error such as "Please wait a minute before asking for another email."
-  - A success toast goes away by itself.
+  - A success toast goes away by itself. Every change made on a board shows one: "Card moved.", "Due date saved.", "Assigned to Sara Ali."
   - An error toast stays until the user closes it (it has a close button). The message is also its id, so the same error shown twice replaces itself and does not pile up.
+  - A toast can be closed while a dialog is open. A click on it does not close the card window.
 - **Under the field** for a rule the user must fix in a form ("Enter your name."). It stays visible while they fix it, and the field points to it (`aria-describedby`).
 - **In the page** (an `Alert`) for things that are part of the page: a failed load, or an error inside a form that has no field to point at (log-in, sign-up) or inside a dialog (log out).
 - The toast colors follow the app's theme: `AppToaster` passes the user's theme to the `Toaster`. In tests, `renderWithQuery` already includes a `Toaster`, and the test setup clears toasts after each test.

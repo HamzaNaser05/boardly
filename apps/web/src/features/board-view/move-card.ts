@@ -47,7 +47,7 @@ export function placeOver(
   overCardId: string | null,
 ): CardMove {
   const ids = cardIdsOf(cards, listId)
-  const others = ids.filter((id) => id !== card.id)
+  const others = otherCardIds(cards, card, listId)
   // The place of the other card, counted with the moving card still in the list. So moving
   // down puts it after that card, and moving up puts it before.
   const index = overCardId === null ? 0 : ids.indexOf(overCardId)
@@ -58,10 +58,51 @@ export function placeOver(
   }
 }
 
+// The first place in a list is 1, as the user sees it in the card window.
+const FIRST_POSITION = 1
+
+// The place of a card in its own list: 1, 2, 3...
+export function currentPosition(cards: BoardCard[], card: BoardCard): number {
+  return cardIdsOf(cards, card.list_id).indexOf(card.id) + FIRST_POSITION
+}
+
+// The last place the card can take in the list `listId`: after all the other cards there.
+export function lastPosition(
+  cards: BoardCard[],
+  card: BoardCard,
+  listId: string,
+): number {
+  return otherCardIds(cards, card, listId).length + FIRST_POSITION
+}
+
+// Where a card goes when the user picks a list and a place in it.
+export function placeAt(
+  cards: BoardCard[],
+  card: BoardCard,
+  listId: string,
+  position: number,
+): CardMove {
+  const index = position - FIRST_POSITION
+  return {
+    cardId: card.id,
+    listId,
+    afterCardId: otherCardIds(cards, card, listId)[index - 1] ?? null,
+  }
+}
+
 export function isSamePlace(a: CardMove, b: CardMove): boolean {
   return a.listId === b.listId && a.afterCardId === b.afterCardId
 }
 
 function cardIdsOf(cards: BoardCard[], listId: string): string[] {
   return cards.filter((card) => card.list_id === listId).map((card) => card.id)
+}
+
+// The cards of a list without the one that moves.
+function otherCardIds(
+  cards: BoardCard[],
+  card: BoardCard,
+  listId: string,
+): string[] {
+  return cardIdsOf(cards, listId).filter((id) => id !== card.id)
 }

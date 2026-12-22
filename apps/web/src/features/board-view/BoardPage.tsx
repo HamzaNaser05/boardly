@@ -1,6 +1,6 @@
 // One board: its lists side by side, with their cards. The board can be edited and deleted
 // here, and its lists added, renamed, dragged and deleted. Cards can be added and dragged here,
-// and opened, edited and deleted in the card window.
+// and opened, edited, moved and deleted in the card window.
 import { ArrowLeftIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, Outlet, useParams } from 'react-router'
@@ -22,6 +22,7 @@ import type { CardWindowContext } from './CardWindow'
 import type { DateSettings } from './DueDate'
 import { LIST_WIDTH } from './list-width'
 import { useBoardView } from './useBoardView'
+import { useMoveCard } from './useMoveCard'
 
 const HTTP_NOT_FOUND = 404
 // The API's answer when the ID in the address is not an ID at all (/boards/abc).
@@ -39,8 +40,18 @@ const DEFAULT_DATE_SETTINGS: DateSettings = {
 export function BoardPage() {
   // The route is /boards/:boardId, so it is always there.
   const { boardId = '' } = useParams()
-  const { board, lists, cards, members, error, isFetching, retry } =
-    useBoardView(boardId)
+  const {
+    board,
+    lists,
+    cards: savedCards,
+    members,
+    error,
+    isFetching,
+    retry,
+  } = useBoardView(boardId)
+  // Here and not in BoardLists, because the card window moves cards too. Both use the same
+  // cards, so a move made in the window shows on the board at once.
+  const { cards, move, isMoving } = useMoveCard(boardId, savedCards ?? [])
   const settings = useSettings()
 
   if (error) {
@@ -62,7 +73,7 @@ export function BoardPage() {
   }
 
   // Wait for the settings too, so the due dates do not change after they appear.
-  if (!board || !lists || !cards || !members || settings.isPending) {
+  if (!board || !lists || !savedCards || !members || settings.isPending) {
     return <BoardSkeleton />
   }
 
@@ -86,6 +97,7 @@ export function BoardPage() {
           board={board}
           lists={lists}
           cards={cards}
+          onMoveCard={move}
           dateSettings={dateSettings}
         />
       )}
@@ -99,6 +111,8 @@ export function BoardPage() {
             dateSettings,
             canEdit: can('card.update'),
             canDelete: can('card.delete'),
+            onMoveCard: move,
+            isMoving,
           } satisfies CardWindowContext
         }
       />

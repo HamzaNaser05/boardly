@@ -1,5 +1,5 @@
 // The window with all the details of one card (FR-CRD-03), where they can be edited
-// (FR-CRD-04 to FR-CRD-06) and the card deleted (FR-CRD-07).
+// (FR-CRD-04 to FR-CRD-06), and the card moved (FR-RT-10) or deleted (FR-CRD-07).
 // It has its own address, /boards/:boardId/cards/:cardId, and the address alone decides if it
 // is open. So a card can be shared as a link, and it stays open after a reload.
 import { PencilIcon } from 'lucide-react'
@@ -27,6 +27,8 @@ import { CardMenu } from './CardMenu'
 import { DueDate, type DateSettings } from './DueDate'
 import { EditCardForm } from './EditCardForm'
 import { EditDueDateForm } from './EditDueDateForm'
+import type { CardMove } from './move-card'
+import { MoveCardForm } from './MoveCardForm'
 
 // The board page already has every card, so it hands them over and nothing is loaded again.
 export type CardWindowContext = {
@@ -37,9 +39,12 @@ export type CardWindowContext = {
   // These only decide which buttons are shown. The API checks every request again.
   canEdit: boolean
   canDelete: boolean
+  onMoveCard: (move: CardMove) => void
+  // True while a move of this card is not saved yet.
+  isMoving: (cardId: string) => boolean
 }
 
-type EditablePart = 'text' | 'dueDate'
+type EditablePart = 'text' | 'dueDate' | 'place'
 
 // Big, like a page of its own. Never taller than the screen: then the inside scrolls.
 // w-[calc(100%-2rem)] keeps a margin at the sides on a tablet.
@@ -50,8 +55,7 @@ const CARD_WINDOW_SIZE =
 export function CardWindow() {
   // The route is /boards/:boardId/cards/:cardId, so both are always there.
   const { boardId = '', cardId = '' } = useParams()
-  const { lists, cards, members, dateSettings, canEdit, canDelete } =
-    useOutletContext<CardWindowContext>()
+  const board = useOutletContext<CardWindowContext>()
   const navigate = useNavigate()
   const state = useLocation().state as CardLinkState | null
 
@@ -59,7 +63,7 @@ export function CardWindow() {
   // edit would look as if someone else had changed the card.
   const [editing, setEditing] = useState<EditablePart | null>(null)
 
-  const card = cards.find((item) => item.id === cardId)
+  const card = board.cards.find((item) => item.id === cardId)
 
   const close = () => {
     // Opened from the board: go back to it, so no extra step is left in the history.
@@ -79,8 +83,9 @@ export function CardWindow() {
           event.preventDefault()
           setEditing(null)
         }}
+        // Closing a toast is also a click outside, and must not close the window.
         onInteractOutside={(event) => {
-          if (editing) event.preventDefault()
+          if (editing || isInToast(event.target)) event.preventDefault()
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault()
@@ -90,11 +95,7 @@ export function CardWindow() {
         {card ? (
           <CardDetails
             card={card}
-            listTitle={lists.find((list) => list.id === card.list_id)?.title}
-            members={members}
-            dateSettings={dateSettings}
-            canEdit={canEdit}
-            canDelete={canDelete}
+            board={board}
             editing={editing}
             onEdit={setEditing}
             onDeleted={close}
@@ -112,29 +113,31 @@ export function CardWindow() {
   )
 }
 
+// Sonner, the toast library, puts this attribute on every toast.
+function isInToast(target: EventTarget | null) {
+  return (
+    target instanceof Element && target.closest('[data-sonner-toast]') !== null
+  )
+}
+
 // A bar with the list on top. Under it, the title and description on the left, and the short
 // details on the right.
 function CardDetails({
   card,
-  listTitle,
-  members,
-  dateSettings,
-  canEdit,
-  canDelete,
+  board,
   editing,
   onEdit,
   onDeleted,
 }: {
   card: BoardCard
-  listTitle: string | undefined
-  members: Member[]
-  dateSettings: DateSettings
-  canEdit: boolean
-  canDelete: boolean
+  board: CardWindowContext
   editing: EditablePart | null
   onEdit: (part: EditablePart | null) => void
   onDeleted: () => void
 }) {
+  const { lists, cards, members, dateSettings, canEdit, canDelete } = board
+  const listTitle = lists.find((list) => list.id === card.list_id)?.title
+
   // The part that was edited last. When its form closes, the keyboard focus goes back to its
   // button.
   const [lastEdited, setLastEdited] = useState<EditablePart | null>(null)
@@ -143,7 +146,10 @@ function CardDetails({
     setLastEdited(part)
   }
   const stopEditing = () => onEdit(null)
-  const showEditButtons = canEdit && editing === null
+  // Not while a move is being saved: it gives the card a new version, and an edit that started
+  // before that would look as if someone else had changed the card.
+  const showEditButtons =
+    canEdit && editing === null && !board.isMoving(card.id)
 
   return (
     <>
@@ -196,6 +202,32 @@ function CardDetails({
           )}
         </div>
         <div className="space-y-6 border-t bg-muted p-6 md:w-72 md:shrink-0 md:overflow-y-auto md:border-t-0 md:border-l">
+          <Detail title="List">
+            {editing === 'place' ? (
+              <MoveCardForm
+                card={card}
+                lists={lists}
+                cards={cards}
+                onMove={board.onMoveCard}
+                onClose={stopEditing}
+              />
+            ) : (
+              <>
+                <p className="wrap-anywhere">{listTitle}</p>
+                {showEditButtons && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="mt-1 flex cursor-pointer"
+                    autoFocus={lastEdited === 'place'}
+                    onClick={() => startEditing('place')}
+                  >
+                    Move
+                  </Button>
+                )}
+              </>
+            )}
+          </Detail>
           <Detail title="Due date">
             {editing === 'dueDate' ? (
               <EditDueDateForm

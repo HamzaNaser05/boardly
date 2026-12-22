@@ -6,7 +6,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 
 import { ApiError } from '@/lib/api-client'
-import { notifyError } from '@/lib/notify'
+import { notifyError, notifySuccess } from '@/lib/notify'
 
 import { saveListMove, type BoardList } from './board-view-api'
 import { moveList, type ListMove } from './move-list'
@@ -42,6 +42,7 @@ export function useMoveList(boardId: string, savedLists: BoardList[]) {
       )
       await queryClient.invalidateQueries({ queryKey: listsKey })
       forget(move)
+      notifySuccess('List moved.')
     },
     onError: async (error, move) => {
       forget(move)

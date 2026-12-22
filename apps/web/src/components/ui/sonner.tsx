@@ -27,6 +27,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
           '--normal-text': 'var(--popover-foreground)',
           '--normal-border': 'var(--border)',
           '--border-radius': 'var(--radius)',
+          // An open dialog turns off the mouse for the rest of the page. This turns it on
+          // again here, so a toast can be closed while a dialog is open.
+          pointerEvents: 'auto',
         } as React.CSSProperties
       }
       {...props}

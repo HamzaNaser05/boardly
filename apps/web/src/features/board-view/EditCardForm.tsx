@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { DialogTitle } from '@/components/ui/dialog'
 import { authErrorMessage } from '@/features/auth/auth-errors'
 import { FormField } from '@/features/auth/FormField'
+import { notifySuccess } from '@/lib/notify'
 
 import type { BoardCard, CardChanges } from './board-view-api'
 import { cardSchema, type CardValues } from './card-schema'
@@ -20,7 +21,10 @@ export function EditCardForm({
   card: BoardCard
   onClose: () => void
 }) {
-  const { save, isSaving, hasConflict, error } = useCardEdit(card, onClose)
+  const { save, isSaving, hasConflict, error } = useCardEdit(card, () => {
+    onClose()
+    notifySuccess('Card saved.')
+  })
 
   const {
     register,

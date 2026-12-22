@@ -18,7 +18,10 @@ function isConflictError(error: unknown) {
 
 // Call it in the edit form: `card` is always the newest one we have, and the form opens when
 // the user starts editing.
-export function useCardEdit(card: BoardCard, onSaved: () => void) {
+export function useCardEdit(
+  card: BoardCard,
+  onSaved: (changes: CardChanges) => void,
+) {
   const queryClient = useQueryClient()
   // The version when the user started editing. It stays the same on purpose: the page can load
   // a newer card in the background, and saving with that version would replace a change the
@@ -31,9 +34,9 @@ export function useCardEdit(card: BoardCard, onSaved: () => void) {
   const mutation = useMutation({
     mutationFn: (data: CardChanges & { version: number }) =>
       updateCard(card.board_id, card.id, data),
-    onSuccess: async () => {
+    onSuccess: async (_, changes) => {
       await reloadCards()
-      onSaved()
+      onSaved(changes)
     },
     // Load the other person's change, so the form can show it.
     onError: async (error) => {
