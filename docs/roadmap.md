@@ -1,6 +1,6 @@
 # Roadmap
 
-Current milestone: **M4 — Drag-and-drop + live sync**. M0, M1, M2 and M3 are done (tags `v0.1.0`, `v0.2.0`, `v0.3.0` and `v0.4.0`).
+Current milestone: **M5 — Collaboration**. M0 to M4 are done (tags `v0.1.0` to `v0.5.0`).
 
 Everything runs locally with Docker Compose. AWS deployment is not planned yet; it comes later, when Hamza asks (ADR 0011).
 
@@ -10,7 +10,7 @@ Everything runs locally with Docker Compose. AWS deployment is not planned yet; 
 | M1 Auth & accounts | Sign-up, log-in, refresh rotation, log-out, email verification (Mailpit by default, Gmail when configured), settings (JSONB), protected routes. Tag `v0.2.0`. | Done |
 | M2 Permissions | Permission tables, seed of permissions and built-in groups (incl. Auditor), Super Admin seed command, permission dependency, permission tests. Tag `v0.3.0`. | Done |
 | M3 Boards, lists, cards | CRUD, dashboard, board view, card modal, version check on cards. Tag `v0.4.0`. | Done |
-| M4 Drag-and-drop + live sync | Fractional positions, move endpoint, optimistic UI, WebSockets, Redis pub/sub, activity events enum. | Planned |
+| M4 Drag-and-drop + live sync | Fractional positions, move endpoint, optimistic UI, WebSockets, Redis pub/sub, activity events enum. Tag `v0.5.0`. | Done |
 | M5 Collaboration | Invitations by email (Mailpit by default, Gmail when configured), accept flow for verified users, member management, ownership transfer (FR-BRD-06), all member events live. | Planned |
 | M6 Comments, admin, caching | Comments, admin pages for groups and users, activity log + admin activity page, Redis caching and rate limits. | Planned |
 | M7 Release (local) | E2E tests, 2 API containers in Docker Compose, docs pass, demo rehearsal. Tag `v1.0.0`. | Planned |
@@ -87,3 +87,22 @@ Left for later on purpose, and what M4 and later must remember:
 - "Last activity" on the dashboard is the board's `updated_at` for now: it changes when the title or description is edited, not when a list or card changes.
 - The board page makes four calls (board, lists, cards, members). NFR-PERF-04 asks for one call, served from Redis when cached: planned with the caching in M6.
 - When a member is removed from a board, their rows in `card_assignees` for that board are deleted in the same transaction (M5, see `docs/data-model.md`).
+
+## M4 checklist (done)
+
+The numbers are the squash-merged PRs on `main`.
+
+1. ✅ Endpoints to move cards and lists, with fractional positions calculated by the server (#59), FR-RT-03, FR-LST-04.
+2. ✅ Drag cards within and between lists (#60) and drag lists (#61). The move shows at once, and goes back with a message if the API refuses it, FR-RT-01, FR-RT-02, FR-RT-06, FR-LST-04.
+3. ✅ "Move" action in the card window, and a success toast for every change on a board (#62), FR-RT-10.
+4. ✅ Activity events as a Python enum, and a live event published to Redis after every board, list and card change (#63), FR-RT-05.
+5. ✅ WebSocket that sends the events of a board to everyone viewing it, with a ping and a new permission check every 25 seconds (#64), FR-RT-04, NFR-RT-03.
+6. ✅ The board page updates live, reconnects by itself, and goes to the dashboard when the board is deleted (#65), FR-RT-04, FR-RT-08, FR-RT-09, NFR-RT-01.
+7. ✅ Tag `v0.5.0` on the commit that merges this checklist.
+
+Left for later on purpose, and what M5 and later must remember:
+- Member changes (M5) and comments (M6) must publish their events too. The board page already loads everything again for an event it does not handle on its own; give each new event its own line in `useLiveBoard.ts` if that is too much.
+- A member who loses access is disconnected at the next check, within about 25 seconds. M5 makes this immediate, and also handles a changed role (FR-RT-07).
+- The events are only sent live, not saved. The `activity_log` table comes in M6.
+- Live updates worked between two API processes on one computer. The official check with 2 API containers and 2 browsers is in M7 (NFR-RT-02).
+- Not planned in a milestone (both "Could"): dragging with the keyboard (FR-RT-11; the "Move" action works with the keyboard) and showing who is viewing the board (FR-RT-12).
