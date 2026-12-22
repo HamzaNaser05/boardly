@@ -1,5 +1,5 @@
-// One board: its lists side by side, with their cards. Lists can be added, renamed and
-// deleted here. The cards are read only for now.
+// One board: its lists side by side, with their cards. The board can be edited
+// and deleted here, and its lists added, renamed and deleted. The cards are read only for now.
 import { ArrowLeftIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router'
@@ -15,6 +15,7 @@ import { useSettings } from '@/features/settings/useSettings'
 import { ApiError } from '@/lib/api-client'
 
 import { AddList } from './AddList'
+import { BoardMenu } from './BoardMenu'
 import type { Board, Member, PermissionKey } from './board-view-api'
 import type { DateSettings } from './CardTile'
 import { groupCardsByList } from './group-cards'
@@ -148,7 +149,10 @@ function BoardHeader({ board, members }: { board: Board; members: Member[] }) {
             </p>
           )}
         </div>
-        <MemberAvatars members={members} />
+        <div className="flex shrink-0 items-center gap-3">
+          <MemberAvatars members={members} />
+          <BoardMenu board={board} />
+        </div>
       </div>
     </div>
   )
