@@ -1,8 +1,14 @@
-"""Tests for the content of the verification email (FR-AUTH-08)."""
+"""Tests for the content of the emails: verification (FR-AUTH-08), invitation (FR-COL-03)."""
 
 from datetime import UTC, datetime, timedelta
 
-from app.core.email_templates import APP_NAME, format_moment, verification_email
+from app.core.email_templates import (
+    APP_NAME,
+    EmailContent,
+    format_moment,
+    invitation_email,
+    verification_email,
+)
 
 SENT_AT = datetime(2026, 12, 19, 17, 55, 41, tzinfo=UTC)
 EXPIRES_AT = SENT_AT + timedelta(hours=24)
@@ -80,3 +86,53 @@ def test_a_link_with_special_characters_cannot_break_out_of_the_attribute() -> N
 
     assert 'token=a"onmouseover' not in email.html
     assert "token=a&quot;onmouseover=&quot;evil" in email.html
+
+
+# --- The invitation email (FR-COL-03) ---
+
+INVITATION_LINK = "http://localhost:5173/accept-invitation?token=abc123"
+
+
+def make_invitation(inviter_name: str = "Hamza", board_title: str = "Roadmap") -> EmailContent:
+    return invitation_email(
+        inviter_name=inviter_name,
+        to_email="sara@example.com",
+        board_title=board_title,
+        role="Editor",
+        link=INVITATION_LINK,
+        sent_at=SENT_AT,
+        expires_at=SENT_AT + timedelta(days=7),
+    )
+
+
+def test_both_versions_of_an_invitation_show_everything_the_reader_needs() -> None:
+    email = make_invitation()
+
+    assert email.subject == f"Hamza invited you to Roadmap on {APP_NAME}"
+    for version in (email.text, email.html):
+        for expected in (
+            "Hamza",
+            "sara@example.com",
+            "Roadmap",
+            "Editor",
+            "Dec 19, 2026, 5:55 PM UTC",  # sent
+            "Dec 26, 2026, 5:55 PM UTC",  # expires
+            "valid for 7 days",
+            INVITATION_LINK,
+        ):
+            assert expected in version
+
+
+def test_a_board_title_or_a_name_cannot_become_html() -> None:
+    email = make_invitation(inviter_name="<b>Eve</b>", board_title="<img src=x>")
+
+    assert "<b>Eve" not in email.html
+    assert "<img" not in email.html
+    assert "&lt;img src=x&gt;" in email.html
+
+
+def test_a_line_break_in_the_title_does_not_break_the_subject() -> None:
+    # Python refuses to build an email whose subject has a line break.
+    email = make_invitation(board_title="Road\r\nmap")
+
+    assert email.subject == f"Hamza invited you to Road map on {APP_NAME}"

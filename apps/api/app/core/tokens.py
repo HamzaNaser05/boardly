@@ -22,6 +22,8 @@ ACCESS_TOKEN_LIFETIME = timedelta(minutes=15)
 REFRESH_TOKEN_LIFETIME = timedelta(days=7)
 # How long the link in a verification email works (FR-AUTH-08).
 VERIFICATION_TOKEN_LIFETIME = timedelta(hours=24)
+# How long the link in an invitation works (FR-COL-04).
+INVITATION_LIFETIME = timedelta(days=7)
 
 # 32 random bytes (256 bits): far too many possibilities to ever guess one.
 REFRESH_TOKEN_BYTES = 32
@@ -81,14 +83,14 @@ def hash_refresh_token(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def new_verification_token() -> str:
-    """Make a new random token for the link in a verification email."""
+def new_link_token() -> str:
+    """Make a new random token for a link in an email (verification or invitation)."""
     return secrets.token_urlsafe(REFRESH_TOKEN_BYTES)
 
 
-def hash_verification_token(token: str) -> str:
-    """Return the SHA-256 hash of a verification token. Redis keeps only this hash,
+def hash_link_token(token: str) -> str:
+    """Return the SHA-256 hash of a link token. We store only this hash (NFR-SEC-10),
 
-    for the same reason as for refresh tokens: a copy of Redis holds no usable links.
+    for the same reason as for refresh tokens: a copy of the stored data holds no usable links.
     """
     return hashlib.sha256(token.encode()).hexdigest()
