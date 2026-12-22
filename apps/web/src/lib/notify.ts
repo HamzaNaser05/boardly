@@ -9,6 +9,11 @@ export function notifySuccess(message: string) {
   toast.success(message)
 }
 
+// Something happened that the user did not do, and they may be looking away: it stays too.
+export function notifyInfo(message: string) {
+  toast.info(message, { id: message, duration: Infinity, closeButton: true })
+}
+
 // An error stays until the user closes it, so it is not missed. The message is also the
 // toast's id, so pressing the same button again replaces the toast instead of piling up.
 export function notifyError(message: string) {

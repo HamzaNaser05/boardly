@@ -32,14 +32,14 @@ All colors are CSS variables in `src/index.css`: one set for light mode, one und
 | `accent` / `accent-foreground` | `#dbeafe` / `#1e40af` | `#1e3a8a` / `#dbeafe` | Soft blue: badges, initials circles, hover and selected |
 | `destructive` | `#b91c1c` | `#f87171` | Delete and errors |
 | `success` | `#15803d` | `#4ade80` | The "Live" dot |
-| `warning` / `warning-foreground` | `#fef3c7` / `#78350f` | `#3b2f0f` / `#fcd34d` | The "email not verified" banner |
+| `warning` / `warning-foreground` | `#fef3c7` / `#78350f` | `#3b2f0f` / `#fcd34d` | The "email not verified" banner, "Connection lost" on a board |
 | `border` | `#e2e8f0` | `#2b3a52` | Lines between things |
 | `input` | `#7c8aa0` | `#66789a` | The border of fields and outline buttons. Darker on purpose, so it is easy to see (WCAG). |
 | `ring` | `#3b82f6` | `#3b82f6` | The focus outline |
 
 - **Radius:** `--radius` is 0.625rem (10px). `rounded-md` is about 8px (buttons, fields), `rounded-xl` about 14px (cards).
 - **Text on blue:** white on `#2563eb` passes the AA contrast rule. Do not put light-blue text on the blue.
-- Never tell things apart by color alone. The "Live" dot always comes with the words "Live · 3 viewing".
+- Never tell things apart by color alone. The "Live" dot always comes with the word "Live".
 
 ## Components in the project
 
@@ -83,6 +83,7 @@ Parts we may need later: tooltip.
 - **Toast** (`notifySuccess`, `notifyError` in `src/lib/notify.ts`) for the result of something the user did: "Name saved.", "Settings saved.", "Email sent. Check your inbox.", or a server error such as "Please wait a minute before asking for another email."
   - A success toast goes away by itself. Every change made on a board shows one: "Card moved.", "Due date saved.", "Assigned to Sara Ali."
   - An error toast stays until the user closes it (it has a close button). The message is also its id, so the same error shown twice replaces itself and does not pile up.
+  - An info toast (`notifyInfo`) also stays. It is for something the user did not do and could miss: "This board was deleted."
   - A toast can be closed while a dialog is open. A click on it does not close the card window.
 - **Under the field** for a rule the user must fix in a form ("Enter your name."). It stays visible while they fix it, and the field points to it (`aria-describedby`).
 - **In the page** (an `Alert`) for things that are part of the page: a failed load, or an error inside a form that has no field to point at (log-in, sign-up) or inside a dialog (log out).

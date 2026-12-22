@@ -17,13 +17,14 @@ import { MY_BOARDS_KEY } from '@/features/boards/useMyBoards'
 import { notifySuccess } from '@/lib/notify'
 
 import { deleteBoard, type Board } from './board-view-api'
-import { boardKeys } from './useBoardView'
+import { boardKeys, deleteBoardKey } from './useBoardView'
 
 export function DeleteBoardContent({ board }: { board: Board }) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
 
   const deleteMutation = useMutation({
+    mutationKey: deleteBoardKey(board.id),
     mutationFn: () => deleteBoard(board.id),
     onSuccess: async () => {
       void queryClient.invalidateQueries({ queryKey: MY_BOARDS_KEY })

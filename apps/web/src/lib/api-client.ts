@@ -10,7 +10,7 @@ import type { components } from '@/lib/api-types'
 import { endSession, getAccessToken, startSession } from '@/lib/session-store'
 
 // Every feature endpoint starts with this (Vite forwards it to the API while developing).
-const API_PREFIX = '/api/v1'
+export const API_PREFIX = '/api/v1'
 
 const HTTP_NO_CONTENT = 204
 const HTTP_UNAUTHORIZED = 401
@@ -155,6 +155,13 @@ export function refreshSession(): Promise<boolean> {
   return refreshInProgress
 }
 
+// Call it when the API refused `tokenUsed`. Returns false if the session is over.
+export async function renewToken(tokenUsed: string | null): Promise<boolean> {
+  // Someone else may have renewed the token in the meantime. Then there is nothing to do.
+  if (getAccessToken() !== tokenUsed) return true
+  return refreshSession()
+}
+
 // Only a 401 "unauthorized" means the access token is missing, wrong or expired, so only that
 // is worth a refresh. A wrong password at log-in is a different code (invalid_credentials).
 function isExpiredToken(error: unknown): boolean {
@@ -176,12 +183,7 @@ export async function apiFetch<T>(
     // Not logged in at all: there is nothing to renew.
     if (tokenUsed === null || !isExpiredToken(error)) throw error
 
-    // Another request may have renewed the token while this one was on its way.
-    // Then we only repeat. Otherwise we renew first.
-    if (getAccessToken() === tokenUsed) {
-      const renewed = await refreshSession()
-      if (!renewed) throw error
-    }
+    if (!(await renewToken(tokenUsed))) throw error
     return request<T>(path, options)
   }
 }

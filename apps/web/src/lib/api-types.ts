@@ -928,6 +928,48 @@ export interface components {
             /** Token */
             token: string;
         };
+        /**
+         * ActivityEvent
+         * @enum {string}
+         */
+        ActivityEvent: "board.updated" | "board.deleted" | "list.created" | "list.updated" | "list.moved" | "list.deleted" | "card.created" | "card.updated" | "card.moved" | "card.deleted" | "comment.created" | "comment.updated" | "comment.deleted" | "member.added" | "member.role_changed" | "member.removed" | "presence.joined" | "presence.left" | "group.created" | "group.updated" | "group.deleted" | "group.assigned" | "group.unassigned";
+        /**
+         * BoardEvent
+         * @description One change on one board. Every event has this shape; only the payload differs.
+         */
+        BoardEvent: {
+            event: components["schemas"]["ActivityEvent"];
+            /**
+             * Board Id
+             * Format: uuid
+             */
+            board_id: string;
+            /**
+             * Actor Id
+             * Format: uuid
+             */
+            actor_id: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * LiveControl
+         * @description A message about the connection itself, not about the board. It has no `event` field.
+         */
+        LiveControl: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "ready" | "ping";
+        };
     };
     responses: never;
     parameters: never;

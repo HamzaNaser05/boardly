@@ -172,8 +172,19 @@ Messages about the connection have a `type`; events have an `event`. Anything th
 | 1012 | | The API is stopping or restarting. Connect again and reload the board. |
 
 - Our own codes are 4000 + the HTTP status a normal endpoint would answer.
+- The messages are in the generated frontend types (`BoardEvent`, `LiveControl`). OpenAPI does not describe WebSockets, so `scripts/export_openapi.py` adds them.
 - **Losing access:** the account and the permission are checked again with every ping, so a removed member is disconnected within about 25 seconds. M5 makes this immediate (FR-RT-07). The token is only checked at the start: the connection stays open after its 15 minutes.
 - Each open connection uses one connection to Redis, so the limit in `app/core/redis.py` is 2000 for each API process.
+
+### What the web app does with it
+
+The code is in `apps/web/src/features/realtime/`.
+
+- **Connects once the board is on the screen,** and loads everything again after "ready". So opening a board loads it twice, but no change can be missed.
+- **An event only says what to load again:** `card.*` the cards, `list.*` the lists (after `list.deleted` the cards too), `board.updated` the board, anything else everything. The browser does not apply the payload itself: the API's answer is always right, whatever the order of the events. The price is one small request per viewer for every change.
+- **Reconnects** after 1, 2, 4... seconds, at most 30 (NFR-RT-03). If nothing arrives for 40 seconds, not even a ping, the connection counts as lost.
+- **4401 and 4403:** renews the access token. If the API refuses that too, the session is over and the log-in page opens.
+- **4404 or `board.deleted`:** goes to the dashboard with a message (FR-RT-08).
 
 ## Errors
 
