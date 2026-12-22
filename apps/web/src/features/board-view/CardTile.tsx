@@ -3,6 +3,7 @@
 import { Link } from 'react-router'
 
 import { UserAvatar } from '@/components/UserAvatar'
+import { cn } from '@/lib/utils'
 
 import type { BoardCard } from './board-view-api'
 import { cardLinkId, type CardLinkState } from './card-link'
@@ -11,25 +12,40 @@ import { DueDate, type DateSettings } from './DueDate'
 export function CardTile({
   card,
   dateSettings,
+  isOverlay = false,
 }: {
   card: BoardCard
   dateSettings: DateSettings
+  // The copy that follows the pointer during a drag. It only shows the card: no link, because
+  // the real card is still on the page.
+  isOverlay?: boolean
 }) {
   const hasFooter = card.due_date !== null || card.assignees.length > 0
 
   return (
-    <article className="relative space-y-2 rounded-lg border bg-card p-3 text-sm shadow-xs hover:border-ring">
+    <article
+      className={cn(
+        'relative space-y-2 rounded-lg border bg-card p-3 text-sm shadow-xs hover:border-ring',
+        isOverlay && 'cursor-grabbing border-ring shadow-lg',
+      )}
+    >
       <h3 className="wrap-anywhere">
-        {/* "after:absolute after:inset-0" stretches the link over the whole card, so a click
-            anywhere opens it, while screen readers read only the title as the link. */}
-        <Link
-          id={cardLinkId(card.id)}
-          to={`/boards/${card.board_id}/cards/${card.id}`}
-          state={{ fromBoard: true } satisfies CardLinkState}
-          className="outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
-        >
-          {card.title}
-        </Link>
+        {isOverlay ? (
+          card.title
+        ) : (
+          /* "after:absolute after:inset-0" stretches the link over the whole card, so a click
+            anywhere opens it, while screen readers read only the title as the link.
+            draggable={false}: browsers let you drag a link by itself, which would stop ours. */
+          <Link
+            id={cardLinkId(card.id)}
+            to={`/boards/${card.board_id}/cards/${card.id}`}
+            state={{ fromBoard: true } satisfies CardLinkState}
+            draggable={false}
+            className="outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
+          >
+            {card.title}
+          </Link>
+        )}
       </h3>
       {hasFooter && (
         <div className="flex flex-wrap items-center justify-between gap-2">
