@@ -12,6 +12,8 @@ import { AvatarGroup, AvatarGroupCount } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { authErrorMessage } from '@/features/auth/auth-errors'
+import { LiveStatus } from '@/features/realtime/LiveStatus'
+import { useLiveBoard, type LiveState } from '@/features/realtime/useLiveBoard'
 import { useSettings } from '@/features/settings/useSettings'
 import { ApiError } from '@/lib/api-client'
 
@@ -54,6 +56,9 @@ export function BoardPage() {
   const { cards, move, isMoving } = useMoveCard(boardId, savedCards ?? [])
   const settings = useSettings()
 
+  const isLoaded = Boolean(board && lists && savedCards && members)
+  const liveState = useLiveBoard(boardId, isLoaded)
+
   if (error) {
     const isNotFound =
       error instanceof ApiError &&
@@ -83,7 +88,7 @@ export function BoardPage() {
 
   return (
     <BoardFrame>
-      <BoardHeader board={board} members={members} />
+      <BoardHeader board={board} members={members} liveState={liveState} />
       {lists.length === 0 && (
         <div className="mx-6 space-y-1 rounded-xl border border-dashed border-input px-6 py-16 text-center">
           <h2 className="font-medium">This board has no lists yet</h2>
@@ -143,7 +148,15 @@ function BackLink() {
   )
 }
 
-function BoardHeader({ board, members }: { board: Board; members: Member[] }) {
+function BoardHeader({
+  board,
+  members,
+  liveState,
+}: {
+  board: Board
+  members: Member[]
+  liveState: LiveState
+}) {
   return (
     <div className="space-y-1 px-6">
       <BackLink />
@@ -159,6 +172,7 @@ function BoardHeader({ board, members }: { board: Board; members: Member[] }) {
           )}
         </div>
         <div className="flex shrink-0 items-center gap-3">
+          <LiveStatus state={liveState} />
           <MemberAvatars members={members} />
           <BoardMenu board={board} />
         </div>

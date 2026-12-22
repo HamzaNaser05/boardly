@@ -12,6 +12,10 @@ export const boardKeys = {
   members: (boardId: string) => ['board', boardId, 'members'] as const,
 }
 
+// The name of the "delete this board" action. The live updates use it to see that it was this
+// page that deleted the board, and not someone else.
+export const deleteBoardKey = (boardId: string) => ['delete-board', boardId]
+
 // Everything the board page needs. The four calls run at the same time. They are kept apart
 // so that later a change to one card does not load the whole board again.
 export function useBoardView(boardId: string) {

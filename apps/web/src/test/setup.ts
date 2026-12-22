@@ -2,7 +2,14 @@
 // Testing Library does not clean up the page between tests by itself here, so we do it.
 import { cleanup } from '@testing-library/react'
 import { toast } from 'sonner'
-import { afterEach } from 'vitest'
+import { afterEach, beforeEach, vi } from 'vitest'
+
+import { FakeWebSocket } from './fake-websocket'
+
+beforeEach(() => {
+  FakeWebSocket.all = []
+  vi.stubGlobal('WebSocket', FakeWebSocket)
+})
 
 afterEach(() => {
   cleanup()

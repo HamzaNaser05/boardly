@@ -13,7 +13,8 @@ export default defineConfig({
   server: {
     // The browser calls /api on this same address, and Vite forwards it to the API.
     // One address means no CORS problems, and the refresh token cookie is sent (NFR-SEC-02).
-    proxy: { '/api': 'http://localhost:8000' },
+    // ws: also forward WebSockets, for the live updates.
+    proxy: { '/api': { target: 'http://localhost:8000', ws: true } },
   },
   test: {
     // Runs before every test file. Page tests switch to a browser-like page with
