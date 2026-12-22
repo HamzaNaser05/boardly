@@ -84,6 +84,15 @@ Every endpoint needs a valid access token (401 otherwise).
 - Board answers have `id`, `owner_id`, `title`, `description`, `created_at` and `updated_at`.
 - Live events for board changes start in M4: until then, nobody viewing a board is told when it is edited or deleted.
 
+## Board members (FR-CRD-06, FR-BRD-05)
+
+| Endpoint | What it does | Answers |
+|---|---|---|
+| `GET /api/v1/boards/{board_id}/members` | The members of the board, so the card modal can show who can be assigned. Each one has `id`, `display_name` and `role` (`owner`, `admin`, `editor` or `viewer`), never the email. The Owner comes first, then Admins, Editors and Viewers, sorted by name inside each role. Needs `board.view`. | 200 with a list. 401 without a valid access token. 404 `not_found` if the user cannot see the board, **and** if the board does not exist. |
+
+- A member is a user who has a group on this board. A Super Admin or an Auditor can read the list, but is not in it unless they also have a group on the board.
+- Inviting members, changing roles and removing members come in M5.
+
 ## Lists (FR-LST-01 to FR-LST-03, FR-BRD-05)
 
 Lists live under their board, so the board ID in the URL is what the permission check uses. Every endpoint needs a valid access token (401 otherwise).
