@@ -3,21 +3,30 @@
 import uuid
 from typing import Any
 
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, NotFoundError
+from app.core.events import ActivityEvent
 from app.core.positions import place_after, position_after
 from app.models.card import Card
+from app.models.user import User
 from app.repositories import card_assignees as card_assignees_repo
 from app.repositories import cards as cards_repo
 from app.repositories.permissions import is_board_member
-from app.schemas.card import CardCreate, CardMove, CardUpdate
+from app.schemas.card import CardCreate, CardMove, CardRead, CardUpdate
 from app.services.boards import get_board
+from app.services.events import publish_event
 from app.services.lists import get_list
 
 
 async def create_card(
-    session: AsyncSession, board_id: uuid.UUID, list_id: uuid.UUID, data: CardCreate
+    session: AsyncSession,
+    redis: Redis,
+    actor: User,
+    board_id: uuid.UUID,
+    list_id: uuid.UUID,
+    data: CardCreate,
 ) -> Card:
     """Add a card at the end of a list (FR-CRD-01).
 
@@ -37,6 +46,13 @@ async def create_card(
         position=position_after(last_position),
     )
     await session.commit()
+    await publish_event(
+        redis,
+        ActivityEvent.CARD_CREATED,
+        board_id=board_id,
+        actor_id=actor.id,
+        payload={"card": CardRead.model_validate(card)},
+    )
     return card
 
 
@@ -60,7 +76,12 @@ async def get_card(
 
 
 async def update_card(
-    session: AsyncSession, board_id: uuid.UUID, card_id: uuid.UUID, data: CardUpdate
+    session: AsyncSession,
+    redis: Redis,
+    actor: User,
+    board_id: uuid.UUID,
+    card_id: uuid.UUID,
+    data: CardUpdate,
 ) -> Card:
     """Change the title, description and/or due date of a card (FR-CRD-04, FR-CRD-05).
 
@@ -82,18 +103,32 @@ async def update_card(
 
     card = await save_card(session, board_id, card_id, data.version, values)
     await session.commit()
+    await publish_event(
+        redis,
+        ActivityEvent.CARD_UPDATED,
+        board_id=board_id,
+        actor_id=actor.id,
+        payload={"card_id": card_id, "version": card.version, "changes": values},
+    )
     return card
 
 
 async def move_card(
-    session: AsyncSession, board_id: uuid.UUID, card_id: uuid.UUID, data: CardMove
+    session: AsyncSession,
+    redis: Redis,
+    actor: User,
+    board_id: uuid.UUID,
+    card_id: uuid.UUID,
+    data: CardMove,
 ) -> Card:
     """Put a card right after another card, or first, in any list of the board (FR-RT-01).
 
     A move is an update like any other: a stale version gets 409 and moves nothing.
     """
     # 404 first, so a missing card is not mistaken for a stale version.
-    await get_card(session, board_id, card_id)
+    card = await get_card(session, board_id, card_id)
+    # Read it now: saving the move changes the same object.
+    from_list_id = card.list_id
     # Lock the list the card goes to. Without this, two moves at the same moment could read
     # the same neighbours and choose the same position. 404 if it belongs to another board.
     list_ = await get_list(session, board_id, data.list_id, for_update=True)
@@ -106,6 +141,19 @@ async def move_card(
     values = {"list_id": list_.id, "position": placement.position}
     card = await save_card(session, board_id, card_id, data.version, values)
     await session.commit()
+    await publish_event(
+        redis,
+        ActivityEvent.CARD_MOVED,
+        board_id=board_id,
+        actor_id=actor.id,
+        payload={
+            "card_id": card_id,
+            "from_list_id": from_list_id,
+            "to_list_id": list_.id,
+            "after_card_id": data.after_card_id,
+            "version": card.version,
+        },
+    )
     return card
 
 
@@ -133,7 +181,9 @@ async def save_card(
     return card
 
 
-async def delete_card(session: AsyncSession, board_id: uuid.UUID, card_id: uuid.UUID) -> None:
+async def delete_card(
+    session: AsyncSession, redis: Redis, actor: User, board_id: uuid.UUID, card_id: uuid.UUID
+) -> None:
     """Delete a card (FR-CRD-07).
 
     The database deletes its assignments with it. Comments will be deleted the same way once
@@ -142,10 +192,22 @@ async def delete_card(session: AsyncSession, board_id: uuid.UUID, card_id: uuid.
     card = await get_card(session, board_id, card_id)
     await cards_repo.delete_card(session, card)
     await session.commit()
+    await publish_event(
+        redis,
+        ActivityEvent.CARD_DELETED,
+        board_id=board_id,
+        actor_id=actor.id,
+        payload={"card_id": card_id},
+    )
 
 
 async def assign_user(
-    session: AsyncSession, board_id: uuid.UUID, card_id: uuid.UUID, user_id: uuid.UUID
+    session: AsyncSession,
+    redis: Redis,
+    actor: User,
+    board_id: uuid.UUID,
+    card_id: uuid.UUID,
+    user_id: uuid.UUID,
 ) -> Card:
     """Assign a board member to a card (FR-CRD-06). Doing it twice changes nothing.
 
@@ -158,12 +220,16 @@ async def assign_user(
 
     await card_assignees_repo.add_assignee(session, card_id=card.id, user_id=user_id)
     await session.commit()
-    # The session still holds the card with its old assignees, so read it again.
-    return await get_card(session, board_id, card_id, reload=True)
+    return await publish_assignees(session, redis, actor, board_id, card_id)
 
 
 async def unassign_user(
-    session: AsyncSession, board_id: uuid.UUID, card_id: uuid.UUID, user_id: uuid.UUID
+    session: AsyncSession,
+    redis: Redis,
+    actor: User,
+    board_id: uuid.UUID,
+    card_id: uuid.UUID,
+    user_id: uuid.UUID,
 ) -> None:
     """Remove a user from a card (FR-CRD-06). Fine if they were not assigned.
 
@@ -172,3 +238,24 @@ async def unassign_user(
     card = await get_card(session, board_id, card_id)
     await card_assignees_repo.remove_assignee(session, card_id=card.id, user_id=user_id)
     await session.commit()
+    await publish_assignees(session, redis, actor, board_id, card_id)
+
+
+async def publish_assignees(
+    session: AsyncSession, redis: Redis, actor: User, board_id: uuid.UUID, card_id: uuid.UUID
+) -> Card:
+    """Tell everyone who is assigned to the card now, and return the card."""
+    # The session still holds the card with its old assignees, so read it again.
+    card = await get_card(session, board_id, card_id, reload=True)
+    await publish_event(
+        redis,
+        ActivityEvent.CARD_UPDATED,
+        board_id=board_id,
+        actor_id=actor.id,
+        payload={
+            "card_id": card_id,
+            "version": card.version,
+            "changes": {"assignees": CardRead.model_validate(card).assignees},
+        },
+    )
+    return card

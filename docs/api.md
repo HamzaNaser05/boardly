@@ -82,7 +82,7 @@ Every endpoint needs a valid access token (401 otherwise).
 
 - The board and its Owner assignment are saved in one commit (`boards.owner_id` and the Owner group always agree).
 - Board answers have `id`, `owner_id`, `title`, `description`, `created_at` and `updated_at`.
-- Live events for board changes start in M4: until then, nobody viewing a board is told when it is edited or deleted.
+- Editing and deleting a board publish a live event (see "Live events" below).
 
 ## Board members (FR-CRD-06, FR-BRD-05)
 
@@ -105,11 +105,11 @@ Lists live under their board, so the board ID in the URL is what the permission 
 | `POST /api/v1/boards/{board_id}/lists/{list_id}/move` | Reorders the lists (FR-LST-04). Body `{"after_list_id": "..."}`: the list it goes right after, or `null` for the first place. The field is required. Needs `list.update` (Owner, Admin, Editor, Super Admin). | 200 with the list. 403 `forbidden` for a Viewer or an Auditor. 404 `not_found` as above. **409 `conflict`** if `after_list_id` is not another list of this board (for example, it was just deleted): nothing moves, and the client reloads the board. 422 `validation_error` (field missing, not a UUID, unknown field such as `position`). |
 | `DELETE /api/v1/boards/{board_id}/lists/{list_id}` | Deletes the list. Needs `list.delete` (Owner, Admin, Super Admin). The "are you sure?" step is in the web app: the API deletes at once. The cards of the list are deleted with it by the database. | 204 with no body. 403 `forbidden` for an Editor, Viewer or Auditor. 404 `not_found` as above. |
 
-- List answers have `id`, `board_id`, `title`, `created_at` and `updated_at`. The position is not sent: the lists already come in order. It is added when the live events need it (M4).
+- List answers have `id`, `board_id`, `title`, `created_at` and `updated_at`. The position is not sent: the lists already come in order.
 - A new list gets the highest position on the board plus 1024, so there is room to drop a list between two others later.
 - **Moving:** the client only says which list the moved one goes after. The server finds the next one and takes the position in the middle. If the two are too close (less than 0.001 apart), the server first numbers the lists of the board again (1024, 2048, ...), in the same transaction. Moves of lists on one board wait for each other (a lock on the board row), so two of them never choose the same position. See ADR 0006.
 - The list must belong to the board in the URL. A list of another board gets the same 404 as a list that does not exist.
-- Live events (`list.created`, `list.updated`, `list.moved`, `list.deleted`) start in M4.
+- Every change publishes a live event: `list.created`, `list.updated`, `list.moved` or `list.deleted`.
 
 ## Cards (FR-CRD-01 to FR-CRD-08, FR-RT-01, FR-BRD-05)
 
@@ -131,7 +131,27 @@ Cards live under their board, so the board ID in the URL is what the permission 
 - `version` starts at 1 and goes up by 1 on every edit (`PATCH`) and every move. Both must send the version the client saw. The database checks it and writes in one step (`UPDATE ... WHERE version = ...`), so when two people save at the same moment only one wins and the other gets 409 (FR-CRD-08). The permission is checked first, so a Viewer gets 403, never 409.
 - A new card gets the highest position in its list plus 1024, as for lists.
 - **Moving** works as for lists, inside the list the card goes to; the lock is on that list. Numbering cards again does not change their `version` or `updated_at`, so it never refuses an edit somebody has open.
-- Live events (`card.created`, `card.updated`, `card.moved`, `card.deleted`) start in M4.
+- Every change publishes a live event: `card.created`, `card.updated` (also for assigning), `card.moved` or `card.deleted`.
+
+## Live events (FR-RT-04, FR-RT-05, ADR 0007)
+
+After every saved change on a board, the service publishes one event to Redis, on the channel `board_events:{board_id}`. The API does not send them to browsers yet: the WebSocket comes next.
+
+```json
+{
+  "event": "card.moved",
+  "board_id": "...",
+  "actor_id": "...",
+  "created_at": "2026-12-22T10:00:00Z",
+  "payload": {"card_id": "...", "from_list_id": "...", "to_list_id": "...", "after_card_id": null, "version": 4}
+}
+```
+
+- The event keys are the `ActivityEvent` enum (`app/core/events.py`), and the payload of each one is in `docs/requirements.md`. `actor_id` is the user who made the change.
+- **After the commit, never before:** otherwise people could see a change that was then not saved. A refused change (403, 404, 409) publishes nothing.
+- **If Redis cannot take the event, the request still succeeds,** because the change is already saved. The error is logged (`event not published`), and the others see the change when they load the board again.
+- **Moves say "after which card", not a position number.** A move sometimes numbers the whole list again, so one number would not be enough, and the browser never sees positions.
+- Deleting a list publishes only `list.deleted`: its cards go with it, without events of their own.
 
 ## Errors
 

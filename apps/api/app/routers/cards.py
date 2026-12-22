@@ -12,6 +12,7 @@ from fastapi import APIRouter, Depends, status
 from app.core.database import SessionDep
 from app.core.dependencies import require_board_permission
 from app.core.permissions import PermissionKey
+from app.core.redis import RedisDep
 from app.models.user import User
 from app.schemas.card import CardCreate, CardMove, CardRead, CardUpdate
 from app.services import cards as cards_service
@@ -27,10 +28,15 @@ CanDeleteCard = Annotated[User, Depends(require_board_permission(PermissionKey.C
 
 @router.post("/lists/{list_id}/cards", status_code=status.HTTP_201_CREATED)
 async def create_card(
-    board_id: uuid.UUID, list_id: uuid.UUID, data: CardCreate, _: CanCreateCard, session: SessionDep
+    board_id: uuid.UUID,
+    list_id: uuid.UUID,
+    data: CardCreate,
+    actor: CanCreateCard,
+    session: SessionDep,
+    redis: RedisDep,
 ) -> CardRead:
     """Add a card at the end of a list. Editor, Admin, Owner or Super Admin (FR-CRD-01)."""
-    card = await cards_service.create_card(session, board_id, list_id, data)
+    card = await cards_service.create_card(session, redis, actor, board_id, list_id, data)
     return CardRead.model_validate(card)
 
 
@@ -55,11 +61,12 @@ async def update_card(
     board_id: uuid.UUID,
     card_id: uuid.UUID,
     data: CardUpdate,
-    _: CanUpdateCard,
+    actor: CanUpdateCard,
     session: SessionDep,
+    redis: RedisDep,
 ) -> CardRead:
     """Edit a card. Editor, Admin, Owner or Super Admin. A stale version gets 409 (FR-CRD-08)."""
-    card = await cards_service.update_card(session, board_id, card_id, data)
+    card = await cards_service.update_card(session, redis, actor, board_id, card_id, data)
     return CardRead.model_validate(card)
 
 
@@ -68,27 +75,32 @@ async def move_card(
     board_id: uuid.UUID,
     card_id: uuid.UUID,
     data: CardMove,
-    _: CanUpdateCard,
+    actor: CanUpdateCard,
     session: SessionDep,
+    redis: RedisDep,
 ) -> CardRead:
     """Move a card in its list or to another list of the board (FR-RT-01, FR-RT-06).
 
     Editor, Admin, Owner or Super Admin. 409 if the version is stale, or if the card to go
     after is no longer in the target list.
     """
-    card = await cards_service.move_card(session, board_id, card_id, data)
+    card = await cards_service.move_card(session, redis, actor, board_id, card_id, data)
     return CardRead.model_validate(card)
 
 
 @router.delete("/cards/{card_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_card(
-    board_id: uuid.UUID, card_id: uuid.UUID, _: CanDeleteCard, session: SessionDep
+    board_id: uuid.UUID,
+    card_id: uuid.UUID,
+    actor: CanDeleteCard,
+    session: SessionDep,
+    redis: RedisDep,
 ) -> None:
     """Delete a card. Admin, Owner or Super Admin (FR-CRD-07).
 
     The "are you sure?" step is in the web app. The API deletes at once.
     """
-    await cards_service.delete_card(session, board_id, card_id)
+    await cards_service.delete_card(session, redis, actor, board_id, card_id)
 
 
 @router.put("/cards/{card_id}/assignees/{user_id}")
@@ -96,14 +108,15 @@ async def assign_user(
     board_id: uuid.UUID,
     card_id: uuid.UUID,
     user_id: uuid.UUID,
-    _: CanUpdateCard,
+    actor: CanUpdateCard,
     session: SessionDep,
+    redis: RedisDep,
 ) -> CardRead:
     """Assign a board member to a card. Editor, Admin, Owner or Super Admin (FR-CRD-06).
 
     PUT, because repeating it gives the same result.
     """
-    card = await cards_service.assign_user(session, board_id, card_id, user_id)
+    card = await cards_service.assign_user(session, redis, actor, board_id, card_id, user_id)
     return CardRead.model_validate(card)
 
 
@@ -112,8 +125,9 @@ async def unassign_user(
     board_id: uuid.UUID,
     card_id: uuid.UUID,
     user_id: uuid.UUID,
-    _: CanUpdateCard,
+    actor: CanUpdateCard,
     session: SessionDep,
+    redis: RedisDep,
 ) -> None:
     """Remove a user from a card. Editor, Admin, Owner or Super Admin (FR-CRD-06)."""
-    await cards_service.unassign_user(session, board_id, card_id, user_id)
+    await cards_service.unassign_user(session, redis, actor, board_id, card_id, user_id)

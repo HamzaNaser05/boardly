@@ -12,11 +12,13 @@ from app.core.builtin_groups import (
     BOARD_VIEWER_GROUP_KEY,
 )
 from app.core.errors import NotFoundError
+from app.core.events import ActivityEvent
 from app.models.board import Board
 from app.models.user import User
 from app.repositories import boards as boards_repo
 from app.repositories.permissions import assign_group, get_group_by_key
 from app.schemas.board import BoardCreate, BoardListItem, BoardRole, BoardUpdate
+from app.services.events import publish_event
 from app.services.permissions import clear_user_permissions
 
 # The built-in board groups, and the role name the API uses for each.
@@ -84,24 +86,36 @@ async def get_board(session: AsyncSession, board_id: uuid.UUID) -> Board:
     return board
 
 
-async def update_board(session: AsyncSession, board_id: uuid.UUID, data: BoardUpdate) -> Board:
+async def update_board(
+    session: AsyncSession, redis: Redis, actor: User, board_id: uuid.UUID, data: BoardUpdate
+) -> Board:
     """Change the title and/or description (FR-BRD-03).
 
     Only the fields the client sent are changed. The permission check has already run.
     """
     board = await get_board(session, board_id)
+    changes: dict[str, str | None] = {}
     if "title" in data.model_fields_set and data.title is not None:
-        board.title = data.title
+        board.title = changes["title"] = data.title
     if "description" in data.model_fields_set:
         # null or an empty description (only spaces) means "no description".
-        board.description = data.description or None
+        board.description = changes["description"] = data.description or None
     await session.commit()
+    await publish_event(
+        redis,
+        ActivityEvent.BOARD_UPDATED,
+        board_id=board_id,
+        actor_id=actor.id,
+        payload={"changes": changes},
+    )
     # updated_at was changed by the database, so read the board again before returning it.
     await session.refresh(board)
     return board
 
 
-async def delete_board(session: AsyncSession, redis: Redis, board_id: uuid.UUID) -> None:
+async def delete_board(
+    session: AsyncSession, redis: Redis, actor: User, board_id: uuid.UUID
+) -> None:
     """Delete the board (FR-BRD-04).
 
     The database deletes its group assignments, lists and cards with it. Comments and
@@ -116,3 +130,10 @@ async def delete_board(session: AsyncSession, redis: Redis, board_id: uuid.UUID)
     # Their groups changed, so forget what we saved about them (docs/permissions.md).
     for member_id in member_ids:
         await clear_user_permissions(redis, member_id)
+    await publish_event(
+        redis,
+        ActivityEvent.BOARD_DELETED,
+        board_id=board_id,
+        actor_id=actor.id,
+        payload={},
+    )

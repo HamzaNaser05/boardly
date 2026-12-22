@@ -22,6 +22,7 @@ from app.core.builtin_groups import (
     USER_GROUP_KEY,
 )
 from app.core.database import get_session_factory
+from app.core.redis import get_redis
 from app.models.board import Board
 from app.models.card import Card
 from app.models.list import List
@@ -418,6 +419,8 @@ async def test_a_move_waits_while_another_move_holds_the_list(saved_board: Saved
         with pytest.raises(DBAPIError, match="lock timeout"):
             await cards_service.move_card(
                 other,
+                get_redis(),
+                User(id=uuid.uuid4()),
                 saved_board.board_id,
                 saved_board.card_ids[0],
                 CardMove(version=1, list_id=saved_board.list_id, after_card_id=None),
