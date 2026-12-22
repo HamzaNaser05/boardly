@@ -116,18 +116,20 @@ The Owner is stored in two places: `boards.owner_id` and an Owner row in `user_g
 | Field | Type | Notes |
 |---|---|---|
 | id | uuid | PK |
-| board_id | uuid | FK → boards |
-| invited_by | uuid | FK → users |
+| board_id | uuid | FK → boards, `ON DELETE CASCADE` (deleting a board deletes its invitations, FR-BRD-04); indexed |
+| invited_by | uuid | FK → users, `ON DELETE SET NULL`; null only if that user was deleted later |
 | email | citext | the invited address |
-| group_id | uuid | FK → permission_groups; the role offered: Admin, Editor or Viewer, never Owner (checked in the service layer) |
+| group_id | uuid | FK → permission_groups, `ON DELETE RESTRICT`; the role offered: Admin, Editor or Viewer, never Owner (checked in the service layer) |
 | token_hash | text | unique; SHA-256 of the token; single use |
 | status | enum `pending` \| `accepted` \| `revoked` | "expired" is not stored: a `pending` invitation whose `expires_at` has passed counts as expired |
 | sent_at | timestamptz | shown in the email |
 | expires_at | timestamptz | sent_at + 7 days; shown in the email with the duration |
-| accepted_by | uuid | FK → users, null until accepted |
+| accepted_by | uuid | FK → users, `ON DELETE SET NULL`; null until accepted, or if that user was deleted later |
 | responded_at | timestamptz | when the invitation was closed: accepted by the invitee, or revoked by an Admin |
 
 Constraints: unique `(board_id, email)` where `status = 'pending'` (a partial unique index), so the same person cannot have two pending invitations to one board, even if two requests arrive at the same moment.
+
+**Inviting again after an invitation expired:** the expired row is still `pending`, so it would block the new one. The service first sets it to `revoked`, in the same transaction.
 
 ### Content
 
