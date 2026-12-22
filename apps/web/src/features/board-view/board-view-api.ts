@@ -1,4 +1,4 @@
-// The calls that load one board and change its lists. Each page uses these, never fetch directly.
+// The calls that load and change one board and its lists. Each page uses these, never fetch directly.
 import { apiFetch } from '@/lib/api-client'
 import type { components } from '@/lib/api-types'
 
@@ -8,6 +8,7 @@ export type PermissionKey = components['schemas']['PermissionKey']
 export type BoardList = components['schemas']['ListRead']
 export type BoardCard = components['schemas']['CardRead']
 export type Member = components['schemas']['MemberRead']
+type BoardUpdate = components['schemas']['BoardUpdate']
 type ListCreate = components['schemas']['ListCreate']
 type ListUpdate = components['schemas']['ListUpdate']
 
@@ -27,6 +28,19 @@ export function getCards(boardId: string, signal?: AbortSignal) {
 
 export function getMembers(boardId: string, signal?: AbortSignal) {
   return apiFetch<Member[]>(`/boards/${boardId}/members`, { signal })
+}
+
+// Changes the title and description (FR-BRD-03).
+export function updateBoard(boardId: string, data: BoardUpdate) {
+  return apiFetch<components['schemas']['BoardRead']>(`/boards/${boardId}`, {
+    method: 'PATCH',
+    body: data,
+  })
+}
+
+// Deletes the board with its lists and cards (FR-BRD-04).
+export function deleteBoard(boardId: string) {
+  return apiFetch<void>(`/boards/${boardId}`, { method: 'DELETE' })
 }
 
 // The API puts the new list at the end of the board (FR-LST-01).

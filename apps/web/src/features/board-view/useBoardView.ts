@@ -4,6 +4,8 @@ import { getBoard, getCards, getLists, getMembers } from './board-view-api'
 
 // Where each part of a board is kept in the TanStack Query cache.
 export const boardKeys = {
+  // The start of all the keys below: everything we hold about this board.
+  all: (boardId: string) => ['board', boardId] as const,
   board: (boardId: string) => ['board', boardId, 'details'] as const,
   lists: (boardId: string) => ['board', boardId, 'lists'] as const,
   cards: (boardId: string) => ['board', boardId, 'cards'] as const,
