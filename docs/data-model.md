@@ -145,7 +145,7 @@ Constraints: unique `(board_id, email)` where `status = 'pending'` (a partial un
 **`card_assignees`**: card_id (PK, FK → cards, `ON DELETE CASCADE`), user_id (PK, FK → users, `ON DELETE CASCADE`, indexed). The pair is the primary key, so a user is assigned to a card only once. Deleting a card or a user removes the assignment. A card may have no assignees.
 
 - Assignees must be board members. The database cannot check this (a foreign key cannot point at the partial unique index of `user_group_assignments`), so the service checks it when assigning.
-- **For M5:** the service that removes a member from a board must also delete that user's rows in `card_assignees` for the cards of that board, in the same transaction.
+- Removing a member from a board, or leaving it, also deletes that user's rows in `card_assignees` for the cards of that board, in the same transaction (FR-COL-09).
 
 **`comments`**: id, card_id (FK), author_id (FK → users), body text (max 5,000 chars), edited_at, created_at.
 

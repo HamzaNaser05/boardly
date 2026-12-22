@@ -288,6 +288,49 @@ async def test_a_removed_member_is_disconnected_at_the_next_check(
         assert await ws.closed_with() == NOT_FOUND
 
 
+async def test_a_removed_member_is_disconnected_at_once_and_the_others_are_told(
+    client: AsyncClient, db_session: AsyncSession, board: Board, owner: User
+) -> None:
+    # The normal ping interval, so only the event can cause this.
+    viewer = await make_user(db_session, "viewer")
+    await give(db_session, viewer, BOARD_VIEWER_GROUP_KEY, board)
+
+    async with (
+        open_websocket(ws_url(board.id)) as theirs,
+        open_websocket(ws_url(board.id)) as others,
+    ):
+        for ws, user in ((theirs, viewer), (others, owner)):
+            await log_in(ws, user)
+            assert await ws.receive() == READY
+
+        await client.delete(f"/api/v1/boards/{board.id}/members/{viewer.id}", headers=auth(owner))
+
+        assert await theirs.closed_with() == NOT_FOUND
+        assert (await others.receive())["event"] == "member.removed"
+        # The others stay connected.
+        await rename(client, board, owner, "Still here")
+        assert (await others.receive())["event"] == "board.updated"
+
+
+async def test_a_super_admin_who_is_removed_still_sees_the_board(
+    client: AsyncClient, db_session: AsyncSession, board: Board, owner: User
+) -> None:
+    admin = await make_user(db_session, "root", system_group=SUPER_ADMIN_GROUP_KEY)
+    await give(db_session, admin, BOARD_VIEWER_GROUP_KEY, board)
+
+    async with open_websocket(ws_url(board.id)) as ws:
+        await log_in(ws, admin)
+        assert await ws.receive() == READY
+
+        await client.delete(f"/api/v1/boards/{board.id}/members/{admin.id}", headers=auth(owner))
+        await rename(client, board, owner, "New")
+
+        assert [(await ws.receive())["event"] for _ in range(2)] == [
+            "member.removed",
+            "board.updated",
+        ]
+
+
 async def test_the_check_also_happens_on_a_busy_board(
     db_session: AsyncSession, board: Board, monkeypatch: pytest.MonkeyPatch
 ) -> None:

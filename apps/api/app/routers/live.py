@@ -102,8 +102,16 @@ async def send_events(
     while True:
         text = await next_event(pubsub, timeout=max(0, next_ping - time.monotonic()))
         if text is not None:
+            event = BoardEvent.model_validate_json(text)
+            # This user was removed: do not wait for the next ping (FR-COL-09, FR-RT-07). We
+            # ask again instead of closing, because a Super Admin can still see every board.
+            if event.event == ActivityEvent.MEMBER_REMOVED and event.payload["user_id"] == str(
+                user_id
+            ):
+                async with session_factory() as session:
+                    await check_can_view(session, redis, user_id, board_id)
             await websocket.send_text(text)
-            if BoardEvent.model_validate_json(text).event == ActivityEvent.BOARD_DELETED:
+            if event.event == ActivityEvent.BOARD_DELETED:
                 raise NotFoundError("Board not found.")
 
         # Not "if text is None": on a busy board there may always be a next event, and the
