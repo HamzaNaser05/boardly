@@ -1,6 +1,6 @@
-// One board: its lists side by side, with their cards. The board can be edited
-// and deleted here, and its lists added, renamed and deleted. Cards can be added, and
-// dragged to another place, and opened, edited and deleted in the card window.
+// One board: its lists side by side, with their cards. The board can be edited and deleted
+// here, and its lists added, renamed, dragged and deleted. Cards can be added and dragged here,
+// and opened, edited and deleted in the card window.
 import { ArrowLeftIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link, Outlet, useParams } from 'react-router'

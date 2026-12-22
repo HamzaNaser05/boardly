@@ -185,6 +185,25 @@ describe('BoardPage', () => {
     },
   )
 
+  // The same check for a list. It is dragged by its title.
+  it.each([
+    ['cannot be dragged by a Viewer', ['board.view'], 1],
+    ['can be dragged with list.update', ['board.view', 'list.update'], 2],
+  ] satisfies [string, PermissionKey[], number][])(
+    'a list %s',
+    async (_, permissions, copies) => {
+      fakeBoardApi({ lists: [list('todo', 'To do')], permissions })
+      renderBoard()
+
+      const title = await screen.findByRole('heading', { name: 'To do' })
+      fireEvent.mouseDown(title, { button: 0, clientX: 0, clientY: 0 })
+      fireEvent.mouseMove(document, { clientX: 20, clientY: 0 })
+
+      expect(await screen.findAllByText('To do')).toHaveLength(copies)
+      fireEvent.mouseUp(document)
+    },
+  )
+
   it('shows the due date in my format, and marks an overdue card', async () => {
     fakeBoardApi({
       lists: [list('todo', 'To do')],

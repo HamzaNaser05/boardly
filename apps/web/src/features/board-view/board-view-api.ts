@@ -11,6 +11,7 @@ export type Member = components['schemas']['MemberRead']
 type BoardUpdate = components['schemas']['BoardUpdate']
 type ListCreate = components['schemas']['ListCreate']
 type ListUpdate = components['schemas']['ListUpdate']
+type ListMoveBody = components['schemas']['ListMove']
 type CardCreate = components['schemas']['CardCreate']
 type CardUpdate = components['schemas']['CardUpdate']
 type CardMoveBody = components['schemas']['CardMove']
@@ -59,6 +60,19 @@ export function createList(boardId: string, data: ListCreate) {
 export function renameList(boardId: string, listId: string, data: ListUpdate) {
   return apiFetch<BoardList>(`/boards/${boardId}/lists/${listId}`, {
     method: 'PATCH',
+    body: data,
+  })
+}
+
+// Puts the list right after another one, or first (FR-LST-04). 409 if the list to go after is no
+// longer on the board.
+export function saveListMove(
+  boardId: string,
+  listId: string,
+  data: ListMoveBody,
+) {
+  return apiFetch<BoardList>(`/boards/${boardId}/lists/${listId}/move`, {
+    method: 'POST',
     body: data,
   })
 }

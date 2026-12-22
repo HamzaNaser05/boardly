@@ -12,13 +12,15 @@ import { DueDate, type DateSettings } from './DueDate'
 export function CardTile({
   card,
   dateSettings,
-  isOverlay = false,
+  isCopy = false,
+  className,
 }: {
   card: BoardCard
   dateSettings: DateSettings
-  // The copy that follows the pointer during a drag. It only shows the card: no link, because
-  // the real card is still on the page.
-  isOverlay?: boolean
+  // A copy that follows the pointer during a drag. It only shows the card: no link, because the
+  // real card is still on the page.
+  isCopy?: boolean
+  className?: string
 }) {
   const hasFooter = card.due_date !== null || card.assignees.length > 0
 
@@ -26,11 +28,11 @@ export function CardTile({
     <article
       className={cn(
         'relative space-y-2 rounded-lg border bg-card p-3 text-sm shadow-xs hover:border-ring',
-        isOverlay && 'cursor-grabbing border-ring shadow-lg',
+        className,
       )}
     >
       <h3 className="wrap-anywhere">
-        {isOverlay ? (
+        {isCopy ? (
           card.title
         ) : (
           /* "after:absolute after:inset-0" stretches the link over the whole card, so a click

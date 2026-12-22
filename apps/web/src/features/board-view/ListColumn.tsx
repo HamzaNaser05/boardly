@@ -1,7 +1,13 @@
 // One list of the board: a column with its title, its menu, its cards and "Add card".
-import { useDroppable } from '@dnd-kit/core'
-import { SortableContext, verticalListSortingStrategy } from '@dnd-kit/sortable'
+import {
+  SortableContext,
+  useSortable,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable'
+import { CSS } from '@dnd-kit/utilities'
 import { useRef } from 'react'
+
+import { cn } from '@/lib/utils'
 
 import { AddCard } from './AddCard'
 import type { BoardCard, BoardList } from './board-view-api'
@@ -16,6 +22,7 @@ export function ListColumn({
   dateSettings,
   canRename,
   canDelete,
+  canMove,
   canAddCard,
   canMoveCards,
 }: {
@@ -24,37 +31,55 @@ export function ListColumn({
   dateSettings: DateSettings
   canRename: boolean
   canDelete: boolean
+  canMove: boolean
   canAddCard: boolean
   canMoveCards: boolean
 }) {
   const titleId = `list-${list.id}`
   const lastCardRef = useRef<HTMLLIElement>(null)
-  // The whole column is a place to drop a card: also an empty list, and the space under a
-  // short one.
-  const { setNodeRef } = useDroppable({
-    id: list.id,
-    data: { listId: list.id },
-    disabled: !canMoveCards,
-  })
+  // The list can be dragged, and it is a place to drop another list or a card. The whole column
+  // counts for a card: also an empty list, and the space under a short one.
+  const { setNodeRef, listeners, transform, transition, isDragging } =
+    useSortable({
+      id: list.id,
+      data: { listId: list.id },
+      disabled: { draggable: !canMove, droppable: !canMove && !canMoveCards },
+    })
 
   return (
-    <li ref={setNodeRef} className={`flex flex-col ${LIST_WIDTH}`}>
+    <li
+      ref={setNodeRef}
+      // Moves the list out of the way while another one is dragged over it.
+      style={{ transform: CSS.Translate.toString(transform), transition }}
+      // While it is dragged, a pale list marks the place where it will land.
+      className={cn('flex flex-col', LIST_WIDTH, isDragging && 'opacity-40')}
+    >
       {/* As tall as its cards, but never taller than the board: then the cards scroll inside. */}
       <section
         aria-labelledby={titleId}
         className="flex min-h-0 flex-col rounded-xl border bg-muted"
       >
-        <div className="flex items-start justify-between gap-2 px-3 pt-3 pb-2 text-sm">
-          <h2 id={titleId} className="font-semibold wrap-anywhere">
-            {list.title}
-          </h2>
-          <div className="flex shrink-0 items-center gap-1">
-            <span className="text-muted-foreground">
+        <div className="flex items-start text-sm">
+          {/* The list is dragged by this part. The menu is outside it: its dialogs pass their
+              mouse events up to here, so selecting text in "Rename" would drag the list. */}
+          <div
+            className={cn(
+              'flex min-w-0 grow items-start justify-between gap-2 pt-3 pb-2 pl-3',
+              canMove && 'cursor-grab select-none',
+            )}
+            {...listeners}
+          >
+            <h2 id={titleId} className="font-semibold wrap-anywhere">
+              {list.title}
+            </h2>
+            <span className="shrink-0 text-muted-foreground">
               {cards.length}
               <span className="sr-only">
                 {cards.length === 1 ? ' card' : ' cards'}
               </span>
             </span>
+          </div>
+          <div className="shrink-0 pt-3 pr-3 pl-1">
             <ListMenu
               list={list}
               cardCount={cards.length}
