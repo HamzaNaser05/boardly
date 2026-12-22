@@ -7,7 +7,7 @@ import uuid
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import func, select, update
+from sqlalchemy import case, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.card import Card
@@ -82,6 +82,35 @@ async def update_card_if_version_matches(
         .execution_options(populate_existing=True)
     )
     return result.scalar_one_or_none()
+
+
+async def get_other_positions(
+    session: AsyncSession, list_id: uuid.UUID, card_id: uuid.UUID
+) -> list[tuple[uuid.UUID, Decimal]]:
+    """The (id, position) of every card in this list except this one, in order."""
+    rows = await session.execute(
+        select(Card.id, Card.position)
+        .where(Card.list_id == list_id, Card.id != card_id)
+        .order_by(Card.position, Card.id)
+    )
+    return [(other_id, position) for other_id, position in rows]
+
+
+async def save_positions(
+    session: AsyncSession, list_id: uuid.UUID, positions: dict[uuid.UUID, Decimal]
+) -> None:
+    """Give each card (by ID) of this list its new position, in one statement.
+
+    version and updated_at keep their values: numbering the cards again is not a change the
+    user made, and a new version would refuse the edits of people who have a card open.
+    """
+    await session.execute(
+        update(Card)
+        # Check the list again: a card may have moved to another list a moment ago, and its
+        # new position there must not be overwritten.
+        .where(Card.id.in_(positions), Card.list_id == list_id)
+        .values(position=case(positions, value=Card.id), updated_at=Card.updated_at)
+    )
 
 
 async def delete_card(session: AsyncSession, card: Card) -> None:

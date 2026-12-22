@@ -1,6 +1,7 @@
 """Small helpers shared by several test files."""
 
 import uuid
+from dataclasses import dataclass
 from decimal import Decimal
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -68,3 +69,12 @@ async def make_assignee(session: AsyncSession, card: Card, user: User) -> None:
     """Assign a user to a card, without checking that they are a board member."""
     session.add(CardAssignee(card_id=card.id, user_id=user.id))
     await session.flush()
+
+
+@dataclass
+class SavedBoard:
+    """The IDs of the board that the saved_board fixture (conftest.py) really commits."""
+
+    board_id: uuid.UUID
+    list_id: uuid.UUID
+    card_ids: list[uuid.UUID]

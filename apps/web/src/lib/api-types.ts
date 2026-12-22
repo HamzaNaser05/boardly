@@ -322,6 +322,28 @@ export interface paths {
         patch: operations["rename_list_api_v1_boards__board_id__lists__list_id__patch"];
         trace?: never;
     };
+    "/api/v1/boards/{board_id}/lists/{list_id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move List
+         * @description Reorder the lists. Editor, Admin, Owner or Super Admin (FR-LST-04).
+         *
+         *     409 if the list to go after is no longer on the board.
+         */
+        post: operations["move_list_api_v1_boards__board_id__lists__list_id__move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/boards/{board_id}/lists/{list_id}/cards": {
         parameters: {
             query?: never;
@@ -390,6 +412,29 @@ export interface paths {
          * @description Edit a card. Editor, Admin, Owner or Super Admin. A stale version gets 409 (FR-CRD-08).
          */
         patch: operations["update_card_api_v1_boards__board_id__cards__card_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/boards/{board_id}/cards/{card_id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move Card
+         * @description Move a card in its list or to another list of the board (FR-RT-01, FR-RT-06).
+         *
+         *     Editor, Admin, Owner or Super Admin. 409 if the version is stale, or if the card to go
+         *     after is no longer in the target list.
+         */
+        post: operations["move_card_api_v1_boards__board_id__cards__card_id__move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/boards/{board_id}/cards/{card_id}/assignees/{user_id}": {
@@ -588,6 +633,21 @@ export interface components {
             title: string;
         };
         /**
+         * CardMove
+         * @description Body of POST /boards/{board_id}/cards/{card_id}/move (FR-RT-01).
+         */
+        CardMove: {
+            /** Version */
+            version: number;
+            /**
+             * List Id
+             * Format: uuid
+             */
+            list_id: string;
+            /** After Card Id */
+            after_card_id: string | null;
+        };
+        /**
          * CardRead
          * @description A card as the API returns it.
          *
@@ -671,11 +731,19 @@ export interface components {
             title: string;
         };
         /**
+         * ListMove
+         * @description Body of POST /boards/{board_id}/lists/{list_id}/move (FR-LST-04).
+         */
+        ListMove: {
+            /** After List Id */
+            after_list_id: string | null;
+        };
+        /**
          * ListRead
          * @description A list as the API returns it.
          *
          *     The position is not sent: the lists already come in order. It will be added when the
-         *     move endpoint and the live events need it (M4).
+         *     live events need it (M4).
          */
         ListRead: {
             /**
@@ -1474,6 +1542,42 @@ export interface operations {
             };
         };
     };
+    move_list_api_v1_boards__board_id__lists__list_id__move_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                board_id: string;
+                list_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ListMove"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     create_card_api_v1_boards__board_id__lists__list_id__cards_post: {
         parameters: {
             query?: never;
@@ -1616,6 +1720,42 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CardUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CardRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_card_api_v1_boards__board_id__cards__card_id__move_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                board_id: string;
+                card_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CardMove"];
             };
         };
         responses: {

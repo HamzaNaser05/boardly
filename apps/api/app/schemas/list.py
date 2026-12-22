@@ -1,4 +1,4 @@
-"""Request and response bodies for lists (FR-LST-01, FR-LST-02)."""
+"""Request and response bodies for lists (FR-LST-01, FR-LST-02, FR-LST-04)."""
 
 import uuid
 from datetime import datetime
@@ -33,11 +33,22 @@ class ListUpdate(BaseModel):
     title: ListTitle
 
 
+class ListMove(BaseModel):
+    """Body of POST /boards/{board_id}/lists/{list_id}/move (FR-LST-04)."""
+
+    # Unknown fields are rejected, so a client cannot send a position.
+    model_config = ConfigDict(extra="forbid")
+
+    # The list it goes right after; null means the first place. It has no default, so a client
+    # that forgets it gets an error instead of moving the list to the start.
+    after_list_id: uuid.UUID | None
+
+
 class ListRead(BaseModel):
     """A list as the API returns it.
 
     The position is not sent: the lists already come in order. It will be added when the
-    move endpoint and the live events need it (M4).
+    live events need it (M4).
     """
 
     # Lets us build it straight from a List model object.

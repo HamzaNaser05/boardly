@@ -28,6 +28,15 @@ async def get_board(session: AsyncSession, board_id: uuid.UUID) -> Board | None:
     return await session.get(Board, board_id)
 
 
+async def get_board_for_update(session: AsyncSession, board_id: uuid.UUID) -> Board | None:
+    """Like get_board, but locks the row until this transaction ends.
+
+    Another request that asks for the same lock waits, so moves of lists on one board happen
+    one after the other.
+    """
+    return await session.scalar(select(Board).where(Board.id == board_id).with_for_update())
+
+
 async def get_board_member_ids(session: AsyncSession, board_id: uuid.UUID) -> list[uuid.UUID]:
     """Everyone who has a group on this board (the Owner included)."""
     user_ids = await session.scalars(

@@ -23,7 +23,8 @@ class List(TimestampMixin, Base):
 
     # Fractional ordering: a list dropped between 1 and 2 gets 1.5, so a move changes one row
     # instead of renumbering all of them. A Numeric without a size has no limit on its
-    # digits (a float would run out after about 50 halvings). The server calculates it,
+    # digits (a float would run out after about 50 halvings), and the server numbers the
+    # items again when two get too close (app/core/positions.py). The server calculates it,
     # the client never sends it.
     position: Mapped[Decimal] = mapped_column(Numeric)
 
