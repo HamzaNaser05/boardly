@@ -51,6 +51,7 @@ export function CardMenu({
 
       <Dialog open={isDeleteOpen} onOpenChange={setIsDeleteOpen}>
         <DialogContent
+          size="small"
           // The menu item that opened the dialog is gone by now, so we say where the keyboard
           // focus goes: back to the "..." button.
           onCloseAutoFocus={(event) => {

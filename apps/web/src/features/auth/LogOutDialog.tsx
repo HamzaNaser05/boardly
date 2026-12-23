@@ -42,7 +42,7 @@ export function LogOutDialog() {
       <DialogTrigger asChild>
         <Button variant="outline">Log out</Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent size="small">
         <DialogHeader>
           <DialogTitle>Log out?</DialogTitle>
           <DialogDescription>

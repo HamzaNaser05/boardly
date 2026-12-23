@@ -56,7 +56,8 @@ export function RenameListContent({
       onSubmit={(event) => {
         void handleSubmit((values) => renameMutation.mutate(values))(event)
       }}
-      className="space-y-4"
+      // Fills the window, so the buttons are at the bottom.
+      className="flex grow flex-col gap-5"
     >
       <DialogHeader>
         <DialogTitle>Rename list</DialogTitle>

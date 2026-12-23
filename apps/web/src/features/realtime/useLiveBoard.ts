@@ -13,7 +13,7 @@ import { connectToBoard, type BoardEvent } from './live-connection'
 
 export type LiveState = 'connecting' | 'live' | 'reconnecting'
 
-function partsToReload({ event, board_id }: BoardEvent): QueryKey[] {
+function partsToReload({ event, board_id, payload }: BoardEvent): QueryKey[] {
   switch (event) {
     case 'card.created':
     case 'card.updated':
@@ -29,6 +29,11 @@ function partsToReload({ event, board_id }: BoardEvent): QueryKey[] {
       return [boardKeys.lists(board_id), boardKeys.cards(board_id)]
     case 'board.updated':
       return [boardKeys.board(board_id)]
+    case 'comment.created':
+    case 'comment.updated':
+    case 'comment.deleted':
+      // Only the comments of that card, and only if its window is open now.
+      return [boardKeys.comments(board_id, String(payload.card_id))]
     default:
       // The members changed, or an event from a later milestone. A new role changes the board's
       // permissions too, and a removed member is gone from the cards, so load everything.

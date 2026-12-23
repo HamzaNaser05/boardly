@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatDay, isOverdue, dayIn } from './dates'
+import { formatDay, formatMoment, isOverdue, dayIn } from './dates'
 
 describe('formatDay', () => {
   it('uses the format the user chose', () => {
@@ -18,6 +18,22 @@ describe('dayIn', () => {
     expect(dayIn('UTC', LATE_EVENING_UTC)).toBe('2027-01-15')
     expect(dayIn('Asia/Amman', LATE_EVENING_UTC)).toBe('2027-01-16')
     expect(dayIn('America/New_York', LATE_EVENING_UTC)).toBe('2027-01-15')
+  })
+})
+
+describe('formatMoment', () => {
+  it('uses the time zone and the date format of the user', () => {
+    const iso = LATE_EVENING_UTC.toISOString()
+    expect(
+      formatMoment(iso, { time_zone: 'UTC', date_format: 'DD/MM/YYYY' }),
+    ).toBe('15/01/2027 22:30')
+    // Already the next day there, and midnight is 00 and not 24.
+    expect(
+      formatMoment('2027-01-15T21:05:00Z', {
+        time_zone: 'Asia/Amman',
+        date_format: 'YYYY-MM-DD',
+      }),
+    ).toBe('2027-01-16 00:05')
   })
 })
 

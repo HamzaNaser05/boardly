@@ -1,5 +1,6 @@
 // The invitations that nobody has accepted yet, in the Share window (FR-COL-07).
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { MailIcon } from 'lucide-react'
 import { useState } from 'react'
 
 import { LoadingPlaceholder } from '@/components/LoadingPlaceholder'
@@ -44,7 +45,11 @@ export function PendingInvitations(props: SharedProps) {
 
   return (
     <section aria-labelledby="pending-invitations" className="space-y-3">
-      <h3 id="pending-invitations" className="font-medium">
+      <h3
+        id="pending-invitations"
+        className="flex items-center gap-2 text-xl font-bold"
+      >
+        <MailIcon aria-hidden className="size-5" />
         Pending invitations
       </h3>
       {error && (
@@ -93,7 +98,7 @@ function InvitationList({
     return <p className="text-muted-foreground">Nobody is waiting.</p>
   }
   return (
-    <ul aria-labelledby="pending-invitations" className="space-y-4">
+    <ul aria-labelledby="pending-invitations" className="divide-y">
       {invitations.map((invitation) => (
         <InvitationRow
           key={invitation.id}
@@ -147,7 +152,7 @@ function InvitationRow({
   )
 
   return (
-    <li className="space-y-2">
+    <li className="space-y-2 py-4">
       <div className="flex items-start gap-3">
         <div className="min-w-0 grow">
           <p className="wrap-anywhere">{email}</p>

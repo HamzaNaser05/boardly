@@ -122,6 +122,7 @@ export function BoardPage() {
             canDelete: can('card.delete'),
             onMoveCard: move,
             isMoving,
+            can,
           } satisfies CardWindowContext
         }
       />

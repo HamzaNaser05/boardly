@@ -72,7 +72,7 @@ export function BoardMenu({ board }: { board: Board }) {
         </DialogContent>
       </Dialog>
       <Dialog open={openDialog === 'delete'} onOpenChange={closeDialog}>
-        <DialogContent onCloseAutoFocus={returnFocus}>
+        <DialogContent size="small" onCloseAutoFocus={returnFocus}>
           <DeleteBoardContent board={board} />
         </DialogContent>
       </Dialog>
