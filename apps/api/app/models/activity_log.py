@@ -17,7 +17,7 @@ class ActivityLog(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
 
-    # Null for admin events (group.*), which belong to no board.
+    # Null for admin events (group.*, user.*), which belong to no board.
     # Not a foreign key, on purpose: the log must still say who deleted a board after the board
     # is gone, and which board every older row was about.
     board_id: Mapped[uuid.UUID | None]

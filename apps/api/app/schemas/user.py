@@ -42,7 +42,11 @@ class UserRead(BaseModel):
 
 
 class UserUpdate(BaseModel):
-    """Body of PATCH /users/me. Only the display name can change here (FR-AUTH-12)."""
+    """Body of PATCH /users/me (FR-AUTH-12) and PATCH /admin/users/{user_id} (FR-ADM-02).
+
+    Only the display name can change. Unknown fields are rejected, so an admin cannot send an
+    email or a password either: with one of those, they could take over the account.
+    """
 
     model_config = ConfigDict(extra="forbid")
 

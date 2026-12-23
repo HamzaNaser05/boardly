@@ -31,6 +31,18 @@ async def get_user_by_id(session: AsyncSession, user_id: uuid.UUID) -> User | No
     return await session.get(User, user_id)
 
 
+async def get_user_for_update(session: AsyncSession, user_id: uuid.UUID) -> User | None:
+    """Return the user and lock the row, so two changes of one account take turns."""
+    return await session.scalar(
+        select(User)
+        .where(User.id == user_id)
+        # key_share: the weaker lock. Others can still add rows that point to this user.
+        .with_for_update(key_share=True)
+        # Read the row again, also if this session already holds the user.
+        .execution_options(populate_existing=True)
+    )
+
+
 async def get_user_by_email(session: AsyncSession, email: str) -> User | None:
     """Return the user with this email, or None. Upper/lower case does not matter (citext)."""
     return await session.scalar(select(User).where(User.email == email))

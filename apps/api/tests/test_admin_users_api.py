@@ -1,4 +1,4 @@
-"""Tests for the admin endpoints for users and their groups (FR-ADM-04, FR-ADM-06 to FR-ADM-08)."""
+"""Tests for the admin endpoints for accounts and their groups (FR-ADM-02, 04, 06, 07, 08)."""
 
 import asyncio
 import contextlib
@@ -8,7 +8,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import pytest
-from httpx import AsyncClient
+from httpx import AsyncClient, Response
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -22,11 +22,14 @@ from app.core.builtin_groups import (
 )
 from app.core.database import get_session_factory
 from app.core.errors import ConflictError, ForbiddenError
+from app.core.permissions import PermissionKey
 from app.core.redis import get_redis
 from app.models.activity_log import ActivityLog
+from app.models.refresh_token import RefreshToken
 from app.models.user import User
 from app.models.user_group_assignment import UserGroupAssignment
 from app.repositories import permissions as permissions_repo
+from app.repositories.refresh_tokens import create_refresh_token
 from app.routers.admin_users import SEARCH_MAX_LENGTH
 from app.services import admin_users as admin_users_service
 from app.services.activity import log_activity
@@ -80,11 +83,23 @@ async def group_names(client: AsyncClient, actor: User, user: User) -> list[str]
     return [group["name"] for group in found["groups"]]
 
 
+async def send(client: AsyncClient, actor: User, user_id: uuid.UUID, action: str) -> Response:
+    """Rename, deactivate or activate this account."""
+    url = f"{USERS_URL}/{user_id}"
+    if action == "rename":
+        return await client.patch(url, json={"display_name": "New"}, headers=auth(actor))
+    return await client.post(f"{url}/{action}", headers=auth(actor))
+
+
+async def change(client: AsyncClient, actor: User, user: User, action: str) -> int:
+    return (await send(client, actor, user.id, action)).status_code
+
+
 # --- Who may do what (every built-in group on every endpoint) ---
 
 
 @pytest.mark.parametrize("group_key", [group.key for group in BUILTIN_GROUPS])
-async def test_only_a_super_admin_gives_groups_and_an_auditor_may_look(
+async def test_only_a_super_admin_changes_users_and_an_auditor_may_look(
     client: AsyncClient, db_session: AsyncSession, root: User, ada: User, group_key: str
 ) -> None:
     url = await url_for(db_session, ada, AUDITOR_GROUP_KEY)
@@ -99,19 +114,30 @@ async def test_only_a_super_admin_gives_groups_and_an_auditor_may_look(
         (await client.get(USERS_URL, headers=auth(actor))).status_code,
         (await client.put(url, headers=auth(actor))).status_code,
         (await client.delete(url, headers=auth(actor))).status_code,
+        await change(client, actor, ada, "rename"),
+        await change(client, actor, ada, "deactivate"),
+        await change(client, actor, ada, "activate"),
     ]
 
     expected = {
-        SUPER_ADMIN_GROUP_KEY: [200, 204, 204],
-        AUDITOR_GROUP_KEY: [200, 403, 403],
+        SUPER_ADMIN_GROUP_KEY: [200, 204, 204, 200, 200, 200],
+        AUDITOR_GROUP_KEY: [200, 403, 403, 403, 403, 403],
     }
-    assert statuses == expected.get(group_key, [403] * 3)
+    assert statuses == expected.get(group_key, [403] * 6)
 
 
 async def test_every_endpoint_needs_a_log_in(client: AsyncClient) -> None:
-    url = f"{USERS_URL}/{uuid.uuid4()}/groups/{uuid.uuid4()}"
-    responses = [await client.get(USERS_URL), await client.put(url), await client.delete(url)]
-    assert [response.status_code for response in responses] == [401] * 3
+    user = f"{USERS_URL}/{uuid.uuid4()}"
+    url = f"{user}/groups/{uuid.uuid4()}"
+    responses = [
+        await client.get(USERS_URL),
+        await client.put(url),
+        await client.delete(url),
+        await client.patch(user, json={"display_name": "New"}),
+        await client.post(f"{user}/deactivate"),
+        await client.post(f"{user}/activate"),
+    ]
+    assert [response.status_code for response in responses] == [401] * 6
 
 
 # --- The list (FR-ADM-07) ---
@@ -419,8 +445,14 @@ async def two_super_admins(test_database: None) -> AsyncIterator[list[User]]:
             await session.commit()
 
 
+@pytest.mark.parametrize(
+    "actions", [("take", "take"), ("deactivate", "deactivate"), ("take", "deactivate")]
+)
 async def test_two_super_admins_cannot_remove_each_other_at_the_same_moment(
-    two_super_admins: list[User], clean_redis: None, monkeypatch: pytest.MonkeyPatch
+    actions: tuple[str, str],
+    two_super_admins: list[User],
+    clean_redis: None,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     first, second = two_super_admins
     both_passed_the_checks = asyncio.Barrier(2)
@@ -436,15 +468,20 @@ async def test_two_super_admins_cannot_remove_each_other_at_the_same_moment(
 
     monkeypatch.setattr("app.services.admin_users.log_activity", wait_for_the_other)
 
-    async def remove(actor: User, target: User) -> None:
+    async def remove(actor: User, target: User, action: str) -> None:
         async with get_session_factory()() as session:
+            if action == "deactivate":
+                await admin_users_service.deactivate_user(session, get_redis(), actor, target.id)
+                return
             super_admin = await group_id(session, SUPER_ADMIN_GROUP_KEY)
             await admin_users_service.take_group(
                 session, get_redis(), actor, target.id, super_admin
             )
 
     results = await asyncio.gather(
-        remove(first, second), remove(second, first), return_exceptions=True
+        remove(first, second, actions[0]),
+        remove(second, first, actions[1]),
+        return_exceptions=True,
     )
 
     # One worked. The other had to wait, and was then refused: because nobody else is left (409),
@@ -453,7 +490,152 @@ async def test_two_super_admins_cannot_remove_each_other_at_the_same_moment(
     assert len(refused) == 1
     assert isinstance(refused[0], ConflictError | ForbiddenError)
     async with get_session_factory()() as session:
-        holders = await permissions_repo.get_user_ids_with_group(
-            session, await group_id(session, SUPER_ADMIN_GROUP_KEY)
+        active = await session.scalars(
+            select(User.id)
+            .join(UserGroupAssignment, UserGroupAssignment.user_id == User.id)
+            .where(
+                UserGroupAssignment.group_id == await group_id(session, SUPER_ADMIN_GROUP_KEY),
+                User.is_active,
+            )
         )
-    assert len(holders) == 1
+        assert len(active.all()) == 1
+
+
+# --- Changing, deactivating and activating an account (FR-ADM-02) ---
+
+
+async def test_renaming_a_user(
+    client: AsyncClient, db_session: AsyncSession, root: User, ada: User
+) -> None:
+    ada_id = str(ada.id)
+
+    responses = [await send(client, root, ada.id, "rename") for _ in range(2)]
+
+    for response in responses:
+        assert response.status_code == 200
+        assert response.json()["display_name"] == "New"
+        assert [group["name"] for group in response.json()["groups"]] == ["User"]
+    # The second time nothing changed. The log says what changed, but no names.
+    assert await log(db_session) == [
+        ("user.updated", {"user_id": ada_id, "changed": ["display_name"]})
+    ]
+    assert (await db_session.get_one(User, uuid.UUID(ada_id))).display_name == "New"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {},
+        {"display_name": "  "},
+        # With one of these, an admin could take over the account.
+        {"display_name": "New", "email": "mine@example.com"},
+        {"display_name": "New", "password": "a-new-password"},
+        {"display_name": "New", "is_active": False},
+    ],
+)
+async def test_only_the_name_can_change(
+    client: AsyncClient, root: User, ada: User, body: dict[str, Any]
+) -> None:
+    response = await client.patch(f"{USERS_URL}/{ada.id}", json=body, headers=auth(root))
+
+    assert response.status_code == 422
+
+
+async def test_a_deactivated_user_is_out_until_activated(
+    client: AsyncClient, db_session: AsyncSession, root: User, ada: User
+) -> None:
+    ada_id = ada.id
+    now = datetime.now(UTC)
+    for owner in (ada, root):
+        await create_refresh_token(
+            db_session,
+            user_id=owner.id,
+            token_hash=f"hash of {owner.display_name}",
+            expires_at=now + timedelta(days=1),
+        )
+    board = await board_owned_by(db_session, ada)
+    board_url = f"/api/v1/boards/{board.id}"
+    await db_session.commit()
+
+    async def ada_opens_her_board() -> int:
+        return (await client.get(board_url, headers=auth(ada))).status_code
+
+    assert await ada_opens_her_board() == 200
+
+    response = await send(client, root, ada_id, "deactivate")
+
+    assert response.status_code == 200
+    assert response.json()["is_active"] is False
+    assert await ada_opens_her_board() == 403
+    # Her saved log-ins are over, and nobody else's.
+    revoked = await db_session.execute(
+        select(RefreshToken.token_hash, RefreshToken.revoked_at.is_not(None)).order_by(
+            RefreshToken.token_hash
+        )
+    )
+    assert [tuple(row) for row in revoked] == [("hash of ada", True), ("hash of root", False)]
+
+    response = await send(client, root, ada_id, "activate")
+
+    assert response.json()["is_active"] is True
+    # Nothing was lost: she still owns the board.
+    assert await ada_opens_her_board() == 200
+    assert await log(db_session) == [
+        ("user.deactivated", {"user_id": str(ada_id)}),
+        ("user.activated", {"user_id": str(ada_id)}),
+    ]
+    assert (await db_session.get_one(User, ada_id)).is_active is True
+
+
+async def test_doing_it_twice_changes_and_logs_nothing(
+    client: AsyncClient, db_session: AsyncSession, root: User, ada: User
+) -> None:
+    actions = ["activate", "deactivate", "deactivate", "activate", "activate"]
+
+    assert [await change(client, root, ada, action) for action in actions] == [200] * 5
+
+    assert [event for event, _ in await log(db_session)] == ["user.deactivated", "user.activated"]
+
+
+async def test_nobody_can_deactivate_themselves(
+    client: AsyncClient, db_session: AsyncSession, root: User, ada: User
+) -> None:
+    # Another Super Admin is left, so only this rule says no.
+    await give(db_session, ada, SUPER_ADMIN_GROUP_KEY)
+
+    assert await change(client, root, root, "deactivate") == 403
+    assert await change(client, ada, root, "deactivate") == 200
+
+
+async def test_the_last_active_super_admin_cannot_be_deactivated(
+    client: AsyncClient, db_session: AsyncSession, root: User
+) -> None:
+    # Every permission, but not the Super Admin group: only then can somebody else try this.
+    everything = [key.value for key in PermissionKey]
+    strong = await user_with(client, db_session, root, "strong", *everything)
+
+    assert await change(client, strong, root, "deactivate") == 409
+    assert await change(client, root, strong, "deactivate") == 200
+
+
+@pytest.mark.parametrize("action", ["rename", "deactivate", "activate"])
+async def test_nobody_can_change_a_user_with_more_permissions(
+    client: AsyncClient, db_session: AsyncSession, root: User, ada: User, action: str
+) -> None:
+    # board.create too, because every account has the User group.
+    manager = await user_with(client, db_session, root, "manager", "user.update", "user.delete")
+    auditor = await make_user(db_session, "auditor", system_group=AUDITOR_GROUP_KEY)
+    # Being the Owner of a board does not make somebody stronger here.
+    await board_owned_by(db_session, ada)
+
+    refused = await send(client, manager, auditor.id, action)
+
+    check_missing(refused, "board.view", "user.view", "group.view", "activity.read")
+    assert await change(client, manager, ada, action) == 200
+
+
+@pytest.mark.parametrize("action", ["rename", "deactivate", "activate"])
+async def test_changing_a_user_who_does_not_exist(
+    client: AsyncClient, root: User, action: str
+) -> None:
+    assert (await send(client, root, uuid.uuid4(), action)).status_code == 404

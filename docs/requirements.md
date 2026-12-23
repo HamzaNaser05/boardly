@@ -159,7 +159,7 @@ There are 70 functional requirements across 9 areas. 54 are Must: the capstone s
 Events are a fixed set, defined once as one enum in the backend (`ActivityEvent` in Python, `activity_event` in PostgreSQL) and generated into the frontend types. There are two kinds:
 
 - **Board events** are sent live to everyone viewing the board, and saved in the activity log (except presence events).
-- **Admin events** are permission-group changes. They belong to no board, are never sent live, and are only saved in the activity log.
+- **Admin events** are changes of permission groups and of accounts by an admin. They belong to no board, are never sent live, and are only saved in the activity log.
 
 Each live message carries the event key, board ID, the user who made the change, the time, and a payload.
 
@@ -195,6 +195,10 @@ Each live message carries the event key, board ID, the user who made the change,
 | `group.deleted` | A custom group is deleted | group ID, name |
 | `group.assigned` | A system group is given to a user | user ID, group ID |
 | `group.unassigned` | A system group is taken from a user | user ID, group ID |
+| `user.updated` | An admin changes the display name of a user | user ID, which fields changed (never the name itself) |
+| `user.deactivated` | An admin blocks an account | user ID |
+| `user.activated` | An admin lets a blocked account in again | user ID |
+| `user.deleted` | An admin deletes an account | user ID |
 
 **What the activity log saves.** The payload is the same as in the tables above, except:
 
@@ -220,13 +224,13 @@ Each live message carries the event key, board ID, the user who made the change,
 | ID | Requirement | Priority |
 | --- | --- | --- |
 | FR-ADM-01 | The first Super Admin is created by a seed command, never through sign-up. | Must |
-| FR-ADM-02 | A Super Admin can view, edit and delete any board, list, card and user. They can view and delete any comment, but not edit it: only its author can (FR-CMT-03), because a comment shows its author's name. | Must |
+| FR-ADM-02 | A Super Admin can view, edit and delete any board, list, card and user. Editing a user means changing the display name, and deactivating or activating the account; never the email or password. They can view and delete any comment, but not edit it: only its author can (FR-CMT-03), because a comment shows its author's name. | Must |
 | FR-ADM-03 | A Super Admin can create, rename and delete custom system groups by choosing permissions from the permission list. Nobody can put a permission in a group that they do not have themselves. | Must |
 | FR-ADM-04 | A Super Admin can assign system groups to users and remove them. Nobody can give or take away a group with a permission that they do not have themselves. The User group cannot be taken away. | Must |
 | FR-ADM-05 | A user with a read-only system group, such as Auditor, can open any board or user, but every create, update and delete is rejected. | Must |
 | FR-ADM-06 | Built-in groups (Super Admin, Auditor, User, Owner, Admin, Editor, Viewer) cannot be changed or deleted, and at least one Super Admin with an active account must always exist. | Must |
 | FR-ADM-07 | An admin page lists users with their system groups and verification status. | Should |
-| FR-ADM-08 | Every group and assignment change records who made it and when, as an admin event in the activity log. | Should |
+| FR-ADM-08 | Every change of a group, an assignment or somebody's account records who made it and when, as an admin event in the activity log. | Should |
 | FR-ADM-09 | An admin activity page lists board events and admin events, newest first, filterable by board, user and event type. Only groups with the `activity.read` permission (Super Admin, Auditor) can open it. | Should |
 
 ## Non-functional requirements

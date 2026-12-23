@@ -197,20 +197,25 @@ Admin endpoints. They are not about one board, so only system groups count, and 
 - New permissions count at once for everyone who has the group. Sending the values a group already has answers 200 and changes nothing.
 - Changes are saved in the activity log as `group.created`, `group.updated` and `group.deleted`, and are never sent live.
 
-## Users and their groups (FR-ADM-04, FR-ADM-06 to FR-ADM-08)
+## Users and their groups (FR-ADM-02, FR-ADM-04, FR-ADM-06 to FR-ADM-08)
 
 Admin endpoints, like the ones above: only system groups count, and a missing permission gives 403 `forbidden`. A Super Admin can use all of them, an Auditor only the list.
 
 | Endpoint | What it does | Answers |
 |---|---|---|
 | `GET /api/v1/admin/users` | The newest 20 accounts, newest first. With `?search=...` (up to 100 characters): only users with this text in their name or email, in any upper/lower case. With `?before={user_id}`: the next 20, older than that account. Needs `user.view`. | 200 with `{"users": [...], "has_more": true}`. 404 `not_found` if the `before` user does not exist (for example, just deleted). 422 `validation_error`. |
+| `PATCH /api/v1/admin/users/{user_id}` | Body `{"display_name": "..."}`, same rules as for your own name. An email or a password is refused: with one of those, an admin could take over the account. Needs `user.update`. | 200 with the user. 403 `forbidden` if the user has a permission you do not have. 404 `not_found`. 422 `validation_error`. |
+| `POST /api/v1/admin/users/{user_id}/deactivate` | Blocks the account, no body. Nothing is deleted. Needs `user.delete`. | 200 with the user. 403 `forbidden` as above, **and** for your own account. 404 `not_found`. 409 `conflict` for the last active Super Admin. |
+| `POST /api/v1/admin/users/{user_id}/activate` | Lets the account in again, no body. Needs `user.delete`. | 200 with the user. 403 and 404 as for `PATCH`. |
 | `PUT /api/v1/admin/users/{user_id}/groups/{group_id}` | Gives the user a system group, no body. A group they already have changes nothing. Needs `group.assign`. | 204 with no body. 403 `forbidden` if the group has a permission you do not have. 404 `not_found` if the user or the group does not exist, **and** for a board group (Owner, Admin, Editor, Viewer): those are given on a board. |
 | `DELETE /api/v1/admin/users/{user_id}/groups/{group_id}` | Takes the group away. Needs `group.assign`. | 204 with no body. 403 `forbidden` as above, **and** for the User group: every account keeps it. 404 `not_found` as above, **and** if the user does not have the group. 409 `conflict` for the last active Super Admin. |
 
 - Each user has `id`, `email`, `display_name`, `is_verified`, `is_active`, `created_at` and `groups` (system groups only, each with `id`, `name` and `is_builtin`).
 - **You can only give or take away what you have** (see `docs/permissions.md`). The 403 has `details` with `missing_permissions`, like when changing a group.
-- A change counts at once, and is saved in the activity log as `group.assigned` or `group.unassigned`. It is never sent live.
-- **At the same moment:** every change locks the group, so two Super Admins who remove each other take turns, and the second one is refused.
+- **A deactivated user** gets 403 `account_disabled` on the next request and at log-in, and an open board disconnects within about 25 seconds. Their refresh tokens are revoked, so after `activate` they log in again. Their boards, cards, comments and groups stay, and they still own their boards.
+- Deactivating or activating twice, or sending the name the user already has, answers 200 and changes nothing.
+- A change counts at once, and is saved in the activity log as `group.assigned`, `group.unassigned`, `user.updated`, `user.deactivated` or `user.activated`. It is never sent live.
+- **At the same moment:** giving or taking a group locks that group, and deactivating locks the Super Admin group. So two Super Admins who remove or deactivate each other take turns, and the second one is refused.
 
 ## Live events (FR-RT-04, FR-RT-05, ADR 0007)
 

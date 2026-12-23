@@ -35,6 +35,7 @@ Extra rules that depend on the target user stay in the service layer:
 - Only the Owner or a Super Admin (`member.manage_admins`) can send an invitation that offers Admin, or revoke one.
 - You can only put a permission in a custom group if you have it yourself, system-wide. Otherwise someone with only `group.update` could add any permission to their own group and make themselves as strong as a Super Admin. Renaming a group and taking a permission away do not need it: they give nobody more power.
 - You can only give a system group to a user, or take it away, if you have all its permissions yourself. Otherwise someone with only `group.assign` could make themselves a Super Admin, or take the group from another Super Admin.
+- You can only change, deactivate or activate a user if you have all the permissions of their system groups. Otherwise someone with only `user.delete` could block a Super Admin. Nobody can deactivate themselves.
 - At least one Super Admin with an active account must always stay (FR-ADM-06). A deactivated one does not count, because they cannot log in.
 - Nobody can take away the User group: the seed would give it back at the next start.
 - Built-in groups cannot be changed or deleted, not even by a Super Admin: the seed would set them back at the next start.
@@ -91,7 +92,7 @@ The keys are one Python enum, `PermissionKey` in `apps/api/app/core/permissions.
 | `comment.create` | Comment on cards |
 | `comment.update_own` / `comment.delete_own` | Edit or delete your own comments |
 | `comment.delete_any` | Delete anyone's comment |
-| `user.view` / `user.update` / `user.delete` | View, edit, delete or deactivate any user |
+| `user.view` / `user.update` / `user.delete` | View any user; change their display name; delete, deactivate or activate them |
 | `group.view` / `group.create` / `group.update` / `group.delete` | View, create, change, delete custom system groups |
 | `group.assign` | Give system groups to users and take them away |
 | `activity.read` | Read the admin activity log |
