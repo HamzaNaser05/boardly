@@ -69,7 +69,10 @@ export function GroupRow({
       >
         {sections.map((section) => (
           <div key={section.title} className="mb-4 break-inside-avoid">
-            <h3 className="font-semibold">{section.title}</h3>
+            <h3 className="flex items-center gap-2 font-semibold">
+              <section.Icon aria-hidden className="size-4" />
+              {section.title}
+            </h3>
             <ul className="text-sm text-muted-foreground">
               {section.permissions.map(({ key, description }) => (
                 <li key={key}>{description}</li>
