@@ -1,0 +1,5 @@
+# Installed and built inside the image instead.
+node_modules
+dist
+*.tsbuildinfo
+.env*

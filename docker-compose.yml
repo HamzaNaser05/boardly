@@ -1,12 +1,40 @@
-# Local development services for Boardly.
+# Boardly on your own computer.
 #
 # First time:  cp .env.example .env
-# Start:       docker compose up -d
-# Stop:        docker compose down        (add -v to also delete the data)
+#
+# For developing: PostgreSQL, Redis and Mailpit. You run the API and the web app yourself.
+#   Start:     docker compose up -d
+#   Stop:      docker compose down        (add -v to also delete the data)
+#
+# The whole app, on http://localhost:8080 (the services with "profiles: [app]" too):
+#   Start:     docker compose --profile app up -d --build
+#   Stop:      docker compose --profile app down
 #
 # Ports are bound to 127.0.0.1, so only your own computer can reach them.
 
 name: boardly
+
+# Shared by the API containers and the one that prepares the database.
+x-api: &api
+  build: apps/api
+  image: boardly-api
+  profiles: [app]
+  environment:
+    # Inside Docker, other containers are reached by their name and not at localhost.
+    DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    REDIS_URL: redis://redis:6379/0
+    JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
+    FRONTEND_URL: http://localhost:8080
+    # Mailpit or Gmail: chosen in .env (ADR 0014).
+    SMTP_HOST: ${DOCKER_SMTP_HOST:-mailpit}
+    SMTP_PORT: ${SMTP_PORT:-1025}
+    SMTP_USER: ${SMTP_USER:-}
+    SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    SMTP_USE_TLS: ${SMTP_USE_TLS:-false}
+    MAIL_FROM: ${MAIL_FROM:-boardly@localhost}
+    # Believe the visitor's address that the proxy sends (NFR-SEC-04). "*" is safe here: these
+    # containers have no port on your computer, so only our nginx can reach them.
+    FORWARDED_ALLOW_IPS: "*"
 
 services:
   # Main database
@@ -46,6 +74,55 @@ services:
     ports:
       - "127.0.0.1:1025:1025" # SMTP: where the app sends emails
       - "127.0.0.1:8025:8025" # web page: where you read them
+
+  # --- The app itself: only with `--profile app` ---
+
+  # Creates or updates the tables, then stops. It runs once before the API starts, so the two
+  # API containers never change the tables at the same moment.
+  migrate:
+    <<: *api
+    command: ["alembic", "upgrade", "head"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Two equal API containers (NFR-OPS-03). Live events reach all browsers through Redis,
+  # whichever container a browser is connected to (NFR-RT-02).
+  api:
+    <<: *api
+    deploy:
+      replicas: 2
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    # The image has no curl, but it has Python. An answer other than 200 is an error.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://localhost:8000/health/ready', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+      start_interval: 1s
+
+  # nginx: the web pages, and the proxy in front of the API containers.
+  web:
+    build: apps/web
+    image: boardly-web
+    profiles: [app]
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+      start_interval: 1s
 
 volumes:
   postgres-data:

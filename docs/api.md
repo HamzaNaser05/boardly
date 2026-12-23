@@ -41,7 +41,7 @@ The cookie is `HttpOnly` (page scripts cannot read it), `Secure` (HTTPS only; br
 - **Every attempt counts,** also a correct log-in. An invitation counts only when an email is about to be sent, so a 409 costs nothing, but a mail server that fails does.
 - **The answer** is 429 `too_many_requests`, with the seconds to wait in the `Retry-After` header and a readable message. The password is not checked.
 - **The IP address is counted first.** When it is refused, the email is not counted, so a blocked computer cannot use up the attempts of somebody else's email.
-- **The visitor's real address:** the API is behind a proxy (Vite, while developing), which adds the address in `X-Forwarded-For`. uvicorn believes this header only from a proxy it trusts (`FORWARDED_ALLOW_IPS`, by default this computer), so a visitor cannot invent an address. A proxy on another computer or in another container must be added there, or all visitors share one counter.
+- **The visitor's real address:** the API is behind a proxy (Vite while developing, nginx in Docker), which adds the address in `X-Forwarded-For`. uvicorn believes this header only from a proxy it trusts (`FORWARDED_ALLOW_IPS`, by default this computer), so a visitor cannot invent an address. In Docker the proxy is nginx, and the API believes every sender, because only nginx can reach it (ADR 0017).
 - **If Redis is down,** the attempt is allowed and the error is logged (`rate limit not checked`). Otherwise a problem with Redis would lock everybody out.
 - **Known:** people behind one shared address share its attempts. Somebody who knows your email can block its log-in for as long as they keep trying; people who are already logged in are not affected.
 
