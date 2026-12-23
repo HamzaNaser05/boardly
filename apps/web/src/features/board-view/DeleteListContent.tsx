@@ -37,15 +37,9 @@ export function DeleteListContent({
   const deleteMutation = useMutation({
     mutationFn: () => deleteList(list.board_id, list.id),
     onSuccess: async () => {
-      // The cards went with the list, so both are loaded again.
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: boardKeys.lists(list.board_id),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: boardKeys.cards(list.board_id),
-        }),
-      ])
+      await queryClient.invalidateQueries({
+        queryKey: boardKeys.view(list.board_id),
+      })
       onDeleted()
       notifySuccess('List deleted.')
     },

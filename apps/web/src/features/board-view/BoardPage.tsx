@@ -38,21 +38,16 @@ const SKELETON_LISTS = 3
 export function BoardPage() {
   // The route is /boards/:boardId, so it is always there.
   const { boardId = '' } = useParams()
-  const {
-    board,
-    lists,
-    cards: savedCards,
-    members,
-    error,
-    isFetching,
-    retry,
-  } = useBoardView(boardId)
+  const viewQuery = useBoardView(boardId)
+  const view = viewQuery.data
+  const isLoaded = view !== undefined
+  // If loading again fails later, the page keeps showing the board that it has.
+  const error = isLoaded ? null : viewQuery.error
   // Here and not in BoardLists, because the card window moves cards too. Both use the same
   // cards, so a move made in the window shows on the board at once.
-  const { cards, move, isMoving } = useMoveCard(boardId, savedCards ?? [])
+  const { cards, move, isMoving } = useMoveCard(boardId, view?.cards ?? [])
   const settings = useSettings()
 
-  const isLoaded = Boolean(board && lists && savedCards && members)
   const liveState = useLiveBoard(boardId, isLoaded)
 
   const isNotFound =
@@ -66,7 +61,7 @@ export function BoardPage() {
     : undefined
   let titleParts: (string | undefined)[] = []
   if (isNotFound) titleParts = ['Board not found']
-  else if (board && isLoaded) titleParts = [cardTitle, board.title]
+  else if (view) titleParts = [cardTitle, view.board.title]
   usePageTitle(...titleParts)
 
   if (error) {
@@ -77,18 +72,21 @@ export function BoardPage() {
         <Alert variant="destructive">
           <AlertDescription>{authErrorMessage(error)}</AlertDescription>
         </Alert>
-        <Button variant="outline" onClick={retry} disabled={isFetching}>
-          {isFetching ? 'Trying...' : 'Try again'}
+        <Button
+          variant="outline"
+          onClick={() => void viewQuery.refetch()}
+          disabled={viewQuery.isFetching}
+        >
+          {viewQuery.isFetching ? 'Trying...' : 'Try again'}
         </Button>
       </main>
     )
   }
 
   // Wait for the settings too, so the due dates do not change after they appear.
-  if (!board || !lists || !savedCards || !members || settings.isPending) {
-    return <BoardSkeleton />
-  }
+  if (!view || settings.isPending) return <BoardSkeleton />
 
+  const { board, lists, members } = view
   const dateSettings = settings.data ?? DEFAULT_DATE_SETTINGS
   // Only decides which buttons are shown. The API checks every request again.
   const can = (key: PermissionKey) => board.permissions.includes(key)

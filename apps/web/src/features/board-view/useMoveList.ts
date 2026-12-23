@@ -8,7 +8,7 @@ import { useState } from 'react'
 import { ApiError } from '@/lib/api-client'
 import { notifyError, notifySuccess } from '@/lib/notify'
 
-import { saveListMove, type BoardList } from './board-view-api'
+import { saveListMove, type BoardList, type BoardView } from './board-view-api'
 import { moveList, type ListMove } from './move-list'
 import { boardKeys } from './useBoardView'
 
@@ -24,7 +24,7 @@ function errorMessage(error: unknown): string {
 
 export function useMoveList(boardId: string, savedLists: BoardList[]) {
   const queryClient = useQueryClient()
-  const listsKey = boardKeys.lists(boardId)
+  const viewKey = boardKeys.view(boardId)
   const [unsavedMoves, setUnsavedMoves] = useState<ListMove[]>([])
 
   const forget = (move: ListMove) =>
@@ -37,10 +37,11 @@ export function useMoveList(boardId: string, savedLists: BoardList[]) {
       saveListMove(boardId, move.listId, { after_list_id: move.afterListId }),
     onSuccess: async (_, move) => {
       // Now the move is real: put it in the saved lists.
-      queryClient.setQueryData<BoardList[]>(listsKey, (lists) =>
-        lists ? moveList(lists, move) : lists,
+      queryClient.setQueryData<BoardView>(
+        viewKey,
+        (view) => view && { ...view, lists: moveList(view.lists, move) },
       )
-      await queryClient.invalidateQueries({ queryKey: listsKey })
+      await queryClient.invalidateQueries({ queryKey: viewKey })
       forget(move)
       notifySuccess('List moved.')
     },
@@ -48,7 +49,7 @@ export function useMoveList(boardId: string, savedLists: BoardList[]) {
       forget(move)
       notifyError(errorMessage(error))
       // Show what the others changed.
-      await queryClient.invalidateQueries({ queryKey: listsKey })
+      await queryClient.invalidateQueries({ queryKey: viewKey })
     },
   })
 

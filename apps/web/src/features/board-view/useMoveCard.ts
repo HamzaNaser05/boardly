@@ -10,7 +10,7 @@ import { useState } from 'react'
 import { ApiError } from '@/lib/api-client'
 import { notifyError, notifySuccess } from '@/lib/notify'
 
-import { saveCardMove, type BoardCard } from './board-view-api'
+import { saveCardMove, type BoardCard, type BoardView } from './board-view-api'
 import { moveCard, type CardMove } from './move-card'
 import { boardKeys } from './useBoardView'
 
@@ -26,7 +26,7 @@ function errorMessage(error: unknown): string {
 
 export function useMoveCard(boardId: string, savedCards: BoardCard[]) {
   const queryClient = useQueryClient()
-  const cardsKey = boardKeys.cards(boardId)
+  const viewKey = boardKeys.view(boardId)
   const [unsavedMoves, setUnsavedMoves] = useState<CardMove[]>([])
 
   const forget = (move: CardMove) =>
@@ -39,8 +39,8 @@ export function useMoveCard(boardId: string, savedCards: BoardCard[]) {
     mutationFn: (move: CardMove) => {
       // Read the version now, not when the card was dropped: a move before this one changed it.
       const card = queryClient
-        .getQueryData<BoardCard[]>(cardsKey)
-        ?.find((item) => item.id === move.cardId)
+        .getQueryData<BoardView>(viewKey)
+        ?.cards.find((item) => item.id === move.cardId)
       if (!card) throw new Error('The card is no longer on the board.')
       return saveCardMove(boardId, move.cardId, {
         version: card.version,
@@ -50,14 +50,17 @@ export function useMoveCard(boardId: string, savedCards: BoardCard[]) {
     },
     onSuccess: async (savedCard, move) => {
       // Now the move is real: put it in the saved cards, with the new version.
-      queryClient.setQueryData<BoardCard[]>(cardsKey, (cards) =>
-        cards
-          ? moveCard(cards, move).map((card) =>
+      queryClient.setQueryData<BoardView>(
+        viewKey,
+        (view) =>
+          view && {
+            ...view,
+            cards: moveCard(view.cards, move).map((card) =>
               card.id === savedCard.id ? savedCard : card,
-            )
-          : cards,
+            ),
+          },
       )
-      await queryClient.invalidateQueries({ queryKey: cardsKey })
+      await queryClient.invalidateQueries({ queryKey: viewKey })
       forget(move)
       notifySuccess('Card moved.')
     },
@@ -65,7 +68,7 @@ export function useMoveCard(boardId: string, savedCards: BoardCard[]) {
       forget(move)
       notifyError(errorMessage(error))
       // Show what the others changed.
-      await queryClient.invalidateQueries({ queryKey: cardsKey })
+      await queryClient.invalidateQueries({ queryKey: viewKey })
     },
   })
 

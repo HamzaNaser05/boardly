@@ -56,8 +56,14 @@ function fakeBoardApi(permissions: PermissionKey[] = OWNER) {
         dashboard_sort: 'last_activity',
       }),
     ),
-    http.get(BOARD_URL, () => orNotFound({ ...board, permissions })),
-    http.get(`${BOARD_URL}/:part`, () => orNotFound([])),
+    http.get(`${BOARD_URL}/view`, () =>
+      orNotFound({
+        board: { ...board, permissions },
+        lists: [],
+        cards: [],
+        members: [],
+      }),
+    ),
     http.patch(BOARD_URL, async ({ request }) => {
       const body = (await request.json()) as {
         title: string

@@ -3,19 +3,19 @@
 //
 // jsdom has no layout, so a real drag cannot be tested here. A button makes the move that a
 // drop would make; what a drop means is tested in move-card.test.ts.
-import { useQuery } from '@tanstack/react-query'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { startSession } from '@/lib/session-store'
+import { answerBoardView } from '@/test/board-view'
 import { renderWithQuery } from '@/test/render'
 import { server, startFakeApi } from '@/test/server'
 import { resetSession } from '@/test/session'
 
-import { getCards, type BoardCard } from './board-view-api'
+import type { BoardCard } from './board-view-api'
 import { moveCard, type CardMove } from './move-card'
-import { boardKeys } from './useBoardView'
+import { useBoardView } from './useBoardView'
 import { useMoveCard } from './useMoveCard'
 
 startFakeApi()
@@ -59,7 +59,11 @@ const refusal = (status: number, code: string) =>
 
 function fakeApi({ refuseWith }: { refuseWith?: () => Response } = {}) {
   server.use(
-    http.get(CARDS_URL, () => HttpResponse.json(saved)),
+    answerBoardView(`/api/v1/boards/${BOARD_ID}`, () => ({
+      board: {},
+      cards: saved,
+      lists: [{ id: 'todo' }, { id: 'done' }],
+    })),
     http.post(`${CARDS_URL}/:cardId/move`, async ({ request, params }) => {
       const body = (await request.json()) as MoveBody
       requests.push(body)
@@ -87,16 +91,14 @@ function fakeApi({ refuseWith }: { refuseWith?: () => Response } = {}) {
 
 // Shows the cards as "A:todo B:todo ...", with a button for each move.
 function TestBoard({ moves }: { moves: CardMove[] }) {
-  const { data } = useQuery({
-    queryKey: boardKeys.cards(BOARD_ID),
-    queryFn: () => getCards(BOARD_ID),
-  })
-  const { cards, move } = useMoveCard(BOARD_ID, data ?? [])
+  const { data } = useBoardView(BOARD_ID)
+  const { cards, move } = useMoveCard(BOARD_ID, data?.cards ?? [])
   return (
     <>
       <p data-testid="cards">
         {cards.map((item) => `${item.id}:${item.list_id}`).join(' ')}
       </p>
+      <p data-testid="lists">{data?.lists.map(({ id }) => id).join(' ')}</p>
       {moves.map((item, index) => (
         <button key={index} onClick={() => move(item)}>
           Move {index + 1}
@@ -127,6 +129,31 @@ beforeEach(() => {
 })
 
 describe('useMoveCard', () => {
+  it('keeps a saved move when the board cannot be loaded again', async () => {
+    fakeApi()
+    await renderBoard(B_AFTER_X, B_FIRST)
+    let failedLoads = 0
+    server.use(
+      http.get(`/api/v1/boards/${BOARD_ID}/view`, () => {
+        failedLoads += 1
+        return HttpResponse.error()
+      }),
+    )
+
+    press('Move 1')
+    await waitFor(() => expect(answers).toHaveLength(1))
+    answers[0]()
+    await screen.findByText('Card moved.')
+    expect(failedLoads).toBe(1)
+    expect(shownCards()).toBe('A:todo X:done B:done')
+
+    // The next move already has the new version, and the lists are still there too.
+    press('Move 2')
+    await waitFor(() => expect(requests).toHaveLength(2))
+    expect(requests.map((request) => request.version)).toEqual([1, 2])
+    expect(screen.getByTestId('lists').textContent).toBe('todo done')
+  })
+
   it('moves the card on screen before the API has answered', async () => {
     fakeApi()
     await renderBoard(B_AFTER_X)

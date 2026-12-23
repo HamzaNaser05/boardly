@@ -11,6 +11,7 @@ import { BoardPage } from '@/features/board-view/BoardPage'
 import { CardWindow } from '@/features/board-view/CardWindow'
 import { startSession } from '@/lib/session-store'
 import { FakeWebSocket } from '@/test/fake-websocket'
+import { answerBoardView } from '@/test/board-view'
 import { renderWithQuery } from '@/test/render'
 import { server, startFakeApi } from '@/test/server'
 import { resetSession } from '@/test/session'
@@ -45,7 +46,7 @@ let saved: {
   cards: BoardCard[]
   permissions: string[]
 }
-// The parts that were asked for, in order.
+// What was asked for, in order: the board, or the comments of the open card.
 let calls: string[]
 
 beforeEach(() => {
@@ -58,11 +59,6 @@ beforeEach(() => {
     permissions: ['board.view', 'board.delete', 'card.update'],
   }
   calls = []
-  const answer = (path: string, name: string, data: () => object) =>
-    http.get(BOARD_URL + path, () => {
-      calls.push(name)
-      return HttpResponse.json(data())
-    })
   server.use(
     http.get('/api/v1/users/me/settings', () =>
       HttpResponse.json({
@@ -72,26 +68,31 @@ beforeEach(() => {
         dashboard_sort: 'last_activity',
       }),
     ),
-    answer('', 'board', () => ({
-      ...dates,
-      id: BOARD_ID,
-      owner_id: 'u1',
-      title: saved.title,
-      description: null,
-      permissions: saved.permissions,
-    })),
-    answer('/lists', 'lists', () =>
-      saved.lists.map((title, index) => ({
-        ...dates,
-        id: `l${index + 1}`,
-        board_id: BOARD_ID,
-        title,
-      })),
-    ),
-    answer('/cards', 'cards', () => saved.cards),
-    answer('/members', 'members', () => [
-      { id: 'u1', display_name: 'Hamza Naser', role: 'owner' },
-    ]),
+    http.get(`${BOARD_URL}/cards/c1/comments`, () => {
+      calls.push('comments')
+      return HttpResponse.json({ comments: [], has_more: false })
+    }),
+    answerBoardView(BOARD_URL, () => {
+      calls.push('board')
+      return {
+        board: {
+          ...dates,
+          id: BOARD_ID,
+          owner_id: 'u1',
+          title: saved.title,
+          description: null,
+          permissions: saved.permissions,
+        },
+        lists: saved.lists.map((title, index) => ({
+          ...dates,
+          id: `l${index + 1}`,
+          board_id: BOARD_ID,
+          title,
+        })),
+        cards: saved.cards,
+        members: [{ id: 'u1', display_name: 'Hamza Naser', role: 'owner' }],
+      }
+    }),
   )
 })
 
@@ -110,18 +111,21 @@ function renderBoard(path = '') {
   return renderWithQuery(<RouterProvider router={router} />)
 }
 
+const boardCalls = () => calls.filter((call) => call === 'board').length
+
 async function openLiveBoard(path = '') {
   const page = renderBoard(path)
   await waitFor(() => expect(FakeWebSocket.all).toHaveLength(1))
   act(() => FakeWebSocket.last().message({ type: 'ready' }))
-  await waitFor(() => expect(calls).toHaveLength(8))
+  // Once to open the board, and once when the live connection is ready.
+  await waitFor(() => expect(boardCalls()).toBe(2))
   calls = []
   return page
 }
 
-function receive(event: BoardEvent['event']) {
+function receive(event: BoardEvent['event'], payload = {}) {
   act(() =>
-    FakeWebSocket.last().message({ event, board_id: BOARD_ID, payload: {} }),
+    FakeWebSocket.last().message({ event, board_id: BOARD_ID, payload }),
   )
 }
 
@@ -129,17 +133,12 @@ describe('a live board', () => {
   it('does not load the board again for a comment', async () => {
     await openLiveBoard('/cards/c1')
 
-    act(() =>
-      FakeWebSocket.last().message({
-        event: 'comment.created',
-        board_id: BOARD_ID,
-        payload: { card_id: 'c1' },
-      }),
-    )
-    // Something that does load, so we know the first event was handled too.
+    receive('comment.created', { card_id: 'c1' })
+    // Something that does load it, so we know the first event was handled too.
     receive('board.updated')
 
-    await waitFor(() => expect(calls).toEqual(['board']))
+    await waitFor(() => expect(calls).toHaveLength(2))
+    expect([...calls].sort()).toEqual(['board', 'comments'])
   })
 
   it('loads everything again once it is connected, so nothing is missed', async () => {
@@ -155,24 +154,48 @@ describe('a live board', () => {
   })
 
   it.each<[BoardEvent['event'], string[]]>([
-    ['card.created', ['cards']],
-    ['card.updated', ['cards']],
-    ['card.moved', ['cards']],
-    ['card.deleted', ['cards']],
-    ['list.created', ['lists']],
-    ['list.updated', ['lists']],
-    ['list.moved', ['lists']],
-    ['list.deleted', ['cards', 'lists']],
+    ['card.created', ['board']],
+    ['card.updated', ['board']],
+    ['card.moved', ['board']],
+    ['card.deleted', ['board']],
+    ['list.created', ['board']],
+    ['list.updated', ['board']],
+    ['list.moved', ['board']],
+    ['list.deleted', ['board']],
     ['board.updated', ['board']],
-    ['member.added', ['board', 'cards', 'lists', 'members']],
-    ['member.role_changed', ['board', 'cards', 'lists', 'members']],
-    ['member.removed', ['board', 'cards', 'lists', 'members']],
-  ])('loads only what changed after %s', async (event, parts) => {
+    ['comment.created', ['comments']],
+    ['comment.updated', ['comments']],
+    ['comment.deleted', ['comments']],
+    ['member.added', ['board', 'comments']],
+    ['member.role_changed', ['board', 'comments']],
+    ['member.removed', ['board', 'comments']],
+  ])(
+    'loads the board once, or only the comments, after %s',
+    async (event, expected) => {
+      await openLiveBoard('/cards/c1')
+
+      receive(event, { card_id: 'c1' })
+
+      await waitFor(() => expect([...calls].sort()).toEqual(expected))
+    },
+  )
+
+  it('keeps showing the board when loading it again fails', async () => {
     await openLiveBoard()
+    server.use(
+      http.get(`${BOARD_URL}/view`, () => {
+        calls.push('failed')
+        return HttpResponse.error()
+      }),
+    )
 
-    receive(event)
+    receive('card.updated')
 
-    await waitFor(() => expect([...calls].sort()).toEqual(parts))
+    await waitFor(() => expect(calls).toEqual(['failed']))
+    // Give the page the time to show the error, if it wanted to.
+    await act(() => delay(50))
+    expect(screen.getByText('First')).toBeDefined()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('shows what someone else changed', async () => {

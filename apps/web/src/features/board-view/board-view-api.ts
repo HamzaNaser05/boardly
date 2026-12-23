@@ -2,6 +2,8 @@
 import { apiFetch } from '@/lib/api-client'
 import type { components } from '@/lib/api-types'
 
+// A board with its lists, cards and members.
+export type BoardView = components['schemas']['BoardView']
 // One board, with what the logged-in user may do on it.
 export type Board = components['schemas']['BoardDetail']
 export type PermissionKey = components['schemas']['PermissionKey']
@@ -18,22 +20,10 @@ type CardMoveBody = components['schemas']['CardMove']
 // What an edit of a card changes. The version is sent next to it.
 export type CardChanges = Omit<CardUpdate, 'version'>
 
-export function getBoard(boardId: string, signal?: AbortSignal) {
-  return apiFetch<Board>(`/boards/${boardId}`, { signal })
-}
-
-// The lists of the board, already in order.
-export function getLists(boardId: string, signal?: AbortSignal) {
-  return apiFetch<BoardList[]>(`/boards/${boardId}/lists`, { signal })
-}
-
-// The cards of ALL the lists in one answer, already in order.
-export function getCards(boardId: string, signal?: AbortSignal) {
-  return apiFetch<BoardCard[]>(`/boards/${boardId}/cards`, { signal })
-}
-
-export function getMembers(boardId: string, signal?: AbortSignal) {
-  return apiFetch<Member[]>(`/boards/${boardId}/members`, { signal })
+// The whole board in one call (NFR-PERF-04). The lists and the cards are already in order, and
+// the cards of ALL the lists are together.
+export function getBoardView(boardId: string, signal?: AbortSignal) {
+  return apiFetch<BoardView>(`/boards/${boardId}/view`, { signal })
 }
 
 // Changes the title and description (FR-BRD-03).

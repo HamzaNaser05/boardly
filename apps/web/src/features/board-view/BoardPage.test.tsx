@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { startSession } from '@/lib/session-store'
+import { answerBoardView } from '@/test/board-view'
 import { renderWithQuery } from '@/test/render'
 import { server, startFakeApi } from '@/test/server'
 import { resetSession } from '@/test/session'
@@ -73,8 +74,8 @@ function fakeBoardApi({
         dashboard_sort: 'last_activity',
       }),
     ),
-    http.get(BOARD_URL, () =>
-      HttpResponse.json({
+    answerBoardView(BOARD_URL, () => ({
+      board: {
         id: BOARD_ID,
         owner_id: crypto.randomUUID(),
         title: 'Roadmap',
@@ -82,25 +83,21 @@ function fakeBoardApi({
         permissions,
         created_at: NOW,
         updated_at: NOW,
-      }),
-    ),
-    http.get(`${BOARD_URL}/lists`, () => HttpResponse.json(lists)),
-    http.get(`${BOARD_URL}/cards`, () => HttpResponse.json(cards)),
-    http.get(`${BOARD_URL}/members`, () => HttpResponse.json(members)),
+      },
+      lists,
+      cards,
+      members,
+    })),
   )
 }
 
-// Every call about this board gets the same refusal, like the real API.
-function refuseEverything(status: number, code: string) {
+function refuseBoard(status: number, code: string) {
   const refuse = () =>
     HttpResponse.json(
       { error: { code, message: 'No.', details: null, request_id: 'r1' } },
       { status },
     )
-  server.use(
-    http.get('/api/v1/boards/:id', refuse),
-    http.get('/api/v1/boards/:id/:part', refuse),
-  )
+  server.use(http.get('/api/v1/boards/:id/view', refuse))
 }
 
 function renderBoard(boardId = BOARD_ID) {
@@ -120,10 +117,10 @@ beforeEach(() => {
 })
 
 describe('BoardPage', () => {
-  it('shows placeholders until every part has arrived', async () => {
+  it('shows placeholders until the board has arrived', async () => {
     fakeBoardApi()
     server.use(
-      http.get(`${BOARD_URL}/cards`, async () => {
+      http.get(`${BOARD_URL}/view`, async () => {
         await delay('infinite')
       }),
     )
@@ -269,7 +266,7 @@ describe('BoardPage', () => {
     ['an address that is not an ID', 'abc', 422, 'validation_error'],
   ])('shows "Board not found" for %s', async (_, boardId, status, code) => {
     fakeBoardApi()
-    refuseEverything(status, code)
+    refuseBoard(status, code)
     const user = userEvent.setup()
     renderBoard(boardId)
 
@@ -282,7 +279,7 @@ describe('BoardPage', () => {
   it('shows an error when one part fails, and "Try again" loads it', async () => {
     fakeBoardApi({ lists: [list('todo', 'To do')] })
     server.use(
-      http.get(`${BOARD_URL}/cards`, () => HttpResponse.error(), {
+      http.get(`${BOARD_URL}/view`, () => HttpResponse.error(), {
         once: true,
       }),
     )

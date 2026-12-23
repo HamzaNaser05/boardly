@@ -30,7 +30,7 @@ export function EditBoardContent({
       // The dashboard shows the title and description too, so its copy is now old.
       void queryClient.invalidateQueries({ queryKey: MY_BOARDS_KEY })
       await queryClient.invalidateQueries({
-        queryKey: boardKeys.board(board.id),
+        queryKey: boardKeys.view(board.id),
       })
       onSaved()
       notifySuccess('Board saved.')

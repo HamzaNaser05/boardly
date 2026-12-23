@@ -9,6 +9,7 @@ import { BoardPage } from '@/features/board-view/BoardPage'
 import { CardWindow } from '@/features/board-view/CardWindow'
 import { startSession } from '@/lib/session-store'
 import { FakeWebSocket } from '@/test/fake-websocket'
+import { answerBoardView } from '@/test/board-view'
 import { renderWithQuery } from '@/test/render'
 import { server, startFakeApi } from '@/test/server'
 import { resetSession } from '@/test/session'
@@ -203,23 +204,19 @@ describe('a board opened from the list', () => {
   async function openBoard(user: ReturnType<typeof userEvent.setup>) {
     answerWith([board('Roadmap')])
     server.use(
-      http.get(API, () =>
-        HttpResponse.json({
+      answerBoardView(API, () => ({
+        board: {
           ...dates,
           id: 'id-Roadmap',
           owner_id: 'sara',
           title: 'Roadmap',
           description: null,
           permissions: ['board.view', 'board.delete'],
-        }),
-      ),
-      http.get(`${API}/lists`, () =>
-        HttpResponse.json([
+        },
+        lists: [
           { ...dates, id: 'todo', board_id: 'id-Roadmap', title: 'To do' },
-        ]),
-      ),
-      http.get(`${API}/cards`, () =>
-        HttpResponse.json([
+        ],
+        cards: [
           {
             ...dates,
             id: 'c1',
@@ -231,9 +228,8 @@ describe('a board opened from the list', () => {
             version: 1,
             assignees: [],
           },
-        ]),
-      ),
-      http.get(`${API}/members`, () => HttpResponse.json([])),
+        ],
+      })),
       http.delete(API, () => new HttpResponse(null, { status: 204 })),
     )
     const router = showPage('/admin/boards?search=road')
