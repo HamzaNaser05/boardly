@@ -6,6 +6,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field, StringConstraints
 
+from app.core.permissions import PermissionKey
 from app.core.security import PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH
 from app.models.user import DISPLAY_NAME_MAX_LENGTH
 
@@ -39,6 +40,17 @@ class UserRead(BaseModel):
     display_name: str
     is_verified: bool
     created_at: datetime
+
+
+class CurrentUserRead(UserRead):
+    """The logged-in user, with what they may do outside a board.
+
+    The web app uses the permissions to show or hide the admin pages. That is only for
+    convenience: every endpoint still checks the permission itself (NFR-SEC-05).
+    """
+
+    # From their system groups only. What they may do on a board is in the board's answer.
+    permissions: list[PermissionKey]
 
 
 class UserUpdate(BaseModel):

@@ -7,7 +7,7 @@ export function PlaceholderPage({
   note: string
 }) {
   return (
-    <main className="mx-auto max-w-xl space-y-2 px-6 py-16">
+    <main className="mx-auto w-full max-w-xl space-y-2 px-6 py-16">
       <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
       <p className="text-muted-foreground">{note}</p>
     </main>

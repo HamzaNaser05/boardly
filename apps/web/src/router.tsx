@@ -3,6 +3,8 @@ import { createBrowserRouter, Navigate } from 'react-router'
 
 import { AppLayout } from '@/components/AppLayout'
 import { NotFoundPage } from '@/components/NotFoundPage'
+import { RequirePermission } from '@/features/admin/RequirePermission'
+import { UsersPage } from '@/features/admin/UsersPage'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { PublicOnly, RequireAuth } from '@/features/auth/RouteGuards'
 import { SignUpPage } from '@/features/auth/SignUpPage'
@@ -41,6 +43,11 @@ export const router = createBrowserRouter([
             children: [{ path: 'cards/:cardId', element: <CardWindow /> }],
           },
           { path: '/settings', element: <SettingsPage /> },
+          { path: '/admin', element: <Navigate to="/admin/users" replace /> },
+          {
+            element: <RequirePermission permission="user.view" />,
+            children: [{ path: '/admin/users', element: <UsersPage /> }],
+          },
         ],
       },
     ],

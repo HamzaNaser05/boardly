@@ -175,7 +175,7 @@ export interface paths {
         };
         /**
          * Read Me
-         * @description The logged-in user. Needs a valid access token.
+         * @description The logged-in user, with their system-wide permissions. Needs a valid access token.
          */
         get: operations["read_me_api_v1_users_me_get"];
         put?: never;
@@ -1162,6 +1162,33 @@ export interface components {
             body: string;
         };
         /**
+         * CurrentUserRead
+         * @description The logged-in user, with what they may do outside a board.
+         *
+         *     The web app uses the permissions to show or hide the admin pages. That is only for
+         *     convenience: every endpoint still checks the permission itself (NFR-SEC-05).
+         */
+        CurrentUserRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Email */
+            email: string;
+            /** Display Name */
+            display_name: string;
+            /** Is Verified */
+            is_verified: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Permissions */
+            permissions: components["schemas"]["PermissionKey"][];
+        };
+        /**
          * DashboardSort
          * @enum {string}
          */
@@ -1815,7 +1842,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UserRead"];
+                    "application/json": components["schemas"]["CurrentUserRead"];
                 };
             };
         };
@@ -1839,7 +1866,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UserRead"];
+                    "application/json": components["schemas"]["CurrentUserRead"];
                 };
             };
             /** @description Validation Error */

@@ -139,6 +139,8 @@ async def test_me_returns_the_user_without_the_hash(client: AsyncClient, user: U
         "display_name": "Hamza",
         "is_verified": False,
         "created_at": user.created_at.isoformat().replace("+00:00", "Z"),
+        # This user was made without a group. See test_current_user.py.
+        "permissions": [],
     }
 
 

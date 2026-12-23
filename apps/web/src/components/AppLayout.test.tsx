@@ -42,6 +42,7 @@ beforeEach(() => {
         display_name: 'Hamza Naser',
         is_verified: false,
         created_at: '2026-12-20T09:00:00Z',
+        permissions: [],
       }),
     ),
   )
@@ -83,6 +84,7 @@ describe('verify email banner', () => {
           display_name: 'Hamza Naser',
           is_verified: true,
           created_at: '2026-12-20T09:00:00Z',
+          permissions: [],
         }),
       ),
     )
@@ -98,6 +100,40 @@ describe('verify email banner', () => {
 
     const link = await screen.findByRole('link', { name: 'Settings' })
     expect(link.getAttribute('href')).toBe('/settings')
+  })
+})
+
+describe('admin link', () => {
+  function logInWith(permissions: string[]) {
+    server.use(
+      http.get('/api/v1/users/me', () =>
+        HttpResponse.json({
+          id: '2f9a2867-5383-416d-bbb1-4cc38ec66550',
+          email: 'hamza@example.com',
+          display_name: 'Hamza Naser',
+          is_verified: true,
+          created_at: '2026-12-20T09:00:00Z',
+          permissions,
+        }),
+      ),
+    )
+  }
+
+  it('shows for a user who may see the users', async () => {
+    logInWith(['board.create', 'user.view'])
+    renderApp()
+
+    const link = await screen.findByRole('link', { name: 'Admin' })
+    expect(link.getAttribute('href')).toBe('/admin')
+  })
+
+  it('does not show for anybody else', async () => {
+    logInWith(['board.create'])
+    renderApp()
+
+    // Wait until the user has loaded, so "no link" is not just "not loaded yet".
+    await screen.findByText('HN')
+    expect(screen.queryByRole('link', { name: 'Admin' })).toBeNull()
   })
 })
 

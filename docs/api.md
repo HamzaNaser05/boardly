@@ -52,8 +52,8 @@ These endpoints work on the logged-in user (from the access token), so there is 
 
 | Endpoint | What it does | Answers |
 |---|---|---|
-| `GET /api/v1/users/me` | The logged-in user. | 200. |
-| `PATCH /api/v1/users/me` | Body `{"display_name": "..."}`. Changes the display name (1 to 100 characters, spaces at both ends are removed). Nothing else can be changed here. | 200 with the user. 422 `validation_error`. |
+| `GET /api/v1/users/me` | The logged-in user, with `permissions`: the keys from their system groups. What they may do on a board is in the answer of that board. | 200. |
+| `PATCH /api/v1/users/me` | Body `{"display_name": "..."}`. Changes the display name (1 to 100 characters, spaces at both ends are removed). Nothing else can be changed here. | 200 with the user, in the same shape as `GET`. 422 `validation_error`. |
 | `GET /api/v1/users/me/settings` | The settings, with the default for every key the user never set. | 200. |
 | `PATCH /api/v1/users/me/settings` | Changes only the keys in the body. The other keys keep their value. | 200 with all the settings. 422 `validation_error` for an unknown key or an invalid value (nothing is saved). |
 
@@ -345,6 +345,10 @@ The health endpoints (`/health/live`, `/health/ready`) are the exception: they r
   - **Profile:** the display name, with the same rules as the API (1 to 100 characters, spaces at both ends removed). Saving calls `PATCH /users/me`. The answer replaces the cached user, so the name and the initials in the header change at once.
   - **Preferences:** theme, time zone, date format and "Sort my boards by". Saving calls `PATCH /users/me/settings` with **only the keys that changed**. The answer (all the settings) goes into the cache (`['settings']`), and `ThemeSync` applies the theme from there, so the change applies at once, without logging in again (FR-SET-04). The time zone list comes from the browser (`Intl.supportedValuesOf`) plus `UTC`; the API checks the name again and refuses one it does not know.
   - Every setting has an effect on screen: the theme everywhere, the sort order on the dashboard, and the date format and time zone on the due dates of the board page (both below).
+- **Admin pages (FR-ADM-07):** `/admin/users` (`apps/web/src/features/admin/`) lists all users. `/admin` leads there. Nothing can be changed on this page yet.
+  - **Who sees them:** users with the permission key `user.view`, from the `permissions` in `GET /users/me`, never by group name. The others have no "Admin" link in the header, and `RequirePermission` shows "You don't have access to this page" if they type the address. This is only for convenience: the API checks every request again.
+  - **The list:** 20 users at a time, the newest accounts first, with "Show more". Each row has the name, email and system groups, and a badge only when something needs attention: "Not verified" or "Deactivated".
+  - **Search:** by name or email. The page asks the API 300 ms after the user stops typing (`useDebouncedValue`), and keeps the old results until the new ones are here.
 - **Dashboard (FR-BRD-01, FR-BRD-02):** `/boards` (`apps/web/src/features/boards/`) shows the boards from `GET /boards`, each with the user's role as a badge. It has loading, error (with "Try again") and empty states.
   - **Order:** the page sorts the boards itself, by the "Sort my boards by" setting: last activity, name or date created. It waits for the settings before showing the boards, so they do not change places. If the settings cannot be loaded, it uses last activity.
   - **"Last activity"** is the board's `updated_at` for now. It changes when the title or description is edited, not when a list or card changes.
