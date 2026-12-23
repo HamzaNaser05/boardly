@@ -17,6 +17,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { authErrorMessage } from '@/features/auth/auth-errors'
 import { useSettings } from '@/features/settings/useSettings'
+import { usePageTitle } from '@/hooks/usePageTitle'
 import { DEFAULT_DATE_SETTINGS } from '@/lib/dates'
 import { notifyError, notifySuccess } from '@/lib/notify'
 import { cn } from '@/lib/utils'
@@ -35,6 +36,7 @@ const isOnFirstPage = (data: InfiniteData<unknown> | undefined) =>
   (data?.pages.length ?? 0) <= 1
 
 export function ActivityPage() {
+  usePageTitle('Activity log')
   const [params, setParams] = useSearchParams()
   const event = params.get('event')
   const filters: ActivityFilters = {

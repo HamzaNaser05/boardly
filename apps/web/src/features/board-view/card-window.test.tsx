@@ -278,6 +278,16 @@ describe('the card window', () => {
     expect(shownCards('To do')).toEqual(['Write'])
   })
 
+  it('gives the browser tab the name of the card, and then of the board', async () => {
+    fakeBoardApi({ cards: [card('write', 'Write')] })
+    const user = userEvent.setup()
+    await renderAt(`${BOARD_PATH}/cards/write`)
+    expect(document.title).toBe('Write | Roadmap | Boardly')
+
+    await user.keyboard('{Escape}')
+    await waitFor(() => expect(document.title).toBe('Roadmap | Boardly'))
+  })
+
   it('says "Card not found" for a deleted card or a wrong link', async () => {
     fakeBoardApi({ cards: [card('write', 'Write')] })
     const user = userEvent.setup()
@@ -286,6 +296,7 @@ describe('the card window', () => {
     expect(
       await screen.findByRole('dialog', { name: 'Card not found' }),
     ).toBeTruthy()
+    expect(document.title).toBe('Card not found | Roadmap | Boardly')
     await user.keyboard('{Escape}')
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
     expect(shownCards('To do')).toEqual(['Write'])

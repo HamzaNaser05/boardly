@@ -3,7 +3,7 @@
 // and opened, edited, moved and deleted in the card window.
 import { ArrowLeftIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Link, Outlet, useParams } from 'react-router'
+import { Link, Outlet, useMatch, useParams } from 'react-router'
 
 import { LoadingPlaceholder } from '@/components/LoadingPlaceholder'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -15,6 +15,7 @@ import { ShareDialog } from '@/features/members/ShareDialog'
 import { LiveStatus } from '@/features/realtime/LiveStatus'
 import { useLiveBoard, type LiveState } from '@/features/realtime/useLiveBoard'
 import { useSettings } from '@/features/settings/useSettings'
+import { usePageTitle } from '@/hooks/usePageTitle'
 import { ApiError } from '@/lib/api-client'
 import { DEFAULT_DATE_SETTINGS } from '@/lib/dates'
 
@@ -53,10 +54,21 @@ export function BoardPage() {
   const isLoaded = Boolean(board && lists && savedCards && members)
   const liveState = useLiveBoard(boardId, isLoaded)
 
+  const isNotFound =
+    error instanceof ApiError &&
+    (error.status === HTTP_NOT_FOUND || error.status === HTTP_INVALID)
+
+  // The name of the tab, also for an open card window: it always changes together with the board.
+  const openCardId = useMatch('/boards/:boardId/cards/:cardId')?.params.cardId
+  const cardTitle = openCardId
+    ? (cards.find((card) => card.id === openCardId)?.title ?? 'Card not found')
+    : undefined
+  let titleParts: (string | undefined)[] = []
+  if (isNotFound) titleParts = ['Board not found']
+  else if (board && isLoaded) titleParts = [cardTitle, board.title]
+  usePageTitle(...titleParts)
+
   if (error) {
-    const isNotFound =
-      error instanceof ApiError &&
-      (error.status === HTTP_NOT_FOUND || error.status === HTTP_INVALID)
     if (isNotFound) return <BoardNotFound />
     return (
       <main className="mx-auto w-full max-w-xl space-y-4 px-6 py-10">

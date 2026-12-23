@@ -184,6 +184,20 @@ describe('a live board', () => {
     expect(await screen.findByText('Renamed by Sara')).toBeDefined()
   })
 
+  it('changes the name of the browser tab when someone renames the board or the card', async () => {
+    await openLiveBoard('/cards/c1')
+    expect(document.title).toBe('First | Roadmap | Boardly')
+    saved.title = 'Plan'
+    saved.cards = [card('c1', 'Renamed by Sara', 2)]
+
+    receive('board.updated')
+    receive('card.updated')
+
+    await waitFor(() =>
+      expect(document.title).toBe('Renamed by Sara | Plan | Boardly'),
+    )
+  })
+
   it('hides what the user may not do any more when their role changes', async () => {
     await openLiveBoard()
     expect(screen.getByRole('button', { name: 'Board actions' })).toBeDefined()

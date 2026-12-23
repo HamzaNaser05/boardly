@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogTrigger } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
 import { authErrorMessage } from '@/features/auth/auth-errors'
 import { useCurrentUser, type User } from '@/features/auth/useCurrentUser'
+import { usePageTitle } from '@/hooks/usePageTitle'
 
 import {
   adminKeys,
@@ -27,6 +28,7 @@ import { GroupRow } from './GroupRow'
 const SKELETON_ROWS = 3
 
 export function GroupsPage() {
+  usePageTitle('Groups')
   const { data: currentUser } = useCurrentUser()
   const groupsQuery = useQuery({
     queryKey: adminKeys.groups,

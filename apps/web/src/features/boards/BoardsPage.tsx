@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { authErrorMessage } from '@/features/auth/auth-errors'
+import { usePageTitle } from '@/hooks/usePageTitle'
 import { ROLE_LABELS } from '@/lib/role-labels'
 
 import type { BoardListItem } from './boards-api'
@@ -33,6 +34,7 @@ const SKELETON_CARDS = 3
 const GRID = 'grid gap-4 md:grid-cols-2 lg:grid-cols-3'
 
 export function BoardsPage() {
+  usePageTitle('Your boards')
   return (
     <main className="mx-auto w-full max-w-6xl space-y-6 px-6 py-10">
       <div className="flex items-center justify-between gap-4">

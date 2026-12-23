@@ -13,6 +13,7 @@ import { UserAvatar } from '@/components/UserAvatar'
 import { authErrorMessage } from '@/features/auth/auth-errors'
 import { useCurrentUser, type User } from '@/features/auth/useCurrentUser'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
+import { usePageTitle } from '@/hooks/usePageTitle'
 
 import {
   adminKeys,
@@ -26,6 +27,7 @@ const SEARCH_DELAY_MS = 300
 const SKELETON_ROWS = 5
 
 export function UsersPage() {
+  usePageTitle('Users')
   const [search, setSearch] = useState('')
 
   return (

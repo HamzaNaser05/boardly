@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import { BrandMark } from '@/components/BrandMark'
+import { usePageTitle } from '@/hooks/usePageTitle'
 import { cn } from '@/lib/utils'
 
 import { useReturnTo, type ReturnState } from './return-to'
@@ -25,6 +26,7 @@ export function AuthLayout({
   subtitle: string
   children: ReactNode
 }) {
+  usePageTitle(TABS.find((tab) => tab.to === active)?.label)
   // Passed on when the user changes tabs, so `returnTo` is not lost (return-to.ts).
   const state: ReturnState = { returnTo: useReturnTo() }
 

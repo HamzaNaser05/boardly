@@ -274,6 +274,7 @@ describe('BoardPage', () => {
     renderBoard(boardId)
 
     expect(await screen.findByText('Board not found')).toBeTruthy()
+    expect(document.title).toBe('Board not found | Boardly')
     await user.click(screen.getByRole('link', { name: 'Go to your boards' }))
     expect(screen.getByText('Dashboard')).toBeTruthy()
   })

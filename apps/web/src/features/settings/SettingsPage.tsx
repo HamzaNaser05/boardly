@@ -15,6 +15,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { authErrorMessage } from '@/features/auth/auth-errors'
 import { useCurrentUser } from '@/features/auth/useCurrentUser'
 import { useSendVerificationEmail } from '@/features/auth/useSendVerificationEmail'
+import { usePageTitle } from '@/hooks/usePageTitle'
 
 import { PreferencesCard } from './PreferencesCard'
 import { ProfileCard } from './ProfileCard'
@@ -30,6 +31,7 @@ function AccountSkeleton() {
 }
 
 export function SettingsPage() {
+  usePageTitle('Settings')
   const { data: user, error, isPending } = useCurrentUser()
 
   const sendMutation = useSendVerificationEmail()

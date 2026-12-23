@@ -13,6 +13,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import { usePageTitle } from '@/hooks/usePageTitle'
 import { ApiError } from '@/lib/api-client'
 import { useSessionStore } from '@/lib/session-store'
 
@@ -28,6 +29,7 @@ const BAD_LINK_MESSAGE =
 type Step = 'checking' | 'verified' | 'bad-link' | 'failed'
 
 export function VerifyEmailPage() {
+  usePageTitle('Verify your email')
   const [searchParams] = useSearchParams()
   const token = searchParams.get('token')
   const loggedIn = useSessionStore((state) => state.status === 'logged-in')
