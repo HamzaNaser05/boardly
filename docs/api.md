@@ -180,6 +180,23 @@ Comments live under their card. Every endpoint needs a valid access token (401 o
 - The comments of someone who left the board stay, with their name.
 - Every change publishes a live event: `comment.created`, `comment.updated` or `comment.deleted`. Each one has the `card_id`.
 
+## Permission groups (FR-ADM-03, FR-ADM-06, FR-ADM-08)
+
+Admin endpoints. They are not about one board, so only system groups count, and a missing permission gives 403 `forbidden` (never 404). Every endpoint needs a valid access token (401 otherwise). Of the built-in groups, a Super Admin can use all of them, and an Auditor only the two that read.
+
+| Endpoint | What it does | Answers |
+|---|---|---|
+| `GET /api/v1/admin/permissions` | Every permission as `{"key", "description"}`, to choose from. Needs `group.view`. | 200 with a list. |
+| `GET /api/v1/admin/groups` | Every group, built-in and custom. System groups come first, and built-in ones before custom ones. Needs `group.view`. | 200 with a list. |
+| `POST /api/v1/admin/groups` | Body `{"name": "...", "permissions": ["user.view", ...]}`. Name: 1 to 100 characters, spaces at both ends removed. At least one permission. Makes a custom system group. Needs `group.create`. | 201 with the group. 403 `forbidden` if the user does not have one of the permissions (see below). 409 `conflict` if a group has this name, in any upper/lower case. 422 `validation_error` (also for an unknown permission, or another field such as `scope`). |
+| `PATCH /api/v1/admin/groups/{group_id}` | Same body: send only what should change, at least one field. `permissions` is the whole new list, not what to add. Needs `group.update`. | 200 with the group. 403 `forbidden` for a built-in group, **and** for adding a permission the user does not have. 404 `not_found` if the group does not exist. 409 and 422 as when creating. |
+| `DELETE /api/v1/admin/groups/{group_id}` | Deletes a custom group. Needs `group.delete`. | 204 with no body. 403 `forbidden` for a built-in group. 404 `not_found` if it does not exist. 409 `conflict` while somebody still has the group. |
+
+- Group answers have `id`, `name`, `scope` (`system` or `board`), `is_builtin` and `permissions`. A custom group is always a `system` group: it counts on every board.
+- **You can only give what you have.** Creating a group, or adding a permission to one, needs that permission yourself, system-wide. The 403 has `details`: `{"missing_permissions": ["user.delete"]}`. See `docs/permissions.md`.
+- New permissions count at once for everyone who has the group. Sending the values a group already has answers 200 and changes nothing.
+- Changes are saved in the activity log as `group.created`, `group.updated` and `group.deleted`, and are never sent live.
+
 ## Live events (FR-RT-04, FR-RT-05, ADR 0007)
 
 After every saved change on a board, the service publishes one event to Redis, on the channel `board_events:{board_id}`. The WebSocket below sends them to the browsers.
