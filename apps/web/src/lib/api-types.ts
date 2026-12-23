@@ -50,6 +50,8 @@ export interface paths {
         /**
          * Sign Up
          * @description Create an account. It starts unverified. Public: visitors are not logged in.
+         *
+         *     429 after 5 attempts in a minute from one IP address, or for one email.
          */
         post: operations["sign_up_api_v1_auth_sign_up_post"];
         delete?: never;
@@ -72,6 +74,7 @@ export interface paths {
          * @description Log in with email and password. Public.
          *
          *     Returns a 15-minute access token, and sets the 7-day refresh token cookie.
+         *     429 after 5 attempts in a minute from one IP address, or for one email.
          */
         post: operations["log_in_api_v1_auth_login_post"];
         delete?: never;
@@ -623,7 +626,8 @@ export interface paths {
          * @description Invite someone by email. Admin, Owner or Super Admin, with a verified email.
          *
          *     Only the Owner or a Super Admin can offer the Admin role (FR-COL-01). 409 if the person is
-         *     already a member or already invited. 503 if the email cannot be sent: nothing is saved.
+         *     already a member or already invited. 429 after 20 invitations in an hour. 503 if the
+         *     email cannot be sent: nothing is saved.
          */
         post: operations["send_invitation_api_v1_boards__board_id__invitations_post"];
         delete?: never;

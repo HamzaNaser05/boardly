@@ -9,6 +9,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.builtin_groups import USER_GROUP_KEY
+from app.core.redis import get_redis
 from app.core.security import PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH, verify_password
 from app.models.permission_group import PermissionGroup
 from app.models.user import DISPLAY_NAME_MAX_LENGTH
@@ -161,12 +162,15 @@ async def test_a_new_account_gets_the_system_user_group(
 
 
 async def test_sign_up_stops_when_the_user_group_is_missing(
-    db_session: AsyncSession,
+    db_session: AsyncSession, clean_redis: None
 ) -> None:
     # Only possible if the seed never ran. The account must not be left without a group.
     await db_session.execute(delete(PermissionGroup).where(PermissionGroup.key == USER_GROUP_KEY))
 
     with pytest.raises(RuntimeError, match="run the seed"):
         await auth_service.sign_up(
-            db_session, UserCreate(email="a@example.com", display_name="A", password=PASSWORD)
+            db_session,
+            get_redis(),
+            UserCreate(email="a@example.com", display_name="A", password=PASSWORD),
+            ip="127.0.0.1",
         )

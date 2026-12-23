@@ -107,10 +107,16 @@ class InvalidTokenError(AppError):
 
 
 class TooManyRequestsError(AppError):
-    """The user did something again too soon (FR-AUTH-11)."""
+    """The user did something again too soon, or too often (FR-AUTH-11, NFR-SEC-04)."""
 
     status_code = status.HTTP_429_TOO_MANY_REQUESTS
     code = "too_many_requests"
+
+    def __init__(self, message: str, retry_after_seconds: int | None = None) -> None:
+        super().__init__(message)
+        if retry_after_seconds is not None:
+            # The standard header that tells a program how long to wait.
+            self.headers = {"Retry-After": str(retry_after_seconds)}
 
 
 class EmailUnavailableError(AppError):

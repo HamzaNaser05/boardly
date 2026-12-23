@@ -19,7 +19,7 @@ from typing import Annotated
 from fastapi import APIRouter, Cookie, Response, status
 
 from app.core.database import SessionDep
-from app.core.dependencies import CurrentUserDep
+from app.core.dependencies import ClientIpDep, CurrentUserDep
 from app.core.redis import RedisDep
 from app.core.tokens import ACCESS_TOKEN_LIFETIME, REFRESH_TOKEN_LIFETIME
 from app.schemas.auth import LoginRequest, TokenRead, VerifyEmailRequest
@@ -69,19 +69,31 @@ def token_read(tokens: auth_service.AuthTokens) -> TokenRead:
 
 
 @router.post("/sign-up", status_code=status.HTTP_201_CREATED)
-async def sign_up(data: UserCreate, session: SessionDep) -> UserRead:
-    """Create an account. It starts unverified. Public: visitors are not logged in."""
-    user = await auth_service.sign_up(session, data)
+async def sign_up(
+    data: UserCreate, session: SessionDep, redis: RedisDep, ip: ClientIpDep
+) -> UserRead:
+    """Create an account. It starts unverified. Public: visitors are not logged in.
+
+    429 after 5 attempts in a minute from one IP address, or for one email.
+    """
+    user = await auth_service.sign_up(session, redis, data, ip)
     return UserRead.model_validate(user)
 
 
 @router.post("/login")
-async def log_in(data: LoginRequest, session: SessionDep, response: Response) -> TokenRead:
+async def log_in(
+    data: LoginRequest,
+    session: SessionDep,
+    redis: RedisDep,
+    ip: ClientIpDep,
+    response: Response,
+) -> TokenRead:
     """Log in with email and password. Public.
 
     Returns a 15-minute access token, and sets the 7-day refresh token cookie.
+    429 after 5 attempts in a minute from one IP address, or for one email.
     """
-    tokens = await auth_service.log_in(session, data)
+    tokens = await auth_service.log_in(session, redis, data, ip)
     set_refresh_cookie(response, tokens.refresh_token)
     return token_read(tokens)
 

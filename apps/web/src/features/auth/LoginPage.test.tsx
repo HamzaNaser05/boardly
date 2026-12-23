@@ -119,6 +119,22 @@ describe('LoginPage', () => {
     )
   })
 
+  it('says how long to wait after too many attempts', async () => {
+    const message = 'Too many attempts. Please try again in 40 seconds.'
+    server.use(
+      http.post('/api/v1/auth/login', () =>
+        HttpResponse.json(errorBody('too_many_requests', message), {
+          status: 429,
+        }),
+      ),
+    )
+    renderPage(<LoginPage />, '/login')
+
+    await fillAndSubmit('hamza@example.com', 'correct horse')
+
+    expect((await screen.findByRole('alert')).textContent).toBe(message)
+  })
+
   it('shows a clear message when the server cannot be reached', async () => {
     server.use(http.post('/api/v1/auth/login', () => HttpResponse.error()))
     renderPage(<LoginPage />, '/login')

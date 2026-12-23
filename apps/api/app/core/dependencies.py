@@ -35,6 +35,21 @@ from app.services.permissions import get_user_permissions
 bearer_scheme = HTTPBearer(auto_error=False)
 
 
+def get_client_ip(request: Request) -> str:
+    """The network address of the visitor, for the rate limits (NFR-SEC-04).
+
+    Requests come through a proxy (Vite, while developing), so the API would only see the
+    proxy's address. The proxy adds the visitor's address in the X-Forwarded-For header, and
+    uvicorn puts it in `request.client`, but only if the request comes from a proxy it trusts
+    (FORWARDED_ALLOW_IPS, by default this computer). Never read the header here: anybody can
+    write anything in it.
+    """
+    return request.client.host if request.client else "unknown"
+
+
+ClientIpDep = Annotated[str, Depends(get_client_ip)]
+
+
 async def get_current_user(
     request: Request,
     session: SessionDep,
