@@ -21,6 +21,7 @@ import type { ReturnState } from '@/features/auth/return-to'
 import { useCurrentUser } from '@/features/auth/useCurrentUser'
 import { useSendVerificationEmail } from '@/features/auth/useSendVerificationEmail'
 import { MY_BOARDS_KEY } from '@/features/boards/useMyBoards'
+import { usePageTitle } from '@/hooks/usePageTitle'
 import { ApiError } from '@/lib/api-client'
 import { notifyError, notifySuccess } from '@/lib/notify'
 import { ROLE_LABELS } from '@/lib/role-labels'
@@ -34,6 +35,7 @@ const WRONG_ACCOUNT_CODE = 'wrong_account'
 const ALREADY_MEMBER_CODE = 'conflict'
 
 export function AcceptInvitationPage() {
+  usePageTitle('Invitation')
   const [searchParams] = useSearchParams()
   const token = searchParams.get('token')
   const status = useSessionStore((state) => state.status)
