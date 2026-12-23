@@ -1,9 +1,8 @@
-// The "Create board" button and its dialog (FR-BRD-01).
+// The "Create board" dialog (FR-BRD-01). The dashboard opens it from two places, so each one
+// gives its own button.
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { PlusIcon } from 'lucide-react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 
-import { Button } from '@/components/ui/button'
 import {
   Dialog,
   DialogContent,
@@ -18,17 +17,12 @@ import { BoardForm } from './BoardForm'
 import { createBoard } from './boards-api'
 import { MY_BOARDS_KEY } from './useMyBoards'
 
-export function CreateBoardDialog() {
+export function CreateBoardDialog({ button }: { button: ReactNode }) {
   const [open, setOpen] = useState(false)
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        <Button>
-          <PlusIcon aria-hidden />
-          Create board
-        </Button>
-      </DialogTrigger>
+      <DialogTrigger asChild>{button}</DialogTrigger>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Create board</DialogTitle>
