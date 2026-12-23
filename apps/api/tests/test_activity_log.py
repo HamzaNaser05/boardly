@@ -19,7 +19,7 @@ from app.core.events import ActivityEvent
 from app.models.activity_log import ActivityLog
 from app.models.board import Board
 from app.models.user import User
-from app.services import activity
+from app.repositories import activity_log as activity_repo
 from app.services.activity import log_activity
 from tests.helpers import make_board, make_card, make_list
 from tests.test_accept_invitation_api import accept, invite_guest
@@ -254,7 +254,7 @@ async def test_a_change_that_cannot_be_logged_is_not_saved(
     async def fail(*_: object, **__: object) -> None:
         raise RuntimeError("The log cannot be written.")
 
-    monkeypatch.setattr(activity, "add_activity", fail)
+    monkeypatch.setattr(activity_repo, "add_activity", fail)
 
     response = await scene.client.patch(scene.url, json={"title": "New"}, headers=scene.headers)
 

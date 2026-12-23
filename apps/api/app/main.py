@@ -16,6 +16,7 @@ from app.core.logging_config import setup_logging
 from app.core.middleware import request_context_middleware
 from app.core.redis import get_redis
 from app.routers import (
+    admin_activity,
     admin_groups,
     admin_users,
     auth,
@@ -70,3 +71,4 @@ app.include_router(invitations.accept_router, prefix=API_V1_PREFIX)
 app.include_router(live.router, prefix=API_V1_PREFIX)
 app.include_router(admin_groups.router, prefix=API_V1_PREFIX)
 app.include_router(admin_users.router, prefix=API_V1_PREFIX)
+app.include_router(admin_activity.router, prefix=API_V1_PREFIX)

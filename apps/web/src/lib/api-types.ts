@@ -836,10 +836,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/activity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Activity
+         * @description Every change on boards, groups and accounts, newest first. Super Admin or Auditor.
+         *
+         *     The filters can be combined. `actor_id` is the user who made the change. For older changes,
+         *     send the last ID as `before`, with the same filters.
+         */
+        get: operations["read_activity_api_v1_admin_activity_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * ActivityEvent
+         * @enum {string}
+         */
+        ActivityEvent: "board.updated" | "board.deleted" | "list.created" | "list.updated" | "list.moved" | "list.deleted" | "card.created" | "card.updated" | "card.moved" | "card.deleted" | "comment.created" | "comment.updated" | "comment.deleted" | "member.added" | "member.role_changed" | "member.removed" | "presence.joined" | "presence.left" | "group.created" | "group.updated" | "group.deleted" | "group.assigned" | "group.unassigned" | "user.updated" | "user.deactivated" | "user.activated" | "user.deleted";
+        /**
+         * ActivityPage
+         * @description Some of the changes, newest first.
+         */
+        ActivityPage: {
+            /** Activities */
+            activities: components["schemas"]["ActivityRead"][];
+            /** Names */
+            names: {
+                [key: string]: string;
+            };
+            /** Has More */
+            has_more: boolean;
+        };
+        /**
+         * ActivityRead
+         * @description One change: who did what, where and when.
+         */
+        ActivityRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            event: components["schemas"]["ActivityEvent"];
+            /** Board Id */
+            board_id: string | null;
+            /** Actor Id */
+            actor_id: string | null;
+            /** Payload */
+            payload: {
+                [key: string]: unknown;
+            };
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /**
          * AdminUserPage
          * @description Some of the users, newest accounts first.
@@ -1557,11 +1624,6 @@ export interface components {
             /** Token */
             token: string;
         };
-        /**
-         * ActivityEvent
-         * @enum {string}
-         */
-        ActivityEvent: "board.updated" | "board.deleted" | "list.created" | "list.updated" | "list.moved" | "list.deleted" | "card.created" | "card.updated" | "card.moved" | "card.deleted" | "comment.created" | "comment.updated" | "comment.deleted" | "member.added" | "member.role_changed" | "member.removed" | "presence.joined" | "presence.left" | "group.created" | "group.updated" | "group.deleted" | "group.assigned" | "group.unassigned" | "user.updated" | "user.deactivated" | "user.activated" | "user.deleted";
         /**
          * BoardEvent
          * @description One change on one board. Every event has this shape; only the payload differs.
@@ -3250,6 +3312,40 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_activity_api_v1_admin_activity_get: {
+        parameters: {
+            query?: {
+                board_id?: string | null;
+                actor_id?: string | null;
+                event?: components["schemas"]["ActivityEvent"] | null;
+                before?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityPage"];
+                };
             };
             /** @description Validation Error */
             422: {
