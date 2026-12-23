@@ -33,13 +33,17 @@ USER_NOT_FOUND_MESSAGE = "User not found."
 
 
 async def get_users(
-    session: AsyncSession, *, search: str | None, before_id: uuid.UUID | None
+    session: AsyncSession,
+    *,
+    search: str | None,
+    group_id: uuid.UUID | None,
+    before_id: uuid.UUID | None,
 ) -> AdminUserPage:
     """One page of users, newest accounts first (FR-ADM-07)."""
     before = await _get_user(session, before_id) if before_id else None
     # Ask for one more than we send: if it is there, there is another page.
     found = await users_repo.get_users(
-        session, search=search, before=before, limit=USERS_PER_PAGE + 1
+        session, search=search, group_id=group_id, before=before, limit=USERS_PER_PAGE + 1
     )
     users = found[:USERS_PER_PAGE]
     return AdminUserPage(users=await _to_read(session, users), has_more=len(found) > USERS_PER_PAGE)

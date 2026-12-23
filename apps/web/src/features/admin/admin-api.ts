@@ -29,8 +29,9 @@ export const adminKeys = {
   allUsers: ['admin', 'users'] as const,
   groups: ['admin', 'groups'] as const,
   permissions: ['admin', 'permissions'] as const,
-  // Every search has its own list.
-  users: (search: string) => ['admin', 'users', search] as const,
+  // Every search and group has its own list.
+  users: (search: string, groupId: string | undefined) =>
+    ['admin', 'users', search, groupId] as const,
   allBoards: ['admin', 'boards'] as const,
   boards: (search: string) => ['admin', 'boards', search] as const,
   activity: (filters: ActivityFilters) =>
@@ -38,14 +39,17 @@ export const adminKeys = {
 }
 
 // The newest accounts, or the ones older than the user `before` (FR-ADM-07).
+// With a groupId, only the users who have that group.
 export function getUsers(
   search: string,
+  groupId: string | undefined,
   before: string | undefined,
   signal?: AbortSignal,
 ) {
   // URLSearchParams also makes special characters safe, like the + in some emails.
   const params = new URLSearchParams()
   if (search) params.set('search', search)
+  if (groupId) params.set('group_id', groupId)
   if (before) params.set('before', before)
   return apiFetch<AdminUserPage>(`/admin/users?${params}`, { signal })
 }

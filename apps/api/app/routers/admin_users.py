@@ -34,13 +34,17 @@ async def read_users(
     _: CanViewUsers,
     session: SessionDep,
     search: Annotated[str | None, Query(max_length=SEARCH_MAX_LENGTH)] = None,
+    group_id: uuid.UUID | None = None,
     before: uuid.UUID | None = None,
 ) -> AdminUserPage:
     """Users with their system groups, newest accounts first. Super Admin or Auditor.
 
-    `search` looks in names and emails. For older accounts, send the last user ID as `before`.
+    `search` looks in names and emails. `group_id` keeps only the users with this system group.
+    For older accounts, send the last user ID as `before`.
     """
-    return await admin_users_service.get_users(session, search=search, before_id=before)
+    return await admin_users_service.get_users(
+        session, search=search, group_id=group_id, before_id=before
+    )
 
 
 @router.patch("/{user_id}")

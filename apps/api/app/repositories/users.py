@@ -10,6 +10,7 @@ from sqlalchemy import delete, or_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.user import User
+from app.models.user_group_assignment import UserGroupAssignment
 
 
 async def create_user(
@@ -67,11 +68,17 @@ async def get_user_by_email(session: AsyncSession, email: str) -> User | None:
 
 
 async def get_users(
-    session: AsyncSession, *, search: str | None, before: User | None, limit: int
+    session: AsyncSession,
+    *,
+    search: str | None,
+    group_id: uuid.UUID | None,
+    before: User | None,
+    limit: int,
 ) -> list[User]:
     """The newest accounts, or the newest ones older than `before`.
 
     `search` keeps only the users with this text in their name or email, in any case.
+    `group_id` keeps only the users who have this group for the whole app, not on one board.
     """
     query = select(User)
     if search:
@@ -82,6 +89,11 @@ async def get_users(
                 User.email.icontains(search, autoescape=True),
             )
         )
+    if group_id is not None:
+        holders = select(UserGroupAssignment.user_id).where(
+            UserGroupAssignment.group_id == group_id, UserGroupAssignment.board_id.is_(None)
+        )
+        query = query.where(User.id.in_(holders))
     if before is not None:
         # The same order as below, so nothing is skipped or repeated.
         query = query.where(tuple_(User.created_at, User.id) < tuple_(before.created_at, before.id))

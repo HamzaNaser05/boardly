@@ -10,7 +10,7 @@ import { renderWithQuery } from '@/test/render'
 import { resetSession } from '@/test/session'
 import { server, startFakeApi } from '@/test/server'
 
-import type { AdminUser } from './admin-api'
+import type { AdminUser, Group } from './admin-api'
 import { RequirePermission } from './RequirePermission'
 import { UsersPage } from './UsersPage'
 
@@ -54,9 +54,9 @@ function answerWith(users: AdminUser[], hasMore = false) {
   return asked
 }
 
-const showPage = () =>
+const showPage = (path = '/admin/users') =>
   renderWithQuery(
-    <MemoryRouter initialEntries={['/admin/users']}>
+    <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route element={<RequirePermission permission="user.view" />}>
           <Route path="/admin/users" element={<UsersPage />} />
@@ -233,5 +233,90 @@ describe('the search', () => {
     answer()
     expect(await screen.findByText('No user matches your search.')).toBeTruthy()
     expect(screen.queryByText('ada@example.com')).toBeNull()
+  })
+})
+
+describe('the group filter', () => {
+  const makeGroup = (name: string, scope: Group['scope']): Group => ({
+    id: `group-${name}`,
+    name,
+    scope,
+    is_builtin: true,
+    permissions: [],
+  })
+  const groupBox = () => screen.findByRole('combobox', { name: 'Group' })
+
+  beforeEach(() => {
+    logInWith(['user.view', 'group.view'])
+    server.use(
+      http.get('/api/v1/admin/groups', () =>
+        HttpResponse.json([
+          makeGroup('Auditor', 'system'),
+          makeGroup('Super Admin', 'system'),
+          makeGroup('Editor', 'board'),
+        ]),
+      ),
+    )
+  })
+
+  it('shows the users of the chosen group, and everybody again', async () => {
+    const asked = answerWith([ROOT])
+    const user = userEvent.setup()
+    showPage()
+    expect((await groupBox()).textContent).toBe('All groups')
+
+    await user.click(await groupBox())
+    // Only the groups for the whole app.
+    expect(
+      (await screen.findAllByRole('option')).map((item) => item.textContent),
+    ).toEqual(['All groups', 'Auditor', 'Super Admin'])
+    await user.click(screen.getByRole('option', { name: 'Auditor' }))
+    await waitFor(() => expect(asked).toHaveLength(2))
+
+    // The search counts together with the group.
+    await user.type(await searchBox(), 'ada')
+    await waitFor(() => expect(asked).toHaveLength(3))
+    await user.click(await groupBox())
+    await user.click(await screen.findByRole('option', { name: 'All groups' }))
+    await waitFor(() => expect(asked).toHaveLength(4))
+    expect(asked.map(String)).toEqual([
+      '',
+      'group_id=group-Auditor',
+      'search=ada&group_id=group-Auditor',
+      'search=ada',
+    ])
+  })
+
+  it('starts with the group of the address, also for the next page', async () => {
+    const asked = answerWith([ROOT], true)
+    const user = userEvent.setup()
+    showPage('/admin/users?group_id=group-Super Admin')
+    await waitFor(async () =>
+      expect((await groupBox()).textContent).toBe('Super Admin'),
+    )
+    await user.click(await screen.findByRole('button', { name: 'Show more' }))
+    await waitFor(() => expect(asked).toHaveLength(2))
+    expect(asked.map((params) => params.get('group_id'))).toEqual([
+      'group-Super Admin',
+      'group-Super Admin',
+    ])
+  })
+
+  it('says when nobody has the group, and when the group is gone', async () => {
+    answerWith([])
+    showPage('/admin/users?group_id=deleted')
+    expect(await screen.findByText('Nobody has this group.')).toBeTruthy()
+    await waitFor(async () =>
+      expect((await groupBox()).textContent).toBe('Unknown group'),
+    )
+  })
+
+  it('is not there without the permission, and the address is ignored', async () => {
+    logInWith(['user.view'])
+    const asked = answerWith([ROOT])
+    showPage('/admin/users?group_id=group-Auditor')
+    expect(await screen.findByText('root@example.com')).toBeTruthy()
+    expect(screen.queryByRole('combobox')).toBeNull()
+    expect(asked.map(String)).toEqual([''])
   })
 })

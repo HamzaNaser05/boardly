@@ -1,8 +1,10 @@
 // One permission group. A click on it shows what the group allows.
-import { ChevronDownIcon } from 'lucide-react'
+import { ChevronDownIcon, UsersIcon } from 'lucide-react'
 import { useId, useState } from 'react'
+import { Link } from 'react-router'
 
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import type { User } from '@/features/auth/useCurrentUser'
 import { cn } from '@/lib/utils'
 
@@ -53,6 +55,21 @@ export function GroupRow({
           </span>
           {group.is_builtin && <Badge variant="secondary">Built-in</Badge>}
         </button>
+        {/* A role on a board is in the members window of that board, not on the Users page. */}
+        {group.scope === 'system' &&
+          currentUser?.permissions.includes('user.view') && (
+            <Button asChild variant="outline" size="sm">
+              <Link
+                to={`/admin/users?group_id=${group.id}`}
+                // Which group, for screen readers.
+                aria-label={`See users: ${group.name}`}
+              >
+                <UsersIcon aria-hidden />
+                {/* On a phone there is only room for the icon. */}
+                <span className="hidden sm:inline">See users</span>
+              </Link>
+            </Button>
+          )}
         {currentUser && (
           <GroupMenu
             group={group}

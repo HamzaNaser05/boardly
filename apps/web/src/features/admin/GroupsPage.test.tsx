@@ -258,6 +258,27 @@ function isUnderTheName(message: HTMLElement) {
   )
 }
 
+describe('who has a group', () => {
+  it('links to the users of a group for the whole app, not of a role on a board', async () => {
+    showPage()
+    const link = await screen.findByRole('link', { name: 'See users: Auditor' })
+    expect(link.getAttribute('href')).toBe('/admin/users?group_id=id-Auditor')
+    expect(
+      screen.getByRole('link', { name: 'See users: Support' }),
+    ).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'See users: Editor' })).toBeNull()
+  })
+
+  it('has no links for somebody who may not see the users', async () => {
+    myPermissions = ['group.view', 'group.create']
+    showPage()
+    // This button comes with the permissions, so they are here.
+    await screen.findByRole('button', { name: 'Create group' })
+    expect(await screen.findByText('Auditor')).toBeTruthy()
+    expect(screen.queryByRole('link', { name: /See users/ })).toBeNull()
+  })
+})
+
 describe('creating', () => {
   async function openForm() {
     const user = userEvent.setup()

@@ -735,7 +735,8 @@ export interface paths {
          * Read Users
          * @description Users with their system groups, newest accounts first. Super Admin or Auditor.
          *
-         *     `search` looks in names and emails. For older accounts, send the last user ID as `before`.
+         *     `search` looks in names and emails. `group_id` keeps only the users with this system group.
+         *     For older accounts, send the last user ID as `before`.
          */
         get: operations["read_users_api_v1_admin_users_get"];
         put?: never;
@@ -3179,6 +3180,7 @@ export interface operations {
         parameters: {
             query?: {
                 search?: string | null;
+                group_id?: string | null;
                 before?: string | null;
             };
             header?: never;
