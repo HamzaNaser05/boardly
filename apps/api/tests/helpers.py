@@ -2,6 +2,7 @@
 
 import uuid
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal
 
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -9,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.models.board import Board
 from app.models.card import Card
 from app.models.card_assignee import CardAssignee
+from app.models.comment import Comment
 from app.models.list import List
 from app.models.user import User
 from app.repositories.users import create_user
@@ -69,6 +71,22 @@ async def make_assignee(session: AsyncSession, card: Card, user: User) -> None:
     """Assign a user to a card, without checking that they are a board member."""
     session.add(CardAssignee(card_id=card.id, user_id=user.id))
     await session.flush()
+
+
+async def make_comment(
+    session: AsyncSession,
+    card_id: uuid.UUID,
+    author: User,
+    body: str = "The client approved this.",
+    created_at: datetime | None = None,
+) -> Comment:
+    """Save a comment. A fixed created_at lets a test choose the order."""
+    comment = Comment(card_id=card_id, author_id=author.id, body=body)
+    if created_at is not None:
+        comment.created_at = created_at
+    session.add(comment)
+    await session.flush()
+    return comment
 
 
 @dataclass

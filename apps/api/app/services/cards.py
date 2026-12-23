@@ -186,8 +186,7 @@ async def delete_card(
 ) -> None:
     """Delete a card (FR-CRD-07).
 
-    The database deletes its assignments with it. Comments will be deleted the same way once
-    their table exists.
+    The database deletes its assignments and its comments with it.
     """
     card = await get_card(session, board_id, card_id)
     await cards_repo.delete_card(session, card)

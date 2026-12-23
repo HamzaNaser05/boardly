@@ -13,7 +13,7 @@ from app.models.card import Card
 from app.models.comment import Comment
 from app.models.list import List
 from app.models.user import User
-from tests.helpers import make_board, make_card, make_list
+from tests.helpers import make_board, make_card, make_comment, make_list
 from tests.test_permission_tables import make_user, refused_by_database
 
 pytestmark = pytest.mark.anyio
@@ -28,13 +28,6 @@ async def owner(db_session: AsyncSession) -> User:
 async def card(db_session: AsyncSession, owner: User) -> Card:
     board = await make_board(db_session, owner)
     return await make_card(db_session, await make_list(db_session, board))
-
-
-async def make_comment(session: AsyncSession, card_id: uuid.UUID, author: User) -> Comment:
-    comment = Comment(card_id=card_id, author_id=author.id, body="The client approved this.")
-    session.add(comment)
-    await session.flush()
-    return comment
 
 
 async def test_a_new_comment_is_not_edited(

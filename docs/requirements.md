@@ -176,9 +176,9 @@ Each live message carries the event key, board ID, the user who made the change,
 | `card.updated` | Title, description, due date or assignees change | card ID, version, changes |
 | `card.moved` | A card is dragged or moved | card ID, from list, to list, the card it goes after (null = first), version |
 | `card.deleted` | A card is deleted | card ID |
-| `comment.created` | A comment is added | comment |
-| `comment.updated` | A comment is edited | comment ID, body |
-| `comment.deleted` | A comment is deleted | comment ID |
+| `comment.created` | A comment is added | card ID, comment |
+| `comment.updated` | A comment is edited | card ID, comment ID, body |
+| `comment.deleted` | A comment is deleted | card ID, comment ID |
 | `member.added` | Someone accepts an invitation | the member: user ID, name, role (never the email) |
 | `member.role_changed` | A member's role changes, including when ownership passes to them | user ID, new role |
 | `member.removed` | A member is removed or leaves | user ID |
@@ -209,7 +209,7 @@ Each live message carries the event key, board ID, the user who made the change,
 | ID | Requirement | Priority |
 | --- | --- | --- |
 | FR-ADM-01 | The first Super Admin is created by a seed command, never through sign-up. | Must |
-| FR-ADM-02 | A Super Admin can view, edit and delete any board, list, card, comment and user. | Must |
+| FR-ADM-02 | A Super Admin can view, edit and delete any board, list, card and user. They can view and delete any comment, but not edit it: only its author can (FR-CMT-03), because a comment shows its author's name. | Must |
 | FR-ADM-03 | A Super Admin can create, rename and delete custom system groups by choosing permissions from the permission list. | Must |
 | FR-ADM-04 | A Super Admin can assign system groups to users and remove them. | Must |
 | FR-ADM-05 | A user with a read-only system group, such as Auditor, can open any board or user, but every create, update and delete is rejected. | Must |
