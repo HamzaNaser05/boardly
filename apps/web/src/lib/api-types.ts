@@ -463,6 +463,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/boards/{board_id}/cards/{card_id}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Comments
+         * @description The newest comments of a card. For older ones, send the last comment ID as `before`.
+         */
+        get: operations["read_comments_api_v1_boards__board_id__cards__card_id__comments_get"];
+        put?: never;
+        /**
+         * Create Comment
+         * @description Add a comment to a card. Editor, Admin, Owner or Super Admin (FR-CMT-01).
+         */
+        post: operations["create_comment_api_v1_boards__board_id__cards__card_id__comments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/boards/{board_id}/cards/{card_id}/comments/{comment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Comment
+         * @description Delete your own comment, or anyone's as an Admin, Owner or Super Admin (FR-CMT-03).
+         */
+        delete: operations["delete_comment_api_v1_boards__board_id__cards__card_id__comments__comment_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Comment
+         * @description Edit your own comment. Nobody can edit someone else's (FR-CMT-03).
+         */
+        patch: operations["update_comment_api_v1_boards__board_id__cards__card_id__comments__comment_id__patch"];
+        trace?: never;
+    };
     "/api/v1/boards/{board_id}/members": {
         parameters: {
             query?: never;
@@ -831,6 +879,71 @@ export interface components {
             description?: string | null;
             /** Due Date */
             due_date?: string | null;
+        };
+        /**
+         * CommentAuthorRead
+         * @description Who wrote a comment. Only what the card shows: never the email.
+         */
+        CommentAuthorRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Display Name */
+            display_name: string;
+        };
+        /**
+         * CommentCreate
+         * @description Body of POST /boards/{board_id}/cards/{card_id}/comments (FR-CMT-01).
+         */
+        CommentCreate: {
+            /** Body */
+            body: string;
+        };
+        /**
+         * CommentPage
+         * @description Some of the comments of a card, newest first (FR-CMT-02, FR-CMT-04).
+         */
+        CommentPage: {
+            /** Comments */
+            comments: components["schemas"]["CommentRead"][];
+            /** Has More */
+            has_more: boolean;
+        };
+        /**
+         * CommentRead
+         * @description A comment as the API returns it.
+         */
+        CommentRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Card Id
+             * Format: uuid
+             */
+            card_id: string;
+            author: components["schemas"]["CommentAuthorRead"] | null;
+            /** Body */
+            body: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Edited At */
+            edited_at: string | null;
+        };
+        /**
+         * CommentUpdate
+         * @description Body of PATCH /boards/{board_id}/cards/{card_id}/comments/{comment_id} (FR-CMT-03).
+         */
+        CommentUpdate: {
+            /** Body */
+            body: string;
         };
         /**
          * DashboardSort
@@ -2073,6 +2186,144 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_comments_api_v1_boards__board_id__cards__card_id__comments_get: {
+        parameters: {
+            query?: {
+                before?: string | null;
+            };
+            header?: never;
+            path: {
+                board_id: string;
+                card_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_comment_api_v1_boards__board_id__cards__card_id__comments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                board_id: string;
+                card_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_comment_api_v1_boards__board_id__cards__card_id__comments__comment_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                board_id: string;
+                card_id: string;
+                comment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_comment_api_v1_boards__board_id__cards__card_id__comments__comment_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                board_id: string;
+                card_id: string;
+                comment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentRead"];
+                };
             };
             /** @description Validation Error */
             422: {

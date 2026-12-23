@@ -67,6 +67,8 @@ All three are built-in: the seed creates them and they cannot be deleted. A Supe
 
 A Super Admin can do everything in this table on any board, and can also remove the Owner.
 
+**Nobody can edit someone else's comment, not even a Super Admin** (FR-CMT-03): the new words would show the author's name. That is why there is a `comment.delete_any` key and no `comment.update_any`. "Own" is checked in the service, after the permission: someone who becomes a Viewer cannot edit or delete their old comments any more.
+
 ## Permission keys
 
 The keys are one Python enum, `PermissionKey` in `apps/api/app/core/permissions.py`, with a description for each. The built-in groups are defined in `apps/api/app/core/builtin_groups.py`. Both are copied into the database by the seed (below).

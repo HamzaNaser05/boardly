@@ -236,6 +236,25 @@ async def test_assigning_and_unassigning_send_who_is_assigned_now(
     assert unassigned["payload"] == {**card, "changes": {"assignees": []}}
 
 
+async def test_adding_editing_and_deleting_a_comment(client: AsyncClient, scene: Scene) -> None:
+    url = f"{scene.url}/cards/{scene.first.id}/comments"
+    headers = auth(scene.owner)
+
+    comment = (await client.post(url, json={"body": "Hello"}, headers=headers)).json()
+    await client.patch(f"{url}/{comment['id']}", json={"body": " Bye "}, headers=headers)
+    await client.delete(f"{url}/{comment['id']}", headers=headers)
+
+    created, updated, deleted = await scene.events()
+    # Every one says which card it is about.
+    ids = {"card_id": str(scene.first.id), "comment_id": comment["id"]}
+    assert created["event"] == "comment.created"
+    assert created["payload"] == {"card_id": str(scene.first.id), "comment": comment}
+    assert updated["event"] == "comment.updated"
+    assert updated["payload"] == {**ids, "body": "Bye"}
+    assert deleted["event"] == "comment.deleted"
+    assert deleted["payload"] == ids
+
+
 # --- When there must be no event ---
 
 
@@ -253,8 +272,12 @@ async def test_a_refused_change_sends_nothing(
     no_such_list = await client.delete(
         f"{scene.url}/lists/{uuid.uuid4()}", headers=auth(scene.owner)
     )
+    not_allowed_comment = await client.post(
+        f"{card_url}/comments", json={"body": "Hello"}, headers=auth(viewer)
+    )
 
     assert [r.status_code for r in (not_allowed, old_version, no_such_list)] == [403, 409, 404]
+    assert not_allowed_comment.status_code == 403
     assert await scene.events() == []
 
 
@@ -276,7 +299,7 @@ async def test_a_change_that_could_not_be_saved_sends_nothing(
 
 
 async def test_reading_sends_nothing(client: AsyncClient, scene: Scene) -> None:
-    for path in ("", "/lists", "/cards"):
+    for path in ("", "/lists", "/cards", f"/cards/{scene.first.id}/comments"):
         assert (await client.get(scene.url + path, headers=auth(scene.owner))).status_code == 200
 
     assert await scene.events() == []

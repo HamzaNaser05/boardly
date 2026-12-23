@@ -4,9 +4,10 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import ForeignKey, Index, Text, func
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base
+from app.models.user import User
 
 
 class Comment(Base):
@@ -28,6 +29,10 @@ class Comment(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     # Null until the comment is edited: the screen then shows "edited" (FR-CMT-02).
     edited_at: Mapped[datetime | None]
+
+    # For the author's name. Only for reading: author_id is what gets saved.
+    # lazy="selectin": a page of comments loads all its authors in ONE more query.
+    author: Mapped[User | None] = relationship(lazy="selectin", viewonly=True)
 
     __table_args__ = (
         # "The comments of this card, newest first", one page at a time (FR-CMT-04). PostgreSQL

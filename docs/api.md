@@ -163,6 +163,23 @@ Cards live under their board, so the board ID in the URL is what the permission 
 - **Moving** works as for lists, inside the list the card goes to; the lock is on that list. Numbering cards again does not change their `version` or `updated_at`, so it never refuses an edit somebody has open.
 - Every change publishes a live event: `card.created`, `card.updated` (also for assigning), `card.moved` or `card.deleted`.
 
+## Comments (FR-CMT-01 to FR-CMT-04)
+
+Comments live under their card. Every endpoint needs a valid access token (401 otherwise). In the table, "404 as for reading" means: the user cannot see the board, or the card does not exist, or it belongs to another board.
+
+| Endpoint | What it does | Answers |
+|---|---|---|
+| `POST /api/v1/boards/{board_id}/cards/{card_id}/comments` | Body `{"body": "..."}`. 1 to 5,000 characters, spaces at both ends removed. The author is the logged-in user: a client never sends one. Needs `comment.create` (Owner, Admin, Editor, Super Admin). | 201 with the comment. 403 `forbidden` for a Viewer or an Auditor. 404 `not_found` as for reading. 422 `validation_error` (empty, too long, unknown field such as `author_id`). |
+| `GET /api/v1/boards/{board_id}/cards/{card_id}/comments` | The newest 20 comments, newest first. With `?before={comment_id}`: the next 20, older than that comment. Needs `board.view`. | 200 with `{"comments": [...], "has_more": true}`. 404 `not_found` as above, **and** if the `before` comment is not on this card (for example, it was just deleted): the client loads the comments again from the start. 422 if `before` is not a UUID. |
+| `PATCH /api/v1/boards/{board_id}/cards/{card_id}/comments/{comment_id}` | Body `{"body": "..."}`, same rules as when adding. Only the author can, and they still need `comment.update_own` (Owner, Admin, Editor, Super Admin). | 200 with the comment and its `edited_at`. 403 `forbidden` for a Viewer or an Auditor, **and** for everyone who is not the author, also a Super Admin. 404 `not_found` as for reading, **and** if the comment does not exist or is on another card. 422 as when adding. |
+| `DELETE /api/v1/boards/{board_id}/cards/{card_id}/comments/{comment_id}` | Deletes the comment. The author needs `comment.delete_own` (Owner, Admin, Editor, Super Admin). Anyone else needs `comment.delete_any` (Owner, Admin, Super Admin). | 204 with no body. 403 `forbidden` for a Viewer or an Auditor, and for an Editor who is not the author. 404 `not_found` as for editing. |
+
+- Comment answers have `id`, `card_id`, `author`, `body`, `created_at` and `edited_at`. `author` is `{"id", "display_name"}`, never the email, and `null` if that account was deleted. `edited_at` is `null` until the first edit.
+- **Why `before` and not a page number:** a new comment pushes the others down, so page 2 would show one of them again. "Older than this comment" always means the same thing.
+- There is no `version`, as cards have: only one person can edit a comment, so nobody overwrites somebody else.
+- The comments of someone who left the board stay, with their name.
+- Every change publishes a live event: `comment.created`, `comment.updated` or `comment.deleted`. Each one has the `card_id`.
+
 ## Live events (FR-RT-04, FR-RT-05, ADR 0007)
 
 After every saved change on a board, the service publishes one event to Redis, on the channel `board_events:{board_id}`. The WebSocket below sends them to the browsers.
