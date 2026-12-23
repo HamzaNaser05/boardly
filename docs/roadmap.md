@@ -1,6 +1,6 @@
 # Roadmap
 
-Current milestone: **M6 — Comments, admin, caching**. M0 to M5 are done (tags `v0.1.0` to `v0.6.0`).
+Current milestone: **M7 — Release (local)**. M0 to M6 are done (tags `v0.1.0` to `v0.7.0`).
 
 Everything runs locally with Docker Compose. AWS deployment is not planned yet; it comes later, when Hamza asks (ADR 0011).
 
@@ -12,7 +12,7 @@ Everything runs locally with Docker Compose. AWS deployment is not planned yet; 
 | M3 Boards, lists, cards | CRUD, dashboard, board view, card modal, version check on cards. Tag `v0.4.0`. | Done |
 | M4 Drag-and-drop + live sync | Fractional positions, move endpoint, optimistic UI, WebSockets, Redis pub/sub, activity events enum. Tag `v0.5.0`. | Done |
 | M5 Collaboration | Invitations by email (Mailpit by default, Gmail when configured), accept flow for verified users, member management, ownership transfer (FR-BRD-06), all member events live. Tag `v0.6.0`. | Done |
-| M6 Comments, admin, caching | Comments, admin pages for groups, users and boards (FR-ADM-10, added on 23 Dec 2026), activity log + admin activity page, Redis caching and rate limits. | Planned |
+| M6 Comments, admin, caching | Comments, admin pages for groups, users and boards (FR-ADM-10, added on 23 Dec 2026), activity log + admin activity page, Redis caching and rate limits. Tag `v0.7.0`. | Done |
 | M7 Release (local) | E2E tests, 2 API containers in Docker Compose, docs pass, demo rehearsal. Tag `v1.0.0`. | Planned |
 | Later: invite by name | Suggest people who already share a board with the user, without showing their email (FR-COL-11). There is no search over all accounts, on purpose: any user could look up who has an account. The pending invitations must show the name instead of the email, which needs a small data model change. After M7, if time allows. | Planned |
 | Later: AWS | Deployment to AWS (ECS, RDS, auto-scaling, budgets; email through Gmail, or SES with a domain). Planned only when Hamza asks. | Planned |
@@ -127,3 +127,28 @@ Left for later on purpose, and what M6 and later must remember:
 - Sending and revoking an invitation publish no live event, because nothing on the board changes. Another Admin sees it the next time the list is loaded.
 - After a log-in, only the invitation page brings people back. A link to a board or a card still leads to the dashboard. `return-to.ts` can be reused if this should change.
 - Inviting someone by name (FR-COL-11, "Could") is planned after M7, if time allows.
+
+## M6 checklist (done)
+
+The numbers are the squash-merged PRs on `main`.
+
+1. ✅ Comments: the table and its migration (#76), the endpoints with live events (#77), and the comments in the card window (#78), FR-CMT-01 to FR-CMT-04, FR-RT-04.
+2. ✅ Search and sort on the dashboard (#79), FR-BRD-07 (new), FR-SET-02.
+3. ✅ Every board change is saved in the activity log, in the same transaction as the change (#80), NFR-MNT-04, ADR 0012.
+4. ✅ Endpoints for custom permission groups (#81), and for users: list them, give or take away groups (#82), rename, deactivate and activate (#83), and delete an account and pass on its boards (#84), FR-ADM-02 to FR-ADM-08, FR-BRD-06.
+5. ✅ Admin area with the users page (#85, #86) and the groups page (#87, #88), FR-ADM-02 to FR-ADM-07.
+6. ✅ Activity log: the endpoint (#89) and the page with filters (#90), FR-ADM-08, FR-ADM-09.
+7. ✅ The logo and the page name in the browser tab (#91).
+8. ✅ Boards page for admins: the endpoint (#92) and the page (#93), FR-ADM-10 (new).
+9. ✅ See which users have a group (#94), FR-ADM-07.
+10. ✅ A whole board in one call, with a copy in Redis (#95), used by the board page (#96), NFR-PERF-04, ADR 0016.
+11. ✅ Rate limits for log-in, sign-up and invitations (#97), NFR-SEC-04, NFR-SEC-11 (new).
+12. ✅ Tag `v0.7.0` on the commit that merges this checklist.
+
+Left for later on purpose, and what M7 must remember:
+- With the API in containers, the proxy in front of it has another address. Add it to `FORWARDED_ALLOW_IPS`, or all visitors share one rate limit counter (`docs/api.md`, "Rate limits").
+- The E2E tests share one IP address too, so they get at most 5 sign-ups and 5 log-ins per minute.
+- The rate limits and the copies of boards work without Redis, but the permission check does not: if Redis is down, requests that need a permission fail (ADR 0016).
+- Not measured yet: the load test (NFR-PERF-02, NFR-PERF-03) and Lighthouse (NFR-PERF-05). k6 and Locust are not in the stack, so ask first.
+- The activity log is never cleaned up, so it only grows.
+- The activity page updates every 30 seconds, not live: the live events are for one board.
