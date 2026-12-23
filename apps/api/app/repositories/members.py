@@ -52,6 +52,30 @@ async def get_membership_for_update(
     return membership, group.key
 
 
+async def get_memberships_for_update(
+    session: AsyncSession, user_id: uuid.UUID
+) -> list[tuple[uuid.UUID, str]]:
+    """Every board this user is on, with the key of their group there.
+
+    The memberships are locked until this transaction ends. Like above, the groups are read
+    after the lock, in a second query.
+    """
+    mine = (UserGroupAssignment.user_id == user_id, UserGroupAssignment.board_id.is_not(None))
+    await session.execute(
+        select(UserGroupAssignment.id)
+        .where(*mine)
+        .order_by(UserGroupAssignment.id)
+        .with_for_update()
+    )
+    rows = await session.execute(
+        select(UserGroupAssignment.board_id, PermissionGroup.key)
+        .join(PermissionGroup, PermissionGroup.id == UserGroupAssignment.group_id)
+        .where(*mine)
+        .order_by(UserGroupAssignment.board_id)
+    )
+    return [(board_id, group_key) for board_id, group_key in rows if board_id is not None]
+
+
 async def get_other_members_for_update(
     session: AsyncSession, *, board_id: uuid.UUID, user_id: uuid.UUID
 ) -> list[tuple[UserGroupAssignment, str, bool]]:

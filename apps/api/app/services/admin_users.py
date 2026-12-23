@@ -20,6 +20,7 @@ from app.repositories.refresh_tokens import revoke_all_user_tokens
 from app.schemas.admin_user import AdminUserPage, AdminUserRead, UserGroupRead
 from app.schemas.user import UserRead, UserUpdate
 from app.services.activity import log_activity
+from app.services.members import leave_all_boards_without_commit, tell_left_boards
 from app.services.permissions import (
     check_actor_has,
     clear_user_permissions,
@@ -64,18 +65,8 @@ async def deactivate_user(
 
     Nothing is deleted: their boards, cards, comments and groups stay as they are.
     """
-    if user_id == actor.id:
-        raise ForbiddenError("You cannot deactivate your own account.")
-
-    # The same lock as for taking the group away (see _get_system_group), so the last two Super
-    # Admins cannot disappear at the same moment, whichever way it happens.
-    super_admin = await _lock_super_admin_group(session)
-    user = await _get_user_to_change(session, redis, actor, user_id)
+    user = await _get_user_to_block(session, redis, actor, user_id)
     if user.is_active:
-        if await permissions_repo.has_system_group(
-            session, user_id=user.id, group_id=super_admin.id
-        ):
-            await _check_another_super_admin_stays(session, super_admin, user)
         user.is_active = False
         # Without this, their old log-ins would work again after a reactivation.
         await revoke_all_user_tokens(session, user.id, datetime.now(UTC))
@@ -94,6 +85,23 @@ async def activate_user(
         await _log_user(session, actor, ActivityEvent.USER_ACTIVATED, user)
         await session.commit()
     return (await _to_read(session, [user]))[0]
+
+
+async def delete_user(session: AsyncSession, redis: Redis, actor: User, user_id: uuid.UUID) -> None:
+    """Delete an account for ever (FR-ADM-02, FR-BRD-06).
+
+    The boards they own pass to another member, or are deleted if nobody else is on them. Their
+    comments and cards stay. Everything is saved in one commit, so nothing is ever half done.
+    """
+    user = await _get_user_to_block(session, redis, actor, user_id)
+    await users_repo.stop_new_links_to_user(session, user_id)
+    left_boards = await leave_all_boards_without_commit(session, actor, user_id)
+    await _log_user(session, actor, ActivityEvent.USER_DELETED, user)
+    await users_repo.delete_user(session, user_id)
+    await session.commit()
+
+    await clear_user_permissions(redis, user_id)
+    await tell_left_boards(redis, actor, user_id, left_boards)
 
 
 async def give_group(
@@ -186,6 +194,23 @@ async def _get_user_to_change(
         await get_user_permissions(session, redis, user.id),
         message="You cannot change a user who has more permissions than you.",
     )
+    return user
+
+
+async def _get_user_to_block(
+    session: AsyncSession, redis: Redis, actor: User, user_id: uuid.UUID
+) -> User:
+    """Like _get_user_to_change, for deactivating and deleting: not yourself (403), and not the
+    last active Super Admin (409, FR-ADM-06)."""
+    if user_id == actor.id:
+        raise ForbiddenError("You cannot deactivate or delete your own account.")
+
+    # The same lock as for taking the group away (see _get_system_group), so the last two Super
+    # Admins cannot disappear at the same moment, whichever way it happens.
+    super_admin = await _lock_super_admin_group(session)
+    user = await _get_user_to_change(session, redis, actor, user_id)
+    if await permissions_repo.has_system_group(session, user_id=user.id, group_id=super_admin.id):
+        await _check_another_super_admin_stays(session, super_admin, user)
     return user
 
 

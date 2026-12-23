@@ -4,6 +4,7 @@ When the Owner is removed or demoted, the board passes to somebody else (FR-BRD-
 """
 
 import uuid
+from dataclasses import dataclass
 from datetime import datetime
 
 from redis.asyncio import Redis
@@ -21,7 +22,14 @@ from app.repositories.users import get_user_by_id
 from app.schemas.board import BoardRole
 from app.schemas.member import MemberRead, MemberUpdate
 from app.services.activity import log_activity
-from app.services.boards import ROLE_BY_GROUP_KEY, delete_board, get_board, get_role_group
+from app.services.boards import (
+    ROLE_BY_GROUP_KEY,
+    delete_board,
+    delete_board_without_commit,
+    get_board,
+    get_role_group,
+    tell_board_deleted,
+)
 from app.services.events import publish_event
 from app.services.permissions import clear_user_permissions, get_user_permissions
 
@@ -112,6 +120,52 @@ async def leave_board(session: AsyncSession, redis: Redis, user: User, board_id:
     if role is BoardRole.OWNER:
         raise ForbiddenError("The Owner cannot leave the board.")
     await _end_membership(session, redis, user, membership, board_id)
+
+
+@dataclass
+class LeftBoard:
+    """What happened to one board of a deleted account. We need it again after the commit."""
+
+    board_id: uuid.UUID
+    # Who got the board, if the deleted user was the Owner.
+    new_owner_id: uuid.UUID | None = None
+    # Who was a member, if the board was deleted because nobody else was on it. Otherwise None.
+    deleted_member_ids: list[uuid.UUID] | None = None
+
+
+async def leave_all_boards_without_commit(
+    session: AsyncSession, actor: User, user_id: uuid.UUID
+) -> list[LeftBoard]:
+    """Before an account is deleted: pass on, or delete, the boards it owns (FR-BRD-06).
+
+    Lock the user first, so they cannot join or create a board while this runs. Their group on
+    each board and their card assignments are not removed here: the database does that when the
+    user is deleted. The caller commits, and then calls tell_left_boards.
+    """
+    left = []
+    for board_id, group_key in await members_repo.get_memberships_for_update(session, user_id):
+        board = LeftBoard(board_id)
+        left.append(board)
+        if ROLE_BY_GROUP_KEY[group_key] is BoardRole.OWNER:
+            board.new_owner_id = await transfer_ownership(session, board_id)
+            if board.new_owner_id is None:
+                board.deleted_member_ids = await delete_board_without_commit(
+                    session, actor, board_id
+                )
+                continue
+        await _log_removed(session, actor, board_id, user_id, board.new_owner_id)
+    return left
+
+
+async def tell_left_boards(
+    redis: Redis, actor: User, user_id: uuid.UUID, left: list[LeftBoard]
+) -> None:
+    """After the commit: tell everyone viewing these boards what happened."""
+    for board in left:
+        if board.deleted_member_ids is not None:
+            await tell_board_deleted(redis, actor, board.board_id, board.deleted_member_ids)
+        else:
+            await _tell_removed(redis, actor, board.board_id, user_id, board.new_owner_id)
 
 
 async def transfer_ownership(session: AsyncSession, board_id: uuid.UUID) -> uuid.UUID | None:
@@ -233,19 +287,47 @@ async def _end_membership(
     # After the lock on the membership: nobody can assign them to a card any more.
     await remove_assignee_from_board(session, board_id=board_id, user_id=user_id)
     await members_repo.delete_membership(session, membership)
+    await _log_removed(session, actor, board_id, user_id, new_owner_id)
+    await session.commit()
+    await _tell_removed(redis, actor, board_id, user_id, new_owner_id)
+
+
+async def _log_removed(
+    session: AsyncSession,
+    actor: User,
+    board_id: uuid.UUID,
+    user_id: uuid.UUID,
+    new_owner_id: uuid.UUID | None,
+) -> None:
+    """Before the commit: log who left the board, and first who is the new Owner, if any."""
     if new_owner_id is not None:
         await _log_role_changed(session, actor, board_id, new_owner_id, BoardRole.OWNER)
-    payload = {"user_id": user_id}
     await log_activity(
-        session, ActivityEvent.MEMBER_REMOVED, board_id=board_id, actor_id=actor.id, payload=payload
+        session,
+        ActivityEvent.MEMBER_REMOVED,
+        board_id=board_id,
+        actor_id=actor.id,
+        payload={"user_id": user_id},
     )
-    await session.commit()
 
+
+async def _tell_removed(
+    redis: Redis,
+    actor: User,
+    board_id: uuid.UUID,
+    user_id: uuid.UUID,
+    new_owner_id: uuid.UUID | None,
+) -> None:
+    """After the commit: tell everyone viewing the board who left, and who is the new Owner."""
     if new_owner_id is not None:
         await _tell_role_changed(redis, actor, board_id, new_owner_id, BoardRole.OWNER)
     # First forget their permissions, then publish: the live connection of the removed member
     # checks them again when it gets this event (app/routers/live.py).
     await clear_user_permissions(redis, user_id)
     await publish_event(
-        redis, ActivityEvent.MEMBER_REMOVED, board_id=board_id, actor_id=actor.id, payload=payload
+        redis,
+        ActivityEvent.MEMBER_REMOVED,
+        board_id=board_id,
+        actor_id=actor.id,
+        payload={"user_id": user_id},
     )

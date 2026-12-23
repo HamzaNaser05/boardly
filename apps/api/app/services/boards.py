@@ -124,7 +124,19 @@ async def update_board(
 async def delete_board(
     session: AsyncSession, redis: Redis, actor: User, board_id: uuid.UUID
 ) -> None:
-    """Delete the board (FR-BRD-04).
+    """Delete the board (FR-BRD-04)."""
+    member_ids = await delete_board_without_commit(session, actor, board_id)
+    await session.commit()
+    await tell_board_deleted(redis, actor, board_id, member_ids)
+
+
+async def delete_board_without_commit(
+    session: AsyncSession, actor: User, board_id: uuid.UUID
+) -> list[uuid.UUID]:
+    """Before the commit: delete the board and log it. Returns who was a member.
+
+    Separate from delete_board, because deleting an account can delete several boards, and all of
+    it has to be in one commit. The caller calls tell_board_deleted after the commit.
 
     The database deletes its group assignments, lists, cards, comments and invitations with it.
     The activity log stays.
@@ -140,8 +152,13 @@ async def delete_board(
         actor_id=actor.id,
         payload={"title": board.title},
     )
-    await session.commit()
+    return member_ids
 
+
+async def tell_board_deleted(
+    redis: Redis, actor: User, board_id: uuid.UUID, member_ids: list[uuid.UUID]
+) -> None:
+    """After the commit: forget the permissions we saved for the members, then tell everyone."""
     # Their groups changed, so forget what we saved about them (docs/permissions.md).
     for member_id in member_ids:
         await clear_user_permissions(redis, member_id)

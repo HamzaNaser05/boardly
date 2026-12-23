@@ -24,8 +24,8 @@ router = APIRouter(prefix="/admin/users", tags=["admin"])
 # Each one is a user who passed the permission check.
 CanViewUsers = Annotated[User, Depends(require_permission(PermissionKey.USER_VIEW))]
 CanUpdateUsers = Annotated[User, Depends(require_permission(PermissionKey.USER_UPDATE))]
-# The same permission for deactivating and letting back in.
-CanDeactivateUsers = Annotated[User, Depends(require_permission(PermissionKey.USER_DELETE))]
+# The same permission for deactivating, letting back in and deleting.
+CanDeleteUsers = Annotated[User, Depends(require_permission(PermissionKey.USER_DELETE))]
 CanAssignGroups = Annotated[User, Depends(require_permission(PermissionKey.GROUP_ASSIGN))]
 
 
@@ -57,7 +57,7 @@ async def update_user(
 
 @router.post("/{user_id}/deactivate")
 async def deactivate_user(
-    user_id: uuid.UUID, actor: CanDeactivateUsers, session: SessionDep, redis: RedisDep
+    user_id: uuid.UUID, actor: CanDeleteUsers, session: SessionDep, redis: RedisDep
 ) -> AdminUserRead:
     """Block an account, without deleting anything. 409 for the last active Super Admin."""
     return await admin_users_service.deactivate_user(session, redis, actor, user_id)
@@ -65,10 +65,21 @@ async def deactivate_user(
 
 @router.post("/{user_id}/activate")
 async def activate_user(
-    user_id: uuid.UUID, actor: CanDeactivateUsers, session: SessionDep, redis: RedisDep
+    user_id: uuid.UUID, actor: CanDeleteUsers, session: SessionDep, redis: RedisDep
 ) -> AdminUserRead:
     """Let a deactivated account log in again."""
     return await admin_users_service.activate_user(session, redis, actor, user_id)
+
+
+@router.delete("/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_user(
+    user_id: uuid.UUID, actor: CanDeleteUsers, session: SessionDep, redis: RedisDep
+) -> None:
+    """Delete an account. Their boards pass to another member, or are deleted if there is none.
+
+    The "are you sure?" step is in the web app. The API deletes at once.
+    """
+    await admin_users_service.delete_user(session, redis, actor, user_id)
 
 
 @router.put("/{user_id}/groups/{group_id}", status_code=status.HTTP_204_NO_CONTENT)

@@ -207,15 +207,18 @@ Admin endpoints, like the ones above: only system groups count, and a missing pe
 | `PATCH /api/v1/admin/users/{user_id}` | Body `{"display_name": "..."}`, same rules as for your own name. An email or a password is refused: with one of those, an admin could take over the account. Needs `user.update`. | 200 with the user. 403 `forbidden` if the user has a permission you do not have. 404 `not_found`. 422 `validation_error`. |
 | `POST /api/v1/admin/users/{user_id}/deactivate` | Blocks the account, no body. Nothing is deleted. Needs `user.delete`. | 200 with the user. 403 `forbidden` as above, **and** for your own account. 404 `not_found`. 409 `conflict` for the last active Super Admin. |
 | `POST /api/v1/admin/users/{user_id}/activate` | Lets the account in again, no body. Needs `user.delete`. | 200 with the user. 403 and 404 as for `PATCH`. |
+| `DELETE /api/v1/admin/users/{user_id}` | Deletes the account for ever (see below). The "are you sure?" step is in the web app: the API deletes at once. Needs `user.delete`. | 204 with no body. 403, 404 and 409 as for deactivating. |
 | `PUT /api/v1/admin/users/{user_id}/groups/{group_id}` | Gives the user a system group, no body. A group they already have changes nothing. Needs `group.assign`. | 204 with no body. 403 `forbidden` if the group has a permission you do not have. 404 `not_found` if the user or the group does not exist, **and** for a board group (Owner, Admin, Editor, Viewer): those are given on a board. |
 | `DELETE /api/v1/admin/users/{user_id}/groups/{group_id}` | Takes the group away. Needs `group.assign`. | 204 with no body. 403 `forbidden` as above, **and** for the User group: every account keeps it. 404 `not_found` as above, **and** if the user does not have the group. 409 `conflict` for the last active Super Admin. |
 
 - Each user has `id`, `email`, `display_name`, `is_verified`, `is_active`, `created_at` and `groups` (system groups only, each with `id`, `name` and `is_builtin`).
 - **You can only give or take away what you have** (see `docs/permissions.md`). The 403 has `details` with `missing_permissions`, like when changing a group.
 - **A deactivated user** gets 403 `account_disabled` on the next request and at log-in, and an open board disconnects within about 25 seconds. Their refresh tokens are revoked, so after `activate` they log in again. Their boards, cards, comments and groups stay, and they still own their boards.
+- **What deleting an account does (FR-BRD-06, ADR 0013):** a board the user owns passes to another member, like when the Owner is removed, **or is deleted if nobody else is on it**. They leave every other board, and are unassigned from their cards. Their comments and their rows in the activity log stay, without a name. Everything is saved in one commit, so an account is never half deleted.
+- **Events when an account is deleted**, after the commit: for each board, `member.removed` (after `member.role_changed` for the new Owner, if there is one), or only `board.deleted`. The activity log has the same rows, and `user.deleted`.
 - Deactivating or activating twice, or sending the name the user already has, answers 200 and changes nothing.
-- A change counts at once, and is saved in the activity log as `group.assigned`, `group.unassigned`, `user.updated`, `user.deactivated` or `user.activated`. It is never sent live.
-- **At the same moment:** giving or taking a group locks that group, and deactivating locks the Super Admin group. So two Super Admins who remove or deactivate each other take turns, and the second one is refused.
+- A change counts at once, and is saved in the activity log as `group.assigned`, `group.unassigned`, `user.updated`, `user.deactivated`, `user.activated` or `user.deleted`. These are never sent live.
+- **At the same moment:** giving or taking a group locks that group, and deactivating or deleting locks the Super Admin group. So two Super Admins who remove, deactivate or delete each other take turns, and the second one is refused.
 
 ## Live events (FR-RT-04, FR-RT-05, ADR 0007)
 
