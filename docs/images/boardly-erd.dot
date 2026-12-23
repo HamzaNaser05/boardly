@@ -1,0 +1,152 @@
+// The drawing of the database. Change this file, then make the pictures again: see docs/data-model.md.
+digraph ERD {
+  graph [rankdir=LR bgcolor="#f8f9fa" pad=0.4 nodesep=0.45 ranksep=1.6 fontname="Inter" labelloc=t labeljust=l
+    label=<<TABLE BORDER="0" CELLSPACING="0" CELLPADDING="4"><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="22"><B>Boardly: database</B></FONT></TD></TR><TR><TD ALIGN="LEFT"><FONT POINT-SIZE="12" COLOR="#555555">PostgreSQL, 13 tables. Crow's foot = many, bar = one, dashed line = can be empty. Blue: accounts, purple: access control, teal: boards, green: content, grey: log</FONT></TD></TR><TR><TD> </TD></TR></TABLE>>];
+  node [shape=plain fontname="Inter" fontsize=11];
+  edge [color="#495057" dir=both arrowsize=0.8];
+
+  users [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" COLOR="#3b5bdb" BGCOLOR="white">
+    <TR><TD COLSPAN="3" ALIGN="LEFT" BGCOLOR="#3b5bdb"><FONT COLOR="white" POINT-SIZE="13"><B>users</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="id_w"><FONT COLOR="#c92a2a"><B>PK</B></FONT></TD><TD ALIGN="LEFT"><B>id</B></TD><TD ALIGN="LEFT" PORT="id_e"><FONT COLOR="#666666" POINT-SIZE="10">uuid&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="email_w"> </TD><TD ALIGN="LEFT">email</TD><TD ALIGN="LEFT" PORT="email_e"><FONT COLOR="#666666" POINT-SIZE="10">citext · unique&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="password_hash_w"> </TD><TD ALIGN="LEFT">password_hash</TD><TD ALIGN="LEFT" PORT="password_hash_e"><FONT COLOR="#666666" POINT-SIZE="10">text&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="display_name_w"> </TD><TD ALIGN="LEFT">display_name</TD><TD ALIGN="LEFT" PORT="display_name_e"><FONT COLOR="#666666" POINT-SIZE="10">varchar(100)&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="is_verified_w"> </TD><TD ALIGN="LEFT">is_verified</TD><TD ALIGN="LEFT" PORT="is_verified_e"><FONT COLOR="#666666" POINT-SIZE="10">boolean · default false&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="verified_at_w"> </TD><TD ALIGN="LEFT">verified_at</TD><TD ALIGN="LEFT" PORT="verified_at_e"><FONT COLOR="#666666" POINT-SIZE="10">timestamptz · null&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="is_active_w"> </TD><TD ALIGN="LEFT">is_active</TD><TD ALIGN="LEFT" PORT="is_active_e"><FONT COLOR="#666666" POINT-SIZE="10">boolean · default true&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="settings_w"> </TD><TD ALIGN="LEFT">settings</TD><TD ALIGN="LEFT" PORT="settings_e"><FONT COLOR="#666666" POINT-SIZE="10">jsonb · default {}&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="created_at_w"> </TD><TD ALIGN="LEFT">created_at / updated_at</TD><TD ALIGN="LEFT" PORT="created_at_e"><FONT COLOR="#666666" POINT-SIZE="10">timestamptz&#160;&#160;</FONT></TD></TR>
+  </TABLE>>];
+  refresh_tokens [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" COLOR="#3b5bdb" BGCOLOR="white">
+    <TR><TD COLSPAN="3" ALIGN="LEFT" BGCOLOR="#3b5bdb"><FONT COLOR="white" POINT-SIZE="13"><B>refresh_tokens</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="id_w"><FONT COLOR="#c92a2a"><B>PK</B></FONT></TD><TD ALIGN="LEFT"><B>id</B></TD><TD ALIGN="LEFT" PORT="id_e"><FONT COLOR="#666666" POINT-SIZE="10">uuid&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="user_id_w"><FONT COLOR="#1971c2"><B>FK</B></FONT></TD><TD ALIGN="LEFT">user_id</TD><TD ALIGN="LEFT" PORT="user_id_e"><FONT COLOR="#666666" POINT-SIZE="10">uuid&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="token_hash_w"> </TD><TD ALIGN="LEFT">token_hash</TD><TD ALIGN="LEFT" PORT="token_hash_e"><FONT COLOR="#666666" POINT-SIZE="10">text · unique&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="expires_at_w"> </TD><TD ALIGN="LEFT">expires_at</TD><TD ALIGN="LEFT" PORT="expires_at_e"><FONT COLOR="#666666" POINT-SIZE="10">timestamptz&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="revoked_at_w"> </TD><TD ALIGN="LEFT">revoked_at</TD><TD ALIGN="LEFT" PORT="revoked_at_e"><FONT COLOR="#666666" POINT-SIZE="10">timestamptz · null&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="replaced_by_w"><FONT COLOR="#1971c2"><B>FK</B></FONT></TD><TD ALIGN="LEFT">replaced_by</TD><TD ALIGN="LEFT" PORT="replaced_by_e"><FONT COLOR="#666666" POINT-SIZE="10">uuid · null&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="created_at_w"> </TD><TD ALIGN="LEFT">created_at</TD><TD ALIGN="LEFT" PORT="created_at_e"><FONT COLOR="#666666" POINT-SIZE="10">timestamptz&#160;&#160;</FONT></TD></TR>
+  </TABLE>>];
+  permissions [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" COLOR="#862e9c" BGCOLOR="white">
+    <TR><TD COLSPAN="3" ALIGN="LEFT" BGCOLOR="#862e9c"><FONT COLOR="white" POINT-SIZE="13"><B>permissions</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="id_w"><FONT COLOR="#c92a2a"><B>PK</B></FONT></TD><TD ALIGN="LEFT"><B>id</B></TD><TD ALIGN="LEFT" PORT="id_e"><FONT COLOR="#666666" POINT-SIZE="10">uuid&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="key_w"> </TD><TD ALIGN="LEFT">key</TD><TD ALIGN="LEFT" PORT="key_e"><FONT COLOR="#666666" POINT-SIZE="10">varchar(60) · unique&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="description_w"> </TD><TD ALIGN="LEFT">description</TD><TD ALIGN="LEFT" PORT="description_e"><FONT COLOR="#666666" POINT-SIZE="10">text&#160;&#160;</FONT></TD></TR>
+  </TABLE>>];
+  permission_group_permissions [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" COLOR="#862e9c" BGCOLOR="white">
+    <TR><TD COLSPAN="3" ALIGN="LEFT" BGCOLOR="#862e9c"><FONT COLOR="white" POINT-SIZE="13"><B>permission_group_permissions</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="group_id_w"><FONT COLOR="#c92a2a"><B>PK</B></FONT> <FONT COLOR="#1971c2"><B>FK</B></FONT></TD><TD ALIGN="LEFT"><B>group_id</B></TD><TD ALIGN="LEFT" PORT="group_id_e"><FONT COLOR="#666666" POINT-SIZE="10">uuid&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="permission_id_w"><FONT COLOR="#c92a2a"><B>PK</B></FONT> <FONT COLOR="#1971c2"><B>FK</B></FONT></TD><TD ALIGN="LEFT"><B>permission_id</B></TD><TD ALIGN="LEFT" PORT="permission_id_e"><FONT COLOR="#666666" POINT-SIZE="10">uuid&#160;&#160;</FONT></TD></TR>
+  </TABLE>>];
+  permission_groups [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" COLOR="#862e9c" BGCOLOR="white">
+    <TR><TD COLSPAN="3" ALIGN="LEFT" BGCOLOR="#862e9c"><FONT COLOR="white" POINT-SIZE="13"><B>permission_groups</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="id_w"><FONT COLOR="#c92a2a"><B>PK</B></FONT></TD><TD ALIGN="LEFT"><B>id</B></TD><TD ALIGN="LEFT" PORT="id_e"><FONT COLOR="#666666" POINT-SIZE="10">uuid&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="key_w"> </TD><TD ALIGN="LEFT">key</TD><TD ALIGN="LEFT" PORT="key_e"><FONT COLOR="#666666" POINT-SIZE="10">varchar(60) · unique&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="name_w"> </TD><TD ALIGN="LEFT">name</TD><TD ALIGN="LEFT" PORT="name_e"><FONT COLOR="#666666" POINT-SIZE="10">varchar(100)&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="scope_w"> </TD><TD ALIGN="LEFT">scope</TD><TD ALIGN="LEFT" PORT="scope_e"><FONT COLOR="#666666" POINT-SIZE="10">enum: system | board&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="is_builtin_w"> </TD><TD ALIGN="LEFT">is_builtin</TD><TD ALIGN="LEFT" PORT="is_builtin_e"><FONT COLOR="#666666" POINT-SIZE="10">boolean&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="created_by_w"><FONT COLOR="#1971c2"><B>FK</B></FONT></TD><TD ALIGN="LEFT">created_by</TD><TD ALIGN="LEFT" PORT="created_by_e"><FONT COLOR="#666666" POINT-SIZE="10">uuid · null&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="created_at_w"> </TD><TD ALIGN="LEFT">created_at / updated_at</TD><TD ALIGN="LEFT" PORT="created_at_e"><FONT COLOR="#666666" POINT-SIZE="10">timestamptz&#160;&#160;</FONT></TD></TR>
+  </TABLE>>];
+  user_group_assignments [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" COLOR="#862e9c" BGCOLOR="white">
+    <TR><TD COLSPAN="3" ALIGN="LEFT" BGCOLOR="#862e9c"><FONT COLOR="white" POINT-SIZE="13"><B>user_group_assignments</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="id_w"><FONT COLOR="#c92a2a"><B>PK</B></FONT></TD><TD ALIGN="LEFT"><B>id</B></TD><TD ALIGN="LEFT" PORT="id_e"><FONT COLOR="#666666" POINT-SIZE="10">uuid&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="user_id_w"><FONT COLOR="#1971c2"><B>FK</B></FONT></TD><TD ALIGN="LEFT">user_id</TD><TD ALIGN="LEFT" PORT="user_id_e"><FONT COLOR="#666666" POINT-SIZE="10">uuid&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="group_id_w"><FONT COLOR="#1971c2"><B>FK</B></FONT></TD><TD ALIGN="LEFT">group_id</TD><TD ALIGN="LEFT" PORT="group_id_e"><FONT COLOR="#666666" POINT-SIZE="10">uuid&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="board_id_w"><FONT COLOR="#1971c2"><B>FK</B></FONT></TD><TD ALIGN="LEFT">board_id</TD><TD ALIGN="LEFT" PORT="board_id_e"><FONT COLOR="#666666" POINT-SIZE="10">uuid · null (system scope)&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="granted_by_w"><FONT COLOR="#1971c2"><B>FK</B></FONT></TD><TD ALIGN="LEFT">granted_by</TD><TD ALIGN="LEFT" PORT="granted_by_e"><FONT COLOR="#666666" POINT-SIZE="10">uuid · null&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="created_at_w"> </TD><TD ALIGN="LEFT">created_at</TD><TD ALIGN="LEFT" PORT="created_at_e"><FONT COLOR="#666666" POINT-SIZE="10">timestamptz&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT"><FONT COLOR="#e67700"><B>UQ</B></FONT></TD><TD COLSPAN="2" ALIGN="LEFT"><I>unique (user_id, board_id) when board_id is set</I></TD></TR>
+    <TR><TD ALIGN="LEFT"><FONT COLOR="#e67700"><B>UQ</B></FONT></TD><TD COLSPAN="2" ALIGN="LEFT"><I>unique (user_id, group_id) when board_id is null</I></TD></TR>
+  </TABLE>>];
+  boards [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" COLOR="#0c8599" BGCOLOR="white">
+    <TR><TD COLSPAN="3" ALIGN="LEFT" BGCOLOR="#0c8599"><FONT COLOR="white" POINT-SIZE="13"><B>boards</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="id_w"><FONT COLOR="#c92a2a"><B>PK</B></FONT></TD><TD ALIGN="LEFT"><B>id</B></TD><TD ALIGN="LEFT" PORT="id_e"><FONT COLOR="#666666" POINT-SIZE="10">uuid&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="owner_id_w"><FONT COLOR="#1971c2"><B>FK</B></FONT></TD><TD ALIGN="LEFT">owner_id</TD><TD ALIGN="LEFT" PORT="owner_id_e"><FONT COLOR="#666666" POINT-SIZE="10">uuid&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="title_w"> </TD><TD ALIGN="LEFT">title</TD><TD ALIGN="LEFT" PORT="title_e"><FONT COLOR="#666666" POINT-SIZE="10">varchar(200)&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="description_w"> </TD><TD ALIGN="LEFT">description</TD><TD ALIGN="LEFT" PORT="description_e"><FONT COLOR="#666666" POINT-SIZE="10">text · null&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="created_at_w"> </TD><TD ALIGN="LEFT">created_at / updated_at</TD><TD ALIGN="LEFT" PORT="created_at_e"><FONT COLOR="#666666" POINT-SIZE="10">timestamptz&#160;&#160;</FONT></TD></TR>
+  </TABLE>>];
+  invitations [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" COLOR="#0c8599" BGCOLOR="white">
+    <TR><TD COLSPAN="3" ALIGN="LEFT" BGCOLOR="#0c8599"><FONT COLOR="white" POINT-SIZE="13"><B>invitations</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="id_w"><FONT COLOR="#c92a2a"><B>PK</B></FONT></TD><TD ALIGN="LEFT"><B>id</B></TD><TD ALIGN="LEFT" PORT="id_e"><FONT COLOR="#666666" POINT-SIZE="10">uuid&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="board_id_w"><FONT COLOR="#1971c2"><B>FK</B></FONT></TD><TD ALIGN="LEFT">board_id</TD><TD ALIGN="LEFT" PORT="board_id_e"><FONT COLOR="#666666" POINT-SIZE="10">uuid&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="invited_by_w"><FONT COLOR="#1971c2"><B>FK</B></FONT></TD><TD ALIGN="LEFT">invited_by</TD><TD ALIGN="LEFT" PORT="invited_by_e"><FONT COLOR="#666666" POINT-SIZE="10">uuid · null&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="email_w"> </TD><TD ALIGN="LEFT">email</TD><TD ALIGN="LEFT" PORT="email_e"><FONT COLOR="#666666" POINT-SIZE="10">citext&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="group_id_w"><FONT COLOR="#1971c2"><B>FK</B></FONT></TD><TD ALIGN="LEFT">group_id</TD><TD ALIGN="LEFT" PORT="group_id_e"><FONT COLOR="#666666" POINT-SIZE="10">uuid (role offered)&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="token_hash_w"> </TD><TD ALIGN="LEFT">token_hash</TD><TD ALIGN="LEFT" PORT="token_hash_e"><FONT COLOR="#666666" POINT-SIZE="10">text · unique&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="status_w"> </TD><TD ALIGN="LEFT">status</TD><TD ALIGN="LEFT" PORT="status_e"><FONT COLOR="#666666" POINT-SIZE="10">enum: pending | accepted | revoked&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="sent_at_w"> </TD><TD ALIGN="LEFT">sent_at</TD><TD ALIGN="LEFT" PORT="sent_at_e"><FONT COLOR="#666666" POINT-SIZE="10">timestamptz&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="expires_at_w"> </TD><TD ALIGN="LEFT">expires_at</TD><TD ALIGN="LEFT" PORT="expires_at_e"><FONT COLOR="#666666" POINT-SIZE="10">timestamptz&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="accepted_by_w"><FONT COLOR="#1971c2"><B>FK</B></FONT></TD><TD ALIGN="LEFT">accepted_by</TD><TD ALIGN="LEFT" PORT="accepted_by_e"><FONT COLOR="#666666" POINT-SIZE="10">uuid · null&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="responded_at_w"> </TD><TD ALIGN="LEFT">responded_at</TD><TD ALIGN="LEFT" PORT="responded_at_e"><FONT COLOR="#666666" POINT-SIZE="10">timestamptz · null&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT"><FONT COLOR="#e67700"><B>UQ</B></FONT></TD><TD COLSPAN="2" ALIGN="LEFT"><I>unique (board_id, email) when pending</I></TD></TR>
+  </TABLE>>];
+  lists [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" COLOR="#2b8a3e" BGCOLOR="white">
+    <TR><TD COLSPAN="3" ALIGN="LEFT" BGCOLOR="#2b8a3e"><FONT COLOR="white" POINT-SIZE="13"><B>lists</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="id_w"><FONT COLOR="#c92a2a"><B>PK</B></FONT></TD><TD ALIGN="LEFT"><B>id</B></TD><TD ALIGN="LEFT" PORT="id_e"><FONT COLOR="#666666" POINT-SIZE="10">uuid&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="board_id_w"><FONT COLOR="#1971c2"><B>FK</B></FONT></TD><TD ALIGN="LEFT">board_id</TD><TD ALIGN="LEFT" PORT="board_id_e"><FONT COLOR="#666666" POINT-SIZE="10">uuid&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="title_w"> </TD><TD ALIGN="LEFT">title</TD><TD ALIGN="LEFT" PORT="title_e"><FONT COLOR="#666666" POINT-SIZE="10">varchar(200)&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="position_w"> </TD><TD ALIGN="LEFT">position</TD><TD ALIGN="LEFT" PORT="position_e"><FONT COLOR="#666666" POINT-SIZE="10">numeric&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="created_at_w"> </TD><TD ALIGN="LEFT">created_at / updated_at</TD><TD ALIGN="LEFT" PORT="created_at_e"><FONT COLOR="#666666" POINT-SIZE="10">timestamptz&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT"><FONT COLOR="#e67700"><B>UQ</B></FONT></TD><TD COLSPAN="2" ALIGN="LEFT"><I>unique (id, board_id)</I></TD></TR>
+  </TABLE>>];
+  cards [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" COLOR="#2b8a3e" BGCOLOR="white">
+    <TR><TD COLSPAN="3" ALIGN="LEFT" BGCOLOR="#2b8a3e"><FONT COLOR="white" POINT-SIZE="13"><B>cards</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="id_w"><FONT COLOR="#c92a2a"><B>PK</B></FONT></TD><TD ALIGN="LEFT"><B>id</B></TD><TD ALIGN="LEFT" PORT="id_e"><FONT COLOR="#666666" POINT-SIZE="10">uuid&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="list_id_w"><FONT COLOR="#1971c2"><B>FK</B></FONT></TD><TD ALIGN="LEFT">list_id</TD><TD ALIGN="LEFT" PORT="list_id_e"><FONT COLOR="#666666" POINT-SIZE="10">uuid&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="board_id_w"><FONT COLOR="#1971c2"><B>FK</B></FONT></TD><TD ALIGN="LEFT">board_id</TD><TD ALIGN="LEFT" PORT="board_id_e"><FONT COLOR="#666666" POINT-SIZE="10">uuid&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="title_w"> </TD><TD ALIGN="LEFT">title</TD><TD ALIGN="LEFT" PORT="title_e"><FONT COLOR="#666666" POINT-SIZE="10">varchar(200)&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="description_w"> </TD><TD ALIGN="LEFT">description</TD><TD ALIGN="LEFT" PORT="description_e"><FONT COLOR="#666666" POINT-SIZE="10">text · null&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="due_date_w"> </TD><TD ALIGN="LEFT">due_date</TD><TD ALIGN="LEFT" PORT="due_date_e"><FONT COLOR="#666666" POINT-SIZE="10">date · null&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="position_w"> </TD><TD ALIGN="LEFT">position</TD><TD ALIGN="LEFT" PORT="position_e"><FONT COLOR="#666666" POINT-SIZE="10">numeric&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="version_w"> </TD><TD ALIGN="LEFT">version</TD><TD ALIGN="LEFT" PORT="version_e"><FONT COLOR="#666666" POINT-SIZE="10">integer&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="created_at_w"> </TD><TD ALIGN="LEFT">created_at / updated_at</TD><TD ALIGN="LEFT" PORT="created_at_e"><FONT COLOR="#666666" POINT-SIZE="10">timestamptz&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="list_id_board_id_w"><FONT COLOR="#1971c2"><B>FK</B></FONT></TD><TD COLSPAN="2" ALIGN="LEFT"><I>(list_id, board_id) → lists (id, board_id)</I></TD></TR>
+  </TABLE>>];
+  card_assignees [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" COLOR="#2b8a3e" BGCOLOR="white">
+    <TR><TD COLSPAN="3" ALIGN="LEFT" BGCOLOR="#2b8a3e"><FONT COLOR="white" POINT-SIZE="13"><B>card_assignees</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="card_id_w"><FONT COLOR="#c92a2a"><B>PK</B></FONT> <FONT COLOR="#1971c2"><B>FK</B></FONT></TD><TD ALIGN="LEFT"><B>card_id</B></TD><TD ALIGN="LEFT" PORT="card_id_e"><FONT COLOR="#666666" POINT-SIZE="10">uuid&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="user_id_w"><FONT COLOR="#c92a2a"><B>PK</B></FONT> <FONT COLOR="#1971c2"><B>FK</B></FONT></TD><TD ALIGN="LEFT"><B>user_id</B></TD><TD ALIGN="LEFT" PORT="user_id_e"><FONT COLOR="#666666" POINT-SIZE="10">uuid&#160;&#160;</FONT></TD></TR>
+  </TABLE>>];
+  comments [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" COLOR="#2b8a3e" BGCOLOR="white">
+    <TR><TD COLSPAN="3" ALIGN="LEFT" BGCOLOR="#2b8a3e"><FONT COLOR="white" POINT-SIZE="13"><B>comments</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="id_w"><FONT COLOR="#c92a2a"><B>PK</B></FONT></TD><TD ALIGN="LEFT"><B>id</B></TD><TD ALIGN="LEFT" PORT="id_e"><FONT COLOR="#666666" POINT-SIZE="10">uuid&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="card_id_w"><FONT COLOR="#1971c2"><B>FK</B></FONT></TD><TD ALIGN="LEFT">card_id</TD><TD ALIGN="LEFT" PORT="card_id_e"><FONT COLOR="#666666" POINT-SIZE="10">uuid&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="author_id_w"><FONT COLOR="#1971c2"><B>FK</B></FONT></TD><TD ALIGN="LEFT">author_id</TD><TD ALIGN="LEFT" PORT="author_id_e"><FONT COLOR="#666666" POINT-SIZE="10">uuid · null&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="body_w"> </TD><TD ALIGN="LEFT">body</TD><TD ALIGN="LEFT" PORT="body_e"><FONT COLOR="#666666" POINT-SIZE="10">text&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="created_at_w"> </TD><TD ALIGN="LEFT">created_at</TD><TD ALIGN="LEFT" PORT="created_at_e"><FONT COLOR="#666666" POINT-SIZE="10">timestamptz&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="edited_at_w"> </TD><TD ALIGN="LEFT">edited_at</TD><TD ALIGN="LEFT" PORT="edited_at_e"><FONT COLOR="#666666" POINT-SIZE="10">timestamptz · null&#160;&#160;</FONT></TD></TR>
+  </TABLE>>];
+  activity_log [label=<<TABLE BORDER="1" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4" COLOR="#495057" BGCOLOR="white">
+    <TR><TD COLSPAN="3" ALIGN="LEFT" BGCOLOR="#495057"><FONT COLOR="white" POINT-SIZE="13"><B>activity_log</B></FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="id_w"><FONT COLOR="#c92a2a"><B>PK</B></FONT></TD><TD ALIGN="LEFT"><B>id</B></TD><TD ALIGN="LEFT" PORT="id_e"><FONT COLOR="#666666" POINT-SIZE="10">uuid&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="board_id_w"> </TD><TD ALIGN="LEFT">board_id</TD><TD ALIGN="LEFT" PORT="board_id_e"><FONT COLOR="#666666" POINT-SIZE="10">uuid · null (no foreign key)&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="actor_id_w"><FONT COLOR="#1971c2"><B>FK</B></FONT></TD><TD ALIGN="LEFT">actor_id</TD><TD ALIGN="LEFT" PORT="actor_id_e"><FONT COLOR="#666666" POINT-SIZE="10">uuid · null&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="event_w"> </TD><TD ALIGN="LEFT">event</TD><TD ALIGN="LEFT" PORT="event_e"><FONT COLOR="#666666" POINT-SIZE="10">enum: activity_event&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="payload_w"> </TD><TD ALIGN="LEFT">payload</TD><TD ALIGN="LEFT" PORT="payload_e"><FONT COLOR="#666666" POINT-SIZE="10">jsonb&#160;&#160;</FONT></TD></TR>
+    <TR><TD ALIGN="LEFT" PORT="created_at_w"> </TD><TD ALIGN="LEFT">created_at</TD><TD ALIGN="LEFT" PORT="created_at_e"><FONT COLOR="#666666" POINT-SIZE="10">timestamptz&#160;&#160;</FONT></TD></TR>
+  </TABLE>>];
+
+  users:id_e:e -> refresh_tokens:user_id_w:w [arrowtail=tee arrowhead=crowodot];
+  users:id_e:e -> permission_groups:created_by_w:w [arrowtail=teeodot arrowhead=crowodot style=dashed];
+  users:id_e:e -> user_group_assignments:user_id_w:w [arrowtail=tee arrowhead=crowodot];
+  users:id_e:e -> user_group_assignments:granted_by_w:w [arrowtail=teeodot arrowhead=crowodot style=dashed];
+  users:id_e:e -> boards:owner_id_w:w [arrowtail=tee arrowhead=crowodot];
+  users:id_e:e -> invitations:invited_by_w:w [arrowtail=teeodot arrowhead=crowodot style=dashed];
+  users:id_e:e -> invitations:accepted_by_w:w [arrowtail=teeodot arrowhead=crowodot style=dashed];
+  users:id_e:e -> card_assignees:user_id_w:w [arrowtail=tee arrowhead=crowodot];
+  users:id_e:e -> comments:author_id_w:w [arrowtail=teeodot arrowhead=crowodot style=dashed];
+  users:id_e:e -> activity_log:actor_id_w:w [arrowtail=teeodot arrowhead=crowodot style=dashed];
+  permissions:id_e:e -> permission_group_permissions:permission_id_w:w [arrowtail=tee arrowhead=crowodot];
+  permission_groups:id_e:e -> permission_group_permissions:group_id_w:w [arrowtail=tee arrowhead=crowodot];
+  permission_groups:id_e:e -> user_group_assignments:group_id_w:w [arrowtail=tee arrowhead=crowodot];
+  permission_groups:id_e:e -> invitations:group_id_w:w [arrowtail=tee arrowhead=crowodot];
+  boards:id_e:e -> user_group_assignments:board_id_w:w [arrowtail=teeodot arrowhead=crowodot style=dashed];
+  boards:id_e:e -> invitations:board_id_w:w [arrowtail=tee arrowhead=crowodot];
+  boards:id_e:e -> lists:board_id_w:w [arrowtail=tee arrowhead=crowodot];
+  cards:id_e:e -> card_assignees:card_id_w:w [arrowtail=tee arrowhead=crowodot];
+  cards:id_e:e -> comments:card_id_w:w [arrowtail=tee arrowhead=crowodot];
+  lists:id_e:e -> cards:list_id_board_id_w:w [arrowtail=tee arrowhead=crowodot];
+  refresh_tokens:id_e:e -> refresh_tokens:replaced_by_w:w [arrowtail=teeodot arrowhead=teeodot style=dashed];
+}
