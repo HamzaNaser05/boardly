@@ -3,6 +3,7 @@ import { createBrowserRouter, Navigate } from 'react-router'
 
 import { AppLayout } from '@/components/AppLayout'
 import { NotFoundPage } from '@/components/NotFoundPage'
+import { ActivityPage } from '@/features/admin/ActivityPage'
 import { AdminHome, AdminLayout } from '@/features/admin/AdminLayout'
 import { GroupsPage } from '@/features/admin/GroupsPage'
 import { RequirePermission } from '@/features/admin/RequirePermission'
@@ -57,6 +58,12 @@ export const router = createBrowserRouter([
               {
                 element: <RequirePermission permission="group.view" />,
                 children: [{ path: '/admin/groups', element: <GroupsPage /> }],
+              },
+              {
+                element: <RequirePermission permission="activity.read" />,
+                children: [
+                  { path: '/admin/activity', element: <ActivityPage /> },
+                ],
               },
             ],
           },

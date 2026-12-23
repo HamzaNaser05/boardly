@@ -202,6 +202,9 @@ async def test_a_deleted_board_keeps_its_last_title(
     # Also on a page without the row that says it was deleted.
     page = await read(client, root, event="board.updated")
     assert page["names"][board_id] == "Last"
+    # And as a filter that matches nothing.
+    page = await read(client, root, event="card.moved", board_id=board_id)
+    assert page["names"] == {board_id: "Last"}
 
     names = (await read(client, root))["names"]
     assert [names[board_id], names[str(other.id)]] == ["Last", "Still here"]
@@ -234,7 +237,10 @@ async def test_the_user_filter_is_about_who_made_the_change(
     assert (await client.post(f"{USERS_URL}/{ada.id}/deactivate", headers=auth(root))).is_success
 
     assert len((await read(client, root, actor_id=root.id))["activities"]) == 1
-    assert (await read(client, root, actor_id=ada.id))["activities"] == []
+    # No rows, but the page still needs the name in the filter.
+    page = await read(client, root, actor_id=ada.id)
+    assert page["activities"] == []
+    assert page["names"] == {str(ada.id): "ada"}
 
 
 async def test_a_filter_that_matches_nothing_is_an_empty_page(

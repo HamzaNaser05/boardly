@@ -7,10 +7,21 @@ export type Group = components['schemas']['GroupRead']
 export type Permission = components['schemas']['PermissionRead']
 type GroupCreate = components['schemas']['GroupCreate']
 type GroupUpdate = components['schemas']['GroupUpdate']
+export type Activity = components['schemas']['ActivityRead']
+export type ActivityEvent = components['schemas']['ActivityEvent']
+type ActivityPage = components['schemas']['ActivityPage']
 type AdminUserPage = components['schemas']['AdminUserPage']
 
 // The API refuses a longer search (docs/api.md).
 export const SEARCH_MAX_LENGTH = 100
+
+// Which changes to show. A filter that is missing is off.
+export type ActivityFilters = {
+  boardId?: string
+  // The user who made the change.
+  actorId?: string
+  event?: ActivityEvent
+}
 
 export const adminKeys = {
   allUsers: ['admin', 'users'] as const,
@@ -18,6 +29,8 @@ export const adminKeys = {
   permissions: ['admin', 'permissions'] as const,
   // Every search has its own list.
   users: (search: string) => ['admin', 'users', search] as const,
+  activity: (filters: ActivityFilters) =>
+    ['admin', 'activity', filters] as const,
 }
 
 // The newest accounts, or the ones older than the user `before` (FR-ADM-07).
@@ -99,4 +112,18 @@ export function takeGroup(userId: string, groupId: string) {
   return apiFetch<void>(`/admin/users/${userId}/groups/${groupId}`, {
     method: 'DELETE',
   })
+}
+
+// The newest changes, or the ones older than the change `before` (FR-ADM-09).
+export function getActivity(
+  filters: ActivityFilters,
+  before: string | undefined,
+  signal?: AbortSignal,
+) {
+  const params = new URLSearchParams()
+  if (filters.boardId) params.set('board_id', filters.boardId)
+  if (filters.actorId) params.set('actor_id', filters.actorId)
+  if (filters.event) params.set('event', filters.event)
+  if (before) params.set('before', before)
+  return apiFetch<ActivityPage>(`/admin/activity?${params}`, { signal })
 }

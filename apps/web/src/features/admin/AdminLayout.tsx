@@ -18,7 +18,7 @@ export function AdminLayout() {
           aria-label="Admin pages"
           className="mx-auto w-full max-w-4xl px-6 pt-6"
         >
-          <ul className="flex gap-6 border-b">
+          <ul className="flex gap-4 border-b sm:gap-6">
             {pages.map((page) => (
               <li key={page.path}>
                 {/* NavLink also tells screen readers which page is open (aria-current). */}
@@ -26,7 +26,7 @@ export function AdminLayout() {
                   to={page.path}
                   className={({ isActive }) =>
                     cn(
-                      '-mb-px flex items-center gap-2 rounded-t-md border-b-2 px-1 py-2 font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                      '-mb-px flex items-center gap-2 whitespace-nowrap rounded-t-md border-b-2 px-1 py-2 font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
                       isActive
                         ? 'border-primary text-foreground'
                         : 'border-transparent text-muted-foreground hover:text-foreground',
