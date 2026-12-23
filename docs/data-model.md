@@ -147,7 +147,11 @@ Constraints: unique `(board_id, email)` where `status = 'pending'` (a partial un
 - Assignees must be board members. The database cannot check this (a foreign key cannot point at the partial unique index of `user_group_assignments`), so the service checks it when assigning.
 - Removing a member from a board, or leaving it, also deletes that user's rows in `card_assignees` for the cards of that board, in the same transaction (FR-COL-09).
 
-**`comments`**: id, card_id (FK), author_id (FK → users), body text (max 5,000 chars), edited_at, created_at.
+**`comments`**: id, card_id (FK → cards, `ON DELETE CASCADE`), author_id (FK → users, `ON DELETE SET NULL`), body text (max 5,000 chars, checked by the API), created_at, edited_at (null until the comment is edited; the screen then shows "edited").
+
+- **Deleting** a card deletes its comments, and so does deleting its list or its board (FR-LST-03, FR-BRD-04).
+- **Deleting a user** keeps their comments, with an empty `author_id`: the conversation on the card still makes sense. The screen shows "Deleted user" instead of the name.
+- **Index:** `(card_id, created_at, id)` for "the comments of this card, newest first", one page at a time (FR-CMT-04). The `id` gives comments saved at the same moment a fixed order, so no page repeats or skips one.
 
 ### Activity
 
@@ -173,7 +177,7 @@ erDiagram
   CARDS ||--o{ CARD_ASSIGNEES : has
   USERS ||--o{ CARD_ASSIGNEES : "assigned to"
   CARDS ||--o{ COMMENTS : has
-  USERS ||--o{ COMMENTS : writes
+  USERS |o--o{ COMMENTS : "writes (null = deleted user)"
   BOARDS |o--o{ ACTIVITY_LOG : "records (null = admin event)"
   USERS ||--o{ ACTIVITY_LOG : does
 ```
