@@ -25,7 +25,15 @@ erDiagram
   USERS |o--o{ ACTIVITY_LOG : "does (null = deleted user)"
 ```
 
-The first drawing, with every field, is [boardly-erd-v3](images/boardly-erd-v3.png). It is from before 16 Dec 2026, so where it differs, the tables below are right: `due_date` is a date, `expired` is not a status, `activity_log.board_id` can be empty, and the enum is called `activity_event`.
+The drawing with every field:
+
+[![All 13 tables with their fields](images/boardly-erd.png)](images/boardly-erd.png)
+
+It is made with Graphviz from [boardly-erd.dot](images/boardly-erd.dot). After a change of the tables, edit that file and run this in `docs/images`:
+
+```bash
+docker run --rm -v "$PWD":/w -w /w alpine:3 sh -c "apk add -q graphviz font-inter && dot -Tsvg boardly-erd.dot -o boardly-erd.svg && dot -Tpng -Gdpi=130 boardly-erd.dot -o boardly-erd.png"
+```
 
 ## Conventions in the code
 

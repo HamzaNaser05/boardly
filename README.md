@@ -2,11 +2,14 @@
 
 [![API CI](https://github.com/HamzaNaser05/boardly/actions/workflows/api-ci.yml/badge.svg)](https://github.com/HamzaNaser05/boardly/actions/workflows/api-ci.yml)
 [![Web CI](https://github.com/HamzaNaser05/boardly/actions/workflows/web-ci.yml/badge.svg)](https://github.com/HamzaNaser05/boardly/actions/workflows/web-ci.yml)
+[![Docker CI](https://github.com/HamzaNaser05/boardly/actions/workflows/docker-ci.yml/badge.svg)](https://github.com/HamzaNaser05/boardly/actions/workflows/docker-ci.yml)
 [![Secret scan](https://github.com/HamzaNaser05/boardly/actions/workflows/gitleaks.yml/badge.svg)](https://github.com/HamzaNaser05/boardly/actions/workflows/gitleaks.yml)
 
 A Trello-style Kanban app where teams share boards, lists and cards, and every change appears live for everyone on the board.
 
-Internship capstone project (Reconess): FastAPI, PostgreSQL, Redis, React + TypeScript.
+![A board with four lists, cards with due dates, and the people assigned to them](docs/images/screenshots/board.png)
+
+Internship capstone project (Reconess).
 
 **Version 1.0.1.** What it can do:
 
@@ -17,6 +20,39 @@ Internship capstone project (Reconess): FastAPI, PostgreSQL, Redis, React + Type
 - The whole app runs with one command, with two API containers behind nginx
 
 What is not built or not measured yet is listed in the [requirements](docs/requirements.md#what-is-not-built-or-not-checked-in-version-100). To try the app step by step, follow the [demo](docs/demo.md).
+
+| A card | The activity log |
+|---|---|
+| ![The card window with description, due date, people and comments](docs/images/screenshots/card.png) | ![The admin page that lists every change](docs/images/screenshots/admin-activity.png) |
+
+## How it is built
+
+```mermaid
+flowchart LR
+  B[Browsers] -->|pages, API calls, WebSocket| N[nginx]
+  N --> A1[API container 1]
+  N --> A2[API container 2]
+  A1 & A2 --> P[(PostgreSQL)]
+  A1 & A2 <-->|cache, rate limits, live events| R[(Redis)]
+  A1 & A2 -->|emails| M[Mailpit or Gmail]
+```
+
+| Part | Built with |
+|---|---|
+| Backend | Python, FastAPI, SQLAlchemy, Alembic, Pydantic |
+| Data | PostgreSQL 16, Redis 7 |
+| Frontend | React, TypeScript, Vite, TanStack Query, Zustand, Tailwind CSS, shadcn/ui, dnd-kit |
+| Tests and checks | pytest, Vitest, ruff, mypy, ESLint, Prettier, GitHub Actions |
+| Running it | Docker Compose, nginx |
+
+Some choices behind it:
+
+- **Permissions, not roles.** An endpoint asks "may this user edit cards on this board?" and never "is this user an Editor?". So a Super Admin can create new groups without a change in the code ([permissions](docs/permissions.md)).
+- **Live updates between containers.** Each API container sends its events through Redis, so two people see the same board even when they are connected to different containers ([ADR 0017](docs/adr/0017-app-in-docker-nginx.md)).
+- **Nobody's work is overwritten.** Every card has a version number. If two people edit the same card, the second one is told that it has changed.
+- **Tested.** More than 1,100 API tests against a real PostgreSQL and Redis, and almost 500 tests of the web app.
+
+The [data model](docs/data-model.md) shows all 13 tables, and the [ADRs](docs/adr/) explain the big decisions.
 
 ## Run locally
 
@@ -100,7 +136,7 @@ Commit the changed file with the API change.
 
 ### Emails
 
-By default every email goes to **Mailpit** and stays on your computer: open http://localhost:8025 to read it. To send real emails through Gmail, follow the comments in `.env` (you need a Gmail App Password). After a change in `.env`, stop the API and start it again; for the app in Docker, run `docker compose --profile app up -d` (`restart` keeps the old values). See [ADR 0014](docs/adr/0014-email-mailpit-and-gmail.md).
+By default every email goes to **Mailpit** and stays on your computer: open http://localhost:8025 to read it. To send real emails through Gmail, follow the comments in `.env` (you need a Gmail App Password). After a change in `.env`, stop the API and start it again; for the app in Docker, run `docker compose --profile app up -d` (`restart` keeps the old values). Docker prefers a value that is already set in your terminal to the one in `.env`, so if a change has no effect, open a new terminal. See [ADR 0014](docs/adr/0014-email-mailpit-and-gmail.md).
 
 ## Documentation
 
