@@ -4,6 +4,9 @@ import type { components } from '@/lib/api-types'
 
 export type AdminUser = components['schemas']['AdminUserRead']
 export type Group = components['schemas']['GroupRead']
+export type Permission = components['schemas']['PermissionRead']
+type GroupCreate = components['schemas']['GroupCreate']
+type GroupUpdate = components['schemas']['GroupUpdate']
 type AdminUserPage = components['schemas']['AdminUserPage']
 
 // The API refuses a longer search (docs/api.md).
@@ -12,6 +15,7 @@ export const SEARCH_MAX_LENGTH = 100
 export const adminKeys = {
   allUsers: ['admin', 'users'] as const,
   groups: ['admin', 'groups'] as const,
+  permissions: ['admin', 'permissions'] as const,
   // Every search has its own list.
   users: (search: string) => ['admin', 'users', search] as const,
 }
@@ -59,6 +63,29 @@ export function deleteUser(userId: string) {
 // Every permission group, built-in and custom, for a system and for a board.
 export function getGroups(signal?: AbortSignal) {
   return apiFetch<Group[]>('/admin/groups', { signal })
+}
+
+// Every permission that exists, with a description to show.
+export function getPermissions(signal?: AbortSignal) {
+  return apiFetch<Permission[]>('/admin/permissions', { signal })
+}
+
+// Makes a custom group for the whole app (FR-ADM-03).
+export function createGroup(group: GroupCreate) {
+  return apiFetch<Group>('/admin/groups', { method: 'POST', body: group })
+}
+
+// Send only what should change. `permissions` is the whole new list, not what to add.
+export function updateGroup(groupId: string, changes: GroupUpdate) {
+  return apiFetch<Group>(`/admin/groups/${groupId}`, {
+    method: 'PATCH',
+    body: changes,
+  })
+}
+
+// Refused (409) while somebody still has the group.
+export function deleteGroup(groupId: string) {
+  return apiFetch<void>(`/admin/groups/${groupId}`, { method: 'DELETE' })
 }
 
 // Gives a system group to a user, or takes it away (FR-ADM-04).

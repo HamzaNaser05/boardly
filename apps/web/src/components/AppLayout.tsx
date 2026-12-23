@@ -8,6 +8,7 @@ import { BrandMark } from '@/components/BrandMark'
 import { Button } from '@/components/ui/button'
 import { UserAvatar } from '@/components/UserAvatar'
 import { LogOutDialog } from '@/features/auth/LogOutDialog'
+import { adminPagesFor } from '@/features/admin/admin-pages'
 import { useCurrentUser } from '@/features/auth/useCurrentUser'
 import { VerifyEmailBanner } from '@/features/auth/VerifyEmailBanner'
 
@@ -36,7 +37,7 @@ export function AppLayout() {
               <UserAvatar name={user.display_name} />
             </>
           )}
-          {user?.permissions.includes('user.view') && (
+          {user && adminPagesFor(user.permissions).length > 0 && (
             <Button asChild variant="ghost">
               <Link to="/admin" title="Admin">
                 <ShieldIcon aria-hidden />

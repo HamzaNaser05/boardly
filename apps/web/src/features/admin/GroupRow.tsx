@@ -1,0 +1,83 @@
+// One permission group. A click on it shows what the group allows.
+import { ChevronDownIcon } from 'lucide-react'
+import { useId, useState } from 'react'
+
+import { Badge } from '@/components/ui/badge'
+import type { User } from '@/features/auth/useCurrentUser'
+import { cn } from '@/lib/utils'
+
+import type { Group, Permission } from './admin-api'
+import { GroupMenu } from './GroupMenu'
+import { toSections } from './permission-sections'
+
+export function GroupRow({
+  group,
+  permissions,
+  currentUser,
+}: {
+  group: Group
+  // Every permission that exists, with its description.
+  permissions: Permission[]
+  currentUser: User | undefined
+}) {
+  const [isOpen, setIsOpen] = useState(false)
+  const detailsId = useId()
+
+  const count = group.permissions.length
+  const sections = toSections(
+    permissions.filter(({ key }) => group.permissions.includes(key)),
+  )
+
+  return (
+    <li className="py-1">
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          aria-controls={detailsId}
+          onClick={() => setIsOpen(!isOpen)}
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-md py-2 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <ChevronDownIcon
+            aria-hidden
+            className={cn(
+              'size-4 shrink-0 text-muted-foreground transition-transform',
+              !isOpen && '-rotate-90',
+            )}
+          />
+          <span className="min-w-0 flex-1 wrap-anywhere">
+            <span className="block text-base">{group.name}</span>
+            <span className="block text-sm text-muted-foreground">
+              {count} {count === 1 ? 'permission' : 'permissions'}
+            </span>
+          </span>
+          {group.is_builtin && <Badge variant="secondary">Built-in</Badge>}
+        </button>
+        {currentUser && (
+          <GroupMenu
+            group={group}
+            permissions={permissions}
+            currentUser={currentUser}
+          />
+        )}
+      </div>
+      <div
+        id={detailsId}
+        hidden={!isOpen}
+        // Starts where the name starts.
+        className="gap-x-8 pt-1 pb-3 pl-7 sm:columns-2"
+      >
+        {sections.map((section) => (
+          <div key={section.title} className="mb-4 break-inside-avoid">
+            <h3 className="font-semibold">{section.title}</h3>
+            <ul className="text-sm text-muted-foreground">
+              {section.permissions.map(({ key, description }) => (
+                <li key={key}>{description}</li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </li>
+  )
+}

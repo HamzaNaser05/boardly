@@ -3,6 +3,8 @@ import { createBrowserRouter, Navigate } from 'react-router'
 
 import { AppLayout } from '@/components/AppLayout'
 import { NotFoundPage } from '@/components/NotFoundPage'
+import { AdminHome, AdminLayout } from '@/features/admin/AdminLayout'
+import { GroupsPage } from '@/features/admin/GroupsPage'
 import { RequirePermission } from '@/features/admin/RequirePermission'
 import { UsersPage } from '@/features/admin/UsersPage'
 import { LoginPage } from '@/features/auth/LoginPage'
@@ -43,10 +45,20 @@ export const router = createBrowserRouter([
             children: [{ path: 'cards/:cardId', element: <CardWindow /> }],
           },
           { path: '/settings', element: <SettingsPage /> },
-          { path: '/admin', element: <Navigate to="/admin/users" replace /> },
+          { path: '/admin', element: <AdminHome /> },
           {
-            element: <RequirePermission permission="user.view" />,
-            children: [{ path: '/admin/users', element: <UsersPage /> }],
+            // A new admin page also needs a line in admin-pages.ts.
+            element: <AdminLayout />,
+            children: [
+              {
+                element: <RequirePermission permission="user.view" />,
+                children: [{ path: '/admin/users', element: <UsersPage /> }],
+              },
+              {
+                element: <RequirePermission permission="group.view" />,
+                children: [{ path: '/admin/groups', element: <GroupsPage /> }],
+              },
+            ],
           },
         ],
       },

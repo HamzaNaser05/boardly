@@ -25,4 +25,10 @@ if (typeof window !== 'undefined') {
   window.HTMLElement.prototype.setPointerCapture = () => undefined
   window.HTMLElement.prototype.releasePointerCapture = () => undefined
   window.HTMLElement.prototype.scrollIntoView = () => undefined
+  // A checkbox inside a form watches its own size, which is always 0 in jsdom.
+  window.ResizeObserver = class {
+    observe = () => undefined
+    unobserve = () => undefined
+    disconnect = () => undefined
+  }
 }
