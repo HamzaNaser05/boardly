@@ -221,10 +221,10 @@ Each live message carries the event key, board ID, the user who made the change,
 | --- | --- | --- |
 | FR-ADM-01 | The first Super Admin is created by a seed command, never through sign-up. | Must |
 | FR-ADM-02 | A Super Admin can view, edit and delete any board, list, card and user. They can view and delete any comment, but not edit it: only its author can (FR-CMT-03), because a comment shows its author's name. | Must |
-| FR-ADM-03 | A Super Admin can create, rename and delete custom system groups by choosing permissions from the permission list. | Must |
+| FR-ADM-03 | A Super Admin can create, rename and delete custom system groups by choosing permissions from the permission list. Nobody can put a permission in a group that they do not have themselves. | Must |
 | FR-ADM-04 | A Super Admin can assign system groups to users and remove them. | Must |
 | FR-ADM-05 | A user with a read-only system group, such as Auditor, can open any board or user, but every create, update and delete is rejected. | Must |
-| FR-ADM-06 | Built-in groups (Super Admin, Auditor, User, Owner, Admin, Editor, Viewer) cannot be deleted, and at least one Super Admin must always exist. | Must |
+| FR-ADM-06 | Built-in groups (Super Admin, Auditor, User, Owner, Admin, Editor, Viewer) cannot be changed or deleted, and at least one Super Admin must always exist. | Must |
 | FR-ADM-07 | An admin page lists users with their system groups and verification status. | Should |
 | FR-ADM-08 | Every group and assignment change records who made it and when, as an admin event in the activity log. | Should |
 | FR-ADM-09 | An admin activity page lists board events and admin events, newest first, filterable by board, user and event type. Only groups with the `activity.read` permission (Super Admin, Auditor) can open it. | Should |

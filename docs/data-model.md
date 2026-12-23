@@ -65,7 +65,7 @@ Email verification tokens are not a table: they live in Redis with a 24-hour exp
 | key | varchar(60) | unique, e.g. `board_editor` |
 | name | varchar(100) | display name |
 | scope | enum `system` \| `board` | where the group applies |
-| is_builtin | boolean | built-in groups cannot be deleted: Super Admin, Auditor, User, Owner, Admin, Editor, Viewer |
+| is_builtin | boolean | built-in groups cannot be changed or deleted: Super Admin, Auditor, User, Owner, Admin, Editor, Viewer |
 | created_by | uuid | FK → users, null for seeded groups |
 | created_at, updated_at | timestamptz | |
 

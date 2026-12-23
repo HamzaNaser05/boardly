@@ -656,6 +656,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Permissions
+         * @description Every permission, to choose from when making a group. Super Admin or Auditor.
+         */
+        get: operations["read_permissions_api_v1_admin_permissions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Groups
+         * @description Every group, built-in and custom, with its permissions. Super Admin or Auditor.
+         */
+        get: operations["read_groups_api_v1_admin_groups_get"];
+        put?: never;
+        /**
+         * Create Group
+         * @description Create a custom system group. Only with permissions the actor has too.
+         */
+        post: operations["create_group_api_v1_admin_groups_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/groups/{group_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Group
+         * @description Delete a custom group. 409 while somebody still has it, 403 for a built-in group.
+         */
+        delete: operations["delete_group_api_v1_admin_groups__group_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update Group
+         * @description Rename a custom group or replace its permissions. 403 for a built-in group.
+         */
+        patch: operations["update_group_api_v1_admin_groups__group_id__patch"];
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -955,6 +1023,52 @@ export interface components {
          * @enum {string}
          */
         DateFormat: "DD/MM/YYYY" | "MM/DD/YYYY" | "YYYY-MM-DD";
+        /**
+         * GroupCreate
+         * @description Body of POST /admin/groups.
+         */
+        GroupCreate: {
+            /** Name */
+            name: string;
+            /** Permissions */
+            permissions: components["schemas"]["PermissionKey"][];
+        };
+        /**
+         * GroupRead
+         * @description A permission group as the API returns it.
+         */
+        GroupRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            scope: components["schemas"]["GroupScope"];
+            /** Is Builtin */
+            is_builtin: boolean;
+            /** Permissions */
+            permissions: components["schemas"]["PermissionKey"][];
+        };
+        /**
+         * GroupScope
+         * @description Where a group applies: everywhere (system) or on one board (board).
+         * @enum {string}
+         */
+        GroupScope: "system" | "board";
+        /**
+         * GroupUpdate
+         * @description Body of PATCH /admin/groups/{group_id}.
+         *
+         *     Send only what should change. `permissions` is the whole new set, not what to add.
+         */
+        GroupUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Permissions */
+            permissions?: components["schemas"]["PermissionKey"][] | null;
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -1119,6 +1233,15 @@ export interface components {
          * @enum {string}
          */
         PermissionKey: "board.create" | "board.view" | "board.update" | "board.delete" | "member.manage" | "member.manage_admins" | "list.create" | "list.update" | "list.delete" | "card.create" | "card.update" | "card.delete" | "comment.create" | "comment.update_own" | "comment.delete_own" | "comment.delete_any" | "user.view" | "user.update" | "user.delete" | "group.view" | "group.create" | "group.update" | "group.delete" | "group.assign" | "activity.read";
+        /**
+         * PermissionRead
+         * @description One permission that a group can have.
+         */
+        PermissionRead: {
+            key: components["schemas"]["PermissionKey"];
+            /** Description */
+            description: string;
+        };
         /**
          * Theme
          * @enum {string}
@@ -2578,6 +2701,143 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvitationAccepted"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_permissions_api_v1_admin_permissions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PermissionRead"][];
+                };
+            };
+        };
+    };
+    read_groups_api_v1_admin_groups_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupRead"][];
+                };
+            };
+        };
+    };
+    create_group_api_v1_admin_groups_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_group_api_v1_admin_groups__group_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_group_api_v1_admin_groups__group_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupRead"];
                 };
             };
             /** @description Validation Error */

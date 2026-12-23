@@ -33,6 +33,8 @@ Extra rules that depend on the target user stay in the service layer:
 - Admins cannot remove other Admins.
 - An invitation can offer Admin, Editor or Viewer, never Owner.
 - Only the Owner or a Super Admin (`member.manage_admins`) can send an invitation that offers Admin, or revoke one.
+- You can only put a permission in a custom group if you have it yourself, system-wide. Otherwise someone with only `group.update` could add any permission to their own group and make themselves as strong as a Super Admin. Renaming a group and taking a permission away do not need it: they give nobody more power.
+- Built-in groups cannot be changed or deleted, not even by a Super Admin: the seed would set them back at the next start.
 - An assignment's group scope must match its `board_id` (board group → board set, system group → no board).
 
 **Changing the Owner.** The Owner is stored in `boards.owner_id` and as an Owner assignment. Only `transfer_ownership` changes it, updating both in one transaction. When a Super Admin removes or demotes the Owner, or the Owner's account is deleted, ownership passes to the longest-standing Admin, then Editor, then Viewer (deactivated accounts last). If nobody is left, the board is deleted (FR-BRD-06); demoting an Owner who is alone is refused. To recognise a Super Admin without checking a group name, the service asks for `member.manage_admins` system-wide.
@@ -49,7 +51,7 @@ Extra rules that depend on the target user stay in the service layer:
 | Auditor | Read any board, user, group and the activity log (`activity.read`); nothing else. |
 | User | Create boards, manage own account. Given to every new account. |
 
-All three are built-in: the seed creates them and they cannot be deleted. A Super Admin can create more (custom) system groups.
+All three are built-in: the seed creates them and they cannot be deleted. A Super Admin can create more (custom) system groups. The endpoints are in `docs/api.md`, and the rules in `apps/api/app/services/groups.py`.
 
 ### Board
 
