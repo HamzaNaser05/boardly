@@ -3,12 +3,15 @@ import { apiFetch } from '@/lib/api-client'
 import type { components } from '@/lib/api-types'
 
 export type AdminUser = components['schemas']['AdminUserRead']
+export type Group = components['schemas']['GroupRead']
 type AdminUserPage = components['schemas']['AdminUserPage']
 
 // The API refuses a longer search (docs/api.md).
 export const SEARCH_MAX_LENGTH = 100
 
 export const adminKeys = {
+  allUsers: ['admin', 'users'] as const,
+  groups: ['admin', 'groups'] as const,
   // Every search has its own list.
   users: (search: string) => ['admin', 'users', search] as const,
 }
@@ -24,4 +27,49 @@ export function getUsers(
   if (search) params.set('search', search)
   if (before) params.set('before', before)
   return apiFetch<AdminUserPage>(`/admin/users?${params}`, { signal })
+}
+
+// Changes the display name (FR-ADM-02).
+export function renameUser(userId: string, displayName: string) {
+  return apiFetch<AdminUser>(`/admin/users/${userId}`, {
+    method: 'PATCH',
+    body: { display_name: displayName },
+  })
+}
+
+// Blocks the account. Nothing is deleted.
+export function deactivateUser(userId: string) {
+  return apiFetch<AdminUser>(`/admin/users/${userId}/deactivate`, {
+    method: 'POST',
+  })
+}
+
+// Lets the account in again.
+export function activateUser(userId: string) {
+  return apiFetch<AdminUser>(`/admin/users/${userId}/activate`, {
+    method: 'POST',
+  })
+}
+
+// Deletes the account for ever, at once: ask first.
+export function deleteUser(userId: string) {
+  return apiFetch<void>(`/admin/users/${userId}`, { method: 'DELETE' })
+}
+
+// Every permission group, built-in and custom, for a system and for a board.
+export function getGroups(signal?: AbortSignal) {
+  return apiFetch<Group[]>('/admin/groups', { signal })
+}
+
+// Gives a system group to a user, or takes it away (FR-ADM-04).
+export function giveGroup(userId: string, groupId: string) {
+  return apiFetch<void>(`/admin/users/${userId}/groups/${groupId}`, {
+    method: 'PUT',
+  })
+}
+
+export function takeGroup(userId: string, groupId: string) {
+  return apiFetch<void>(`/admin/users/${userId}/groups/${groupId}`, {
+    method: 'DELETE',
+  })
 }
