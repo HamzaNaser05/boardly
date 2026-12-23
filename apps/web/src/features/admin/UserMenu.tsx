@@ -2,9 +2,9 @@
 // that the logged-in user has the permission for are in it, and each one opens a window. The API
 // can still refuse, for example for the last Super Admin: then the window says why.
 import {
+  KeyRoundIcon,
   MoreHorizontalIcon,
   PencilIcon,
-  ShieldIcon,
   Trash2Icon,
   UserCheckIcon,
   UserXIcon,
@@ -82,7 +82,7 @@ export function UserMenu({
           )}
           {canManageGroups && (
             <DropdownMenuItem onSelect={() => setOpenDialog('groups')}>
-              <ShieldIcon aria-hidden />
+              <KeyRoundIcon aria-hidden />
               Manage groups
             </DropdownMenuItem>
           )}

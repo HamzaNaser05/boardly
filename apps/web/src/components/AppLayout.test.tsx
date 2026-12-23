@@ -119,8 +119,8 @@ describe('admin link', () => {
     )
   }
 
-  it('shows for a user who may see the users', async () => {
-    logInWith(['board.create', 'user.view'])
+  it.each(['user.view', 'group.view'])('shows with %s', async (permission) => {
+    logInWith(['board.create', permission])
     renderApp()
 
     const link = await screen.findByRole('link', { name: 'Admin' })
