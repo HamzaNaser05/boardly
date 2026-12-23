@@ -78,6 +78,13 @@ function renderDashboard() {
   )
 }
 
+// The titles of the boards on the page, from top to bottom.
+function boardTitles() {
+  return screen
+    .queryAllByRole('heading', { level: 3 })
+    .map((heading) => heading.textContent)
+}
+
 async function openDialog(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByRole('button', { name: 'Create board' }))
   return screen.findByRole('dialog', { name: 'Create board' })
@@ -140,10 +147,7 @@ describe('BoardsPage', () => {
     renderDashboard()
 
     await screen.findByText('Ant')
-    const titles = screen
-      .getAllByRole('heading', { level: 2 })
-      .map((heading) => heading.textContent)
-    expect(titles).toEqual(['Ant', 'Zebra'])
+    expect(boardTitles()).toEqual(['Ant', 'Zebra'])
   })
 
   it('still shows the boards when the settings cannot be loaded', async () => {
@@ -176,7 +180,135 @@ describe('BoardsPage', () => {
   })
 })
 
+describe('Sorting', () => {
+  const boards = () => [
+    board({ title: 'Zebra', updated_at: '2026-12-22T09:00:00Z' }),
+    board({ title: 'Ant', updated_at: '2026-12-21T09:00:00Z' }),
+  ]
+
+  async function chooseName(user: ReturnType<typeof userEvent.setup>) {
+    await user.click(await screen.findByRole('combobox', { name: 'Sort by' }))
+    await user.click(await screen.findByRole('option', { name: 'Name' }))
+  }
+
+  it('changes the order at once and saves only that setting', async () => {
+    fakeBoardsApi(boards())
+    const saved: unknown[] = []
+    server.use(
+      http.patch(SETTINGS_URL, async ({ request }) => {
+        saved.push(await request.json())
+        await delay(100)
+        return HttpResponse.json({
+          theme: 'system',
+          time_zone: 'UTC',
+          date_format: 'DD/MM/YYYY',
+          dashboard_sort: 'name',
+        })
+      }),
+    )
+    const user = userEvent.setup()
+    renderDashboard()
+
+    await chooseName(user)
+
+    await waitFor(() => expect(boardTitles()).toEqual(['Ant', 'Zebra']))
+    expect(screen.queryByText('Sort order saved.')).toBeNull()
+    expect(await screen.findByText('Sort order saved.')).toBeTruthy()
+    expect(boardTitles()).toEqual(['Ant', 'Zebra'])
+    expect(saved).toEqual([{ dashboard_sort: 'name' }])
+  })
+
+  it('goes back to the old order when it cannot be saved', async () => {
+    fakeBoardsApi(boards())
+    server.use(http.patch(SETTINGS_URL, () => HttpResponse.error()))
+    const user = userEvent.setup()
+    renderDashboard()
+
+    await chooseName(user)
+
+    expect(
+      await screen.findByText('Cannot reach the server', { exact: false }),
+    ).toBeTruthy()
+    expect(boardTitles()).toEqual(['Zebra', 'Ant'])
+  })
+})
+
+describe('Search and groups', () => {
+  it('shows only the boards that match, without the "new board" tile', async () => {
+    fakeBoardsApi([
+      board({ title: 'Roadmap' }),
+      board({ title: 'Holiday', role: 'editor' }),
+    ])
+    const user = userEvent.setup()
+    renderDashboard()
+
+    await user.type(
+      await screen.findByRole('searchbox', { name: 'Search your boards' }),
+      'road',
+    )
+
+    expect(boardTitles()).toEqual(['Roadmap'])
+    expect(
+      screen.queryByRole('button', { name: 'Create a new board' }),
+    ).toBeNull()
+  })
+
+  it('says so when no board matches, and shows all again when cleared', async () => {
+    fakeBoardsApi([board({ title: 'Roadmap' })])
+    const user = userEvent.setup()
+    renderDashboard()
+    const search = await screen.findByRole('searchbox')
+
+    await user.type(search, 'zebra')
+    expect(screen.getByRole('status').textContent).toBe(
+      'No board matches your search.',
+    )
+    expect(boardTitles()).toEqual([])
+
+    await user.clear(search)
+    expect(boardTitles()).toEqual(['Roadmap'])
+  })
+
+  it('puts my own boards and the shared ones in two groups', async () => {
+    fakeBoardsApi([
+      board({ title: 'Shared', role: 'admin' }),
+      board({ title: 'Mine', role: 'owner' }),
+    ])
+    renderDashboard()
+
+    const own = (await screen.findByRole('heading', { name: 'Owned by you' }))
+      .parentElement!
+    const shared = screen.getByRole('heading', {
+      name: 'Shared with you',
+    }).parentElement!
+    expect(within(own).getByRole('heading', { name: 'Mine' })).toBeTruthy()
+    expect(within(shared).getByRole('heading', { name: 'Shared' })).toBeTruthy()
+  })
+
+  it('has no "Shared with you" when nobody shared a board', async () => {
+    fakeBoardsApi([board({ title: 'Mine' })])
+    renderDashboard()
+
+    await screen.findByText('Mine')
+    expect(screen.queryByText('Shared with you')).toBeNull()
+  })
+})
+
 describe('Create board', () => {
+  it('also opens from the tile after the last board', async () => {
+    fakeBoardsApi([board({})])
+    const user = userEvent.setup()
+    renderDashboard()
+
+    await user.click(
+      await screen.findByRole('button', { name: 'Create a new board' }),
+    )
+
+    expect(
+      await screen.findByRole('dialog', { name: 'Create board' }),
+    ).toBeTruthy()
+  })
+
   it('creates the board, closes the dialog and shows the new board', async () => {
     const postBodies = fakeBoardsApi()
     const user = userEvent.setup()

@@ -97,6 +97,7 @@ There are 70 functional requirements across 9 areas. 54 are Must: the capstone s
 | FR-BRD-04 | Only the Owner or a Super Admin can delete a board, after a confirmation step. Deleting a board deletes its lists, cards, comments and invitations. | Must |
 | FR-BRD-05 | A user who is not a member, and has no system group that can read boards, gets "not found" for that board, so its existence is not revealed. | Must |
 | FR-BRD-06 | When the Owner is removed from a board by a Super Admin, or the Owner's account is deleted, ownership passes to the longest-standing Admin. If there is no Admin it goes to the longest-standing Editor, then Viewer. If the board has no other members, it is deleted. Members see the change live as `member.role_changed`. | Must |
+| FR-BRD-07 | On the dashboard, a user can search their boards by title and description, and change the sort order (the same setting as in FR-SET-02). Boards shared by other people are in their own group. | Should |
 
 ### Collaboration and roles
 
