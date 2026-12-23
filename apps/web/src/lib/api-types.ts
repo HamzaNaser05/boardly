@@ -746,6 +746,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/users/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update User
+         * @description Change somebody's display name. 403 if they have more permissions than the actor.
+         */
+        patch: operations["update_user_api_v1_admin_users__user_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/admin/users/{user_id}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deactivate User
+         * @description Block an account, without deleting anything. 409 for the last active Super Admin.
+         */
+        post: operations["deactivate_user_api_v1_admin_users__user_id__deactivate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{user_id}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Activate User
+         * @description Let a deactivated account log in again.
+         */
+        post: operations["activate_user_api_v1_admin_users__user_id__activate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/users/{user_id}/groups/{group_id}": {
         parameters: {
             query?: never;
@@ -1434,7 +1494,10 @@ export interface components {
         };
         /**
          * UserUpdate
-         * @description Body of PATCH /users/me. Only the display name can change here (FR-AUTH-12).
+         * @description Body of PATCH /users/me (FR-AUTH-12) and PATCH /admin/users/{user_id} (FR-ADM-02).
+         *
+         *     Only the display name can change. Unknown fields are rejected, so an admin cannot send an
+         *     email or a password either: with one of those, they could take over the account.
          */
         UserUpdate: {
             /** Display Name */
@@ -1465,7 +1528,7 @@ export interface components {
          * ActivityEvent
          * @enum {string}
          */
-        ActivityEvent: "board.updated" | "board.deleted" | "list.created" | "list.updated" | "list.moved" | "list.deleted" | "card.created" | "card.updated" | "card.moved" | "card.deleted" | "comment.created" | "comment.updated" | "comment.deleted" | "member.added" | "member.role_changed" | "member.removed" | "presence.joined" | "presence.left" | "group.created" | "group.updated" | "group.deleted" | "group.assigned" | "group.unassigned";
+        ActivityEvent: "board.updated" | "board.deleted" | "list.created" | "list.updated" | "list.moved" | "list.deleted" | "card.created" | "card.updated" | "card.moved" | "card.deleted" | "comment.created" | "comment.updated" | "comment.deleted" | "member.added" | "member.role_changed" | "member.removed" | "presence.joined" | "presence.left" | "group.created" | "group.updated" | "group.deleted" | "group.assigned" | "group.unassigned" | "user.updated" | "user.deactivated" | "user.activated" | "user.deleted";
         /**
          * BoardEvent
          * @description One change on one board. Every event has this shape; only the payload differs.
@@ -2967,6 +3030,103 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminUserPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_user_api_v1_admin_users__user_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    deactivate_user_api_v1_admin_users__user_id__deactivate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    activate_user_api_v1_admin_users__user_id__activate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserRead"];
                 };
             };
             /** @description Validation Error */

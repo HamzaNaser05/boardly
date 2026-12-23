@@ -49,7 +49,11 @@ async def get_user_permissions(
 
 
 async def check_actor_has(
-    session: AsyncSession, redis: Redis, actor: User, permissions: Collection[PermissionKey]
+    session: AsyncSession,
+    redis: Redis,
+    actor: User,
+    permissions: Collection[PermissionKey],
+    message: str = "You can only give or take away permissions that you have yourself.",
 ) -> None:
     """You can only give, or take away, what you have yourself. 403 otherwise.
 
@@ -60,7 +64,7 @@ async def check_actor_has(
     missing = set(permissions) - await get_user_permissions(session, redis, actor.id)
     if missing:
         raise ForbiddenError(
-            "You can only give or take away permissions that you have yourself.",
+            message,
             details={"missing_permissions": in_order(missing)},
         )
 
