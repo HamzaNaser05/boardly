@@ -3,6 +3,15 @@
 // still the 14th in America.
 import type { Settings } from '@/features/settings/settings-options'
 
+// The API's own defaults, used only if the settings could not be loaded.
+export const DEFAULT_DATE_SETTINGS: Pick<
+  Settings,
+  'date_format' | 'time_zone'
+> = {
+  date_format: 'DD/MM/YYYY',
+  time_zone: 'UTC',
+}
+
 // "2027-01-15" in the format the user chose in Settings.
 export function formatDay(day: string, format: Settings['date_format']) {
   const [year, month, date] = day.split('-')

@@ -67,7 +67,7 @@ async def get_activity(
     rows = found[:ACTIVITIES_PER_PAGE]
     return ActivityPage(
         activities=[ActivityRead.model_validate(row) for row in rows],
-        names=await _get_names(session, rows),
+        names=await _get_names(session, rows, board_id=board_id, actor_id=actor_id),
         has_more=len(found) > ACTIVITIES_PER_PAGE,
     )
 
@@ -79,10 +79,19 @@ async def _get_row(session: AsyncSession, activity_id: uuid.UUID) -> ActivityLog
     return row
 
 
-async def _get_names(session: AsyncSession, rows: list[ActivityLog]) -> dict[uuid.UUID, str]:
-    """The names of today for every ID in these rows, and the last title of deleted boards."""
-    board_ids = {row.board_id for row in rows if row.board_id}
-    ids = board_ids | {row.actor_id for row in rows if row.actor_id}
+async def _get_names(
+    session: AsyncSession,
+    rows: list[ActivityLog],
+    *,
+    board_id: uuid.UUID | None,
+    actor_id: uuid.UUID | None,
+) -> dict[uuid.UUID, str]:
+    """The names of today for every ID in these rows, and the last title of deleted boards.
+
+    Also of the board and the user in the filters: the page shows them, even without any row.
+    """
+    board_ids = {id_ for id_ in [board_id, *(row.board_id for row in rows)] if id_}
+    ids = board_ids | {id_ for id_ in [actor_id, *(row.actor_id for row in rows)] if id_}
     for row in rows:
         # "card_id", "user_id", "from_list_id"... Some can be null, like "after_card_id".
         ids |= {uuid.UUID(id_) for key, id_ in row.payload.items() if key.endswith("_id") and id_}

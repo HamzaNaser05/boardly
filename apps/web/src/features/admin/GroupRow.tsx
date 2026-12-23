@@ -65,15 +65,16 @@ export function GroupRow({
         id={detailsId}
         hidden={!isOpen}
         // Starts where the name starts.
-        className="gap-x-8 pt-1 pb-3 pl-7 sm:columns-2"
+        className="gap-x-8 pt-3 pb-3 pl-7 sm:columns-2"
       >
         {sections.map((section) => (
-          <div key={section.title} className="mb-4 break-inside-avoid">
-            <h3 className="flex items-center gap-2 font-semibold">
+          <div key={section.title} className="mb-6 break-inside-avoid">
+            <h3 className="flex items-center gap-2 text-base font-semibold">
               <section.Icon aria-hidden className="size-4" />
               {section.title}
             </h3>
-            <ul className="text-sm text-muted-foreground">
+            {/* pl-6: starts under the title, not under its icon. */}
+            <ul className="mt-2 space-y-2 pl-6 text-sm text-muted-foreground">
               {section.permissions.map(({ key, description }) => (
                 <li key={key}>{description}</li>
               ))}

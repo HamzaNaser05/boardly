@@ -1,6 +1,11 @@
 // The pages of the admin area, and the permission each one needs. The header link, the menu and
 // the address /admin all use this list, so they always agree.
-import { KeyRoundIcon, UsersIcon, type LucideIcon } from 'lucide-react'
+import {
+  HistoryIcon,
+  KeyRoundIcon,
+  UsersIcon,
+  type LucideIcon,
+} from 'lucide-react'
 
 import type { PermissionKey } from '@/features/board-view/board-view-api'
 
@@ -23,6 +28,12 @@ export const ADMIN_PAGES: AdminPage[] = [
     label: 'Groups',
     Icon: KeyRoundIcon,
     permission: 'group.view',
+  },
+  {
+    path: '/admin/activity',
+    label: 'Activity log',
+    Icon: HistoryIcon,
+    permission: 'activity.read',
   },
 ]
 

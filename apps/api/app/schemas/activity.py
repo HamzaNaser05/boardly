@@ -31,7 +31,7 @@ class ActivityPage(BaseModel):
 
     activities: list[ActivityRead]
     # The log saves only IDs. These are the names of today, by ID: people, boards, lists, cards
-    # and groups. An ID that is missing here was deleted.
+    # and groups. Also the board and the user of the filters. A missing ID was deleted.
     names: dict[uuid.UUID, str]
     # True if there are older ones. To get them, send the ID of the last one as `before`.
     has_more: bool

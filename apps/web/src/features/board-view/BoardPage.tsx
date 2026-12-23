@@ -16,6 +16,7 @@ import { LiveStatus } from '@/features/realtime/LiveStatus'
 import { useLiveBoard, type LiveState } from '@/features/realtime/useLiveBoard'
 import { useSettings } from '@/features/settings/useSettings'
 import { ApiError } from '@/lib/api-client'
+import { DEFAULT_DATE_SETTINGS } from '@/lib/dates'
 
 import { BoardLists } from './BoardLists'
 import { BoardMenu } from './BoardMenu'
@@ -31,12 +32,6 @@ const HTTP_NOT_FOUND = 404
 const HTTP_INVALID = 422
 
 const SKELETON_LISTS = 3
-
-// The API's own defaults, used only if the settings could not be loaded.
-const DEFAULT_DATE_SETTINGS: DateSettings = {
-  date_format: 'DD/MM/YYYY',
-  time_zone: 'UTC',
-}
 
 export function BoardPage() {
   // The route is /boards/:boardId, so it is always there.
