@@ -8,7 +8,15 @@ A Trello-style Kanban app where teams share boards, lists and cards, and every c
 
 Internship capstone project (Reconess): FastAPI, PostgreSQL, Redis, React + TypeScript.
 
-> Work in progress. Setup instructions grow as the project is built.
+**Version 1.0.0.** What it can do:
+
+- Boards, lists and cards, with drag-and-drop, due dates, assigned people and comments
+- Every change appears live for everyone on the board
+- Invitations by email, and four board roles: Owner, Admin, Editor and Viewer
+- Admin pages for users, permission groups, boards and the activity log
+- The whole app runs with one command, with two API containers behind nginx
+
+What is not built or not measured yet is listed in the [requirements](docs/requirements.md#what-is-not-built-or-not-checked-in-version-100). To try the app step by step, follow the [demo](docs/demo.md).
 
 ## Run locally
 
@@ -82,7 +90,7 @@ Run the checks with `npm run lint`, `npm run typecheck`, `npm run format:check`,
 
 The app calls the API at `/api/...` on its own address, and the dev server forwards it to the API on http://localhost:8000. So start the API too, as described above.
 
-The TypeScript types for the API are generated from its OpenAPI schema into `src/lib/api-types.ts`. After you change an endpoint or a schema in the API, start the API and run:
+The TypeScript types for the API are generated from its OpenAPI schema into `src/lib/api-types.ts`. After you change an endpoint or a schema in the API, run this in `apps/web` (the API does not need to run):
 
 ```bash
 npm run generate:api
@@ -96,9 +104,11 @@ By default every email goes to **Mailpit** and stays on your computer: open http
 
 ## Documentation
 
+- [Demo: try the app in 10 minutes](docs/demo.md)
 - [Requirements](docs/requirements.md)
 - [Data model](docs/data-model.md)
 - [Permissions](docs/permissions.md)
+- [API](docs/api.md)
 - [UI kit](docs/ui-kit.md)
 - [Roadmap](docs/roadmap.md)
 - [Architecture decisions](docs/adr/)

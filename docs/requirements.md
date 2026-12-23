@@ -1,6 +1,6 @@
 # Boardly — Functional and Non-Functional Requirements
 
-Author: Hamza Nasser · Last updated: Dec 17, 2026 · Source of truth: this file (exported from the Claude Doc)
+Author: Hamza Nasser · Last updated: Dec 23, 2026 · Source of truth: this file (exported from the Claude Doc)
 
 ## Overview and scope
 
@@ -55,11 +55,23 @@ A Super Admin can do everything in this table on any board, including deleting t
 
 Each board has exactly one Owner, at first its creator. Board members cannot remove or demote the Owner; only a Super Admin can. If the Owner is removed or their account is deleted, ownership passes to another member automatically (FR-BRD-06). Admins cannot remove or demote other Admins. Viewers are read-only.
 
-A visitor who is not signed in can only see the sign-up, log-in and email verification pages. A signed-in user who has not verified their email can create their own boards, but cannot invite anyone or join a board.
+A visitor who is not signed in can only see the sign-up, log-in and email verification pages, and the page that an invitation link opens. A signed-in user who has not verified their email can create their own boards, but cannot invite anyone or join a board.
+
+## What is not built or not checked in version 1.0.0
+
+All 54 Must and all 14 Should requirements are built. Everything else is listed here, and stays in the tables below. The next steps are in the [roadmap](roadmap.md).
+
+| Requirement | State |
+| --- | --- |
+| FR-COL-11 (invite by name), FR-RT-11 (drag with the keyboard), FR-RT-12 (who is viewing) | Not built. All three are "Could". |
+| NFR-MNT-06 (Playwright tests) | Not built. The live card move between two browsers and two API containers was checked by hand. |
+| NFR-PERF-02, NFR-PERF-03 (load test), NFR-PERF-05 (Lighthouse), NFR-RT-01 (time of live events) | Not measured yet. |
+| NFR-UX-01 (WCAG 2.2 AA), NFR-UX-02 (all four browsers) | Not checked in full. The app was built and tried in Chromium. |
+| Everything marked **(after AWS deployment)** | Not started, on purpose (ADR 0011). |
 
 ## Functional requirements
 
-There are 70 functional requirements across 9 areas. 54 are Must: the capstone spec, the mentor review of 11 December 2026, and the rules needed to make them safe. The other 16 are Should or Could. Where a requirement names an Admin, the Owner can do it too. Where it names an Editor, Admins and the Owner can too. A Super Admin can do anything on any board.
+There are 72 functional requirements across 9 areas. 54 are Must: the capstone spec, the mentor review of 11 December 2026, and the rules needed to make them safe. The other 18 are Should or Could. Where a requirement names an Admin, the Owner can do it too. Where it names an Editor, Admins and the Owner can too. A Super Admin can do anything on any board.
 
 ### Authentication and account
 
@@ -70,7 +82,7 @@ There are 70 functional requirements across 9 areas. 54 are Must: the capstone s
 | FR-AUTH-03 | A user can log in and receives a short-lived access token (JWT) and a refresh token. | Must |
 | FR-AUTH-04 | The app renews the access token silently while the refresh token is valid. | Must |
 | FR-AUTH-05 | A user can log out, which revokes the refresh token. | Must |
-| FR-AUTH-06 | Pages other than sign-up, log-in and email verification redirect to log-in when the user is not authenticated. | Must |
+| FR-AUTH-06 | Pages other than sign-up, log-in, email verification and accepting an invitation redirect to log-in when the user is not authenticated. | Must |
 | FR-AUTH-07 | New accounts start unverified, stored as an `is_verified` flag on the user. A banner and the Settings page show the status. | Must |
 | FR-AUTH-08 | The Settings page has a "Verify account" button that emails a single-use verification link, valid for 24 hours. | Must |
 | FR-AUTH-09 | Opening the link marks the account verified and records when. | Must |
@@ -261,12 +273,12 @@ Each quality requirement has a number or a pass/fail check, so it can be verifie
 | ID | Requirement | Target and how it is checked |
 | --- | --- | --- |
 | NFR-SEC-01 | Passwords are never stored in plain text. | Hashed with argon2 or bcrypt. Minimum length 8 characters. |
-| NFR-SEC-02 | Tokens are short-lived and stored safely. | Access token: 15 minutes, held in memory. Refresh token: 7 days, in an httpOnly, Secure, SameSite=Lax cookie. Locally, the Vite dev server forwards `/api` to the API, so the browser sees one address and sends the cookie. |
+| NFR-SEC-02 | Tokens are short-lived and stored safely. | Access token: 15 minutes, held in memory. Refresh token: 7 days, in an httpOnly, Secure, SameSite=Lax cookie. Locally, the Vite dev server (or nginx in Docker) forwards `/api` to the API, so the browser sees one address and sends the cookie. |
 | NFR-SEC-03 | Stolen refresh tokens are detected. | Each refresh rotates the token. Reusing an old token revokes all of that user's sessions. |
 | NFR-SEC-04 | Log-in and sign-up resist brute force. | At most 5 attempts per minute per IP address, and separately at most 5 per minute per email, using two Redis counters. |
 | NFR-SEC-05 | Every endpoint checks permissions through permission groups, never by role name. | Automated test covers every built-in group against every endpoint. A user who cannot read a board gets 404 for it; a member who lacks the permission gets 403. Admin pages return 403 to users without access. |
 | NFR-SEC-06 | Permission changes take effect at once. | A user's permission set is cached in Redis and cleared whenever their groups or a group's permissions change. |
-| NFR-SEC-07 | All input is validated. | Pydantic schemas with maximum lengths: title 200, description 10,000, comment 5,000 characters. The settings JSON is validated against a schema and limited to 16 KB. |
+| NFR-SEC-07 | All input is validated. | Pydantic schemas with maximum lengths: title 200, card description 10,000, board description 2,000, comment 5,000 characters. The settings JSON is validated against a schema and limited to 16 KB. |
 | NFR-SEC-08 | Injection and XSS are prevented. | SQL only through the ORM. All user text (titles, descriptions, comments) is plain text: no Markdown or HTML is rendered, and React escapes it, so no sanitizer library is needed. |
 | NFR-SEC-09 | Traffic and secrets are protected. | Secrets only in environment variables, never in git: `.env` is git-ignored and `.env.example` has placeholders. Secret scanning (gitleaks) in CI. **(after AWS deployment)** HTTPS only, secrets in AWS Parameter Store or Secrets Manager. |
 | NFR-SEC-10 | Invitation and verification links cannot be guessed or reused. | Random token; only its SHA-256 hash is stored (in `invitations.token_hash`, and as the Redis key for verification). Single use. Invitations expire in 7 days, verification links in 24 hours. |
@@ -299,7 +311,7 @@ Each quality requirement has a number or a pass/fail check, so it can be verifie
 | NFR-MNT-02 | Code is clean and typed. | Zero lint and type errors (ruff, mypy, ESLint, tsc) on main. CI runs these on every PR, and a PR is merged only when CI is green. |
 | NFR-MNT-03 | Frontend and backend agree on the API. | TypeScript types are generated from the OpenAPI schema with openapi-typescript. CI fails if they are out of date. |
 | NFR-MNT-04 | Event types and permission keys are defined in one place. | Python enums for activity events (board and admin events) and permissions, generated into the frontend types. An unknown event or permission key fails validation. |
-| NFR-MNT-05 | Business logic is tested. | At least 80% line coverage on backend services. |
+| NFR-MNT-05 | Business logic is tested. | At least 80% line coverage on backend services. Measured on 23 Dec 2026: 99%. |
 | NFR-MNT-06 | Main user journeys work end to end. | 5 Playwright tests, including a live card move between two browsers and an invitation accepted by a verified user. |
 | NFR-MNT-07 | Decisions and history are traceable. | Conventional Commits, one small PR per change that lists the requirement IDs it covers, and an ADR for each major decision. |
 
@@ -400,7 +412,7 @@ The targets above come from published standards and guidance rather than guesses
 | [W3C WCAG 2.2](https://www.w3.org/TR/WCAG22/) and [What's new in 2.2](https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/) | WCAG 2.2 is the current W3C Recommendation. It adds 9 criteria over 2.1, including visible keyboard focus and an alternative for people who cannot drag accurately. | NFR-UX-01, FR-RT-10, FR-RT-11 |
 | [AWS Well-Architected Framework](https://docs.aws.amazon.com/wellarchitected/latest/framework/definitions.html) | Six pillars: operational excellence, security, reliability, performance efficiency, cost optimization and sustainability. | The non-functional categories, NFR-OPS-01 to NFR-OPS-04 |
 
-**Design decisions taken from this research** (each will get its own ADR in the repo):
+**Design decisions taken from this research** (each has its own ADR in `docs/adr/`):
 
 - Access control is RBAC with permission groups at two scopes, system and board, stored in one assignments table. This replaces a role column on board membership and makes "is this user an admin anywhere?" a single lookup.
 - User settings live in one JSONB column, validated by a schema in the API, rather than a column or table row per setting.
