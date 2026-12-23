@@ -197,6 +197,21 @@ Admin endpoints. They are not about one board, so only system groups count, and 
 - New permissions count at once for everyone who has the group. Sending the values a group already has answers 200 and changes nothing.
 - Changes are saved in the activity log as `group.created`, `group.updated` and `group.deleted`, and are never sent live.
 
+## Users and their groups (FR-ADM-04, FR-ADM-06 to FR-ADM-08)
+
+Admin endpoints, like the ones above: only system groups count, and a missing permission gives 403 `forbidden`. A Super Admin can use all of them, an Auditor only the list.
+
+| Endpoint | What it does | Answers |
+|---|---|---|
+| `GET /api/v1/admin/users` | The newest 20 accounts, newest first. With `?search=...` (up to 100 characters): only users with this text in their name or email, in any upper/lower case. With `?before={user_id}`: the next 20, older than that account. Needs `user.view`. | 200 with `{"users": [...], "has_more": true}`. 404 `not_found` if the `before` user does not exist (for example, just deleted). 422 `validation_error`. |
+| `PUT /api/v1/admin/users/{user_id}/groups/{group_id}` | Gives the user a system group, no body. A group they already have changes nothing. Needs `group.assign`. | 204 with no body. 403 `forbidden` if the group has a permission you do not have. 404 `not_found` if the user or the group does not exist, **and** for a board group (Owner, Admin, Editor, Viewer): those are given on a board. |
+| `DELETE /api/v1/admin/users/{user_id}/groups/{group_id}` | Takes the group away. Needs `group.assign`. | 204 with no body. 403 `forbidden` as above, **and** for the User group: every account keeps it. 404 `not_found` as above, **and** if the user does not have the group. 409 `conflict` for the last active Super Admin. |
+
+- Each user has `id`, `email`, `display_name`, `is_verified`, `is_active`, `created_at` and `groups` (system groups only, each with `id`, `name` and `is_builtin`).
+- **You can only give or take away what you have** (see `docs/permissions.md`). The 403 has `details` with `missing_permissions`, like when changing a group.
+- A change counts at once, and is saved in the activity log as `group.assigned` or `group.unassigned`. It is never sent live.
+- **At the same moment:** every change locks the group, so two Super Admins who remove each other take turns, and the second one is refused.
+
 ## Live events (FR-RT-04, FR-RT-05, ADR 0007)
 
 After every saved change on a board, the service publishes one event to Redis, on the channel `board_events:{board_id}`. The WebSocket below sends them to the browsers.

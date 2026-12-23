@@ -131,6 +131,53 @@ async def has_system_group(
     return found is not None
 
 
+async def remove_system_group(
+    session: AsyncSession, *, user_id: uuid.UUID, group_id: uuid.UUID
+) -> None:
+    """Take a system group away from a user."""
+    await session.execute(
+        delete(UserGroupAssignment).where(
+            UserGroupAssignment.user_id == user_id,
+            UserGroupAssignment.group_id == group_id,
+            UserGroupAssignment.board_id.is_(None),
+        )
+    )
+
+
+async def has_other_active_holder(
+    session: AsyncSession, *, group_id: uuid.UUID, user_id: uuid.UUID
+) -> bool:
+    """Does somebody else, with an active account, hold this system group?"""
+    found = await session.scalar(
+        select(UserGroupAssignment.id)
+        .join(User, User.id == UserGroupAssignment.user_id)
+        .where(
+            UserGroupAssignment.group_id == group_id,
+            UserGroupAssignment.board_id.is_(None),
+            UserGroupAssignment.user_id != user_id,
+            User.is_active,
+        )
+        .limit(1)
+    )
+    return found is not None
+
+
+async def get_system_groups_of_users(
+    session: AsyncSession, user_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, list[PermissionGroup]]:
+    """The system groups of these users, in one query. Built-in groups first, then by name."""
+    rows = await session.execute(
+        select(UserGroupAssignment.user_id, PermissionGroup)
+        .join(PermissionGroup, PermissionGroup.id == UserGroupAssignment.group_id)
+        .where(UserGroupAssignment.user_id.in_(user_ids), UserGroupAssignment.board_id.is_(None))
+        .order_by(PermissionGroup.is_builtin.desc(), PermissionGroup.name, PermissionGroup.id)
+    )
+    groups: dict[uuid.UUID, list[PermissionGroup]] = {user_id: [] for user_id in user_ids}
+    for user_id, group in rows:
+        groups[user_id].append(group)
+    return groups
+
+
 async def is_board_member(
     session: AsyncSession, *, user_id: uuid.UUID, board_id: uuid.UUID, keep: bool = False
 ) -> bool:

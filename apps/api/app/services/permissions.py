@@ -11,11 +11,14 @@ Without that, a user would keep their old rights until the cache runs out.
 """
 
 import uuid
+from collections.abc import Collection
 
 from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.permissions import PermissionKey
+from app.core.errors import ForbiddenError
+from app.core.permissions import PermissionKey, in_order
+from app.models.user import User
 from app.repositories import permission_cache
 from app.repositories import permissions as permissions_repo
 
@@ -43,6 +46,23 @@ async def get_user_permissions(
     # A key that was removed from the code can still be in the table (the seed never
     # deletes rows). The code does not know it, so we leave it out.
     return frozenset(PermissionKey(key) for key in keys if key in _KNOWN_KEYS)
+
+
+async def check_actor_has(
+    session: AsyncSession, redis: Redis, actor: User, permissions: Collection[PermissionKey]
+) -> None:
+    """You can only give, or take away, what you have yourself. 403 otherwise.
+
+    Without this, someone with only `group.update` could add any permission to their own group,
+    and someone with only `group.assign` could make themselves a Super Admin, or take the Super
+    Admin group from somebody else. Only system groups count here: a role on one board does not.
+    """
+    missing = set(permissions) - await get_user_permissions(session, redis, actor.id)
+    if missing:
+        raise ForbiddenError(
+            "You can only give or take away permissions that you have yourself.",
+            details={"missing_permissions": in_order(missing)},
+        )
 
 
 async def clear_user_permissions(redis: Redis, user_id: uuid.UUID) -> None:

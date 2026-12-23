@@ -724,10 +724,92 @@ export interface paths {
         patch: operations["update_group_api_v1_admin_groups__group_id__patch"];
         trace?: never;
     };
+    "/api/v1/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Users
+         * @description Users with their system groups, newest accounts first. Super Admin or Auditor.
+         *
+         *     `search` looks in names and emails. For older accounts, send the last user ID as `before`.
+         */
+        get: operations["read_users_api_v1_admin_users_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/users/{user_id}/groups/{group_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Give Group
+         * @description Give a user a system group. Only with permissions the actor has too.
+         */
+        put: operations["give_group_api_v1_admin_users__user_id__groups__group_id__put"];
+        post?: never;
+        /**
+         * Take Group
+         * @description Take a system group away. 409 for the last active Super Admin.
+         */
+        delete: operations["take_group_api_v1_admin_users__user_id__groups__group_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * AdminUserPage
+         * @description Some of the users, newest accounts first.
+         */
+        AdminUserPage: {
+            /** Users */
+            users: components["schemas"]["AdminUserRead"][];
+            /** Has More */
+            has_more: boolean;
+        };
+        /**
+         * AdminUserRead
+         * @description A user as an admin sees them, with their system groups. Their boards are not included.
+         */
+        AdminUserRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Email */
+            email: string;
+            /** Display Name */
+            display_name: string;
+            /** Is Verified */
+            is_verified: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Groups */
+            groups: components["schemas"]["UserGroupRead"][];
+        };
         /**
          * BoardCreate
          * @description Body of POST /boards (FR-BRD-01).
@@ -1277,6 +1359,21 @@ export interface components {
             display_name: string;
             /** Password */
             password: string;
+        };
+        /**
+         * UserGroupRead
+         * @description A system group that a user has.
+         */
+        UserGroupRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Is Builtin */
+            is_builtin: boolean;
         };
         /**
          * UserRead
@@ -2839,6 +2936,98 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["GroupRead"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_users_api_v1_admin_users_get: {
+        parameters: {
+            query?: {
+                search?: string | null;
+                before?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminUserPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    give_group_api_v1_admin_users__user_id__groups__group_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    take_group_api_v1_admin_users__user_id__groups__group_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

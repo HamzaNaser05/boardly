@@ -6,7 +6,7 @@ complete and commits once, so several changes are saved together or not at all.
 
 import uuid
 
-from sqlalchemy import select
+from sqlalchemy import or_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.user import User
@@ -34,3 +34,28 @@ async def get_user_by_id(session: AsyncSession, user_id: uuid.UUID) -> User | No
 async def get_user_by_email(session: AsyncSession, email: str) -> User | None:
     """Return the user with this email, or None. Upper/lower case does not matter (citext)."""
     return await session.scalar(select(User).where(User.email == email))
+
+
+async def get_users(
+    session: AsyncSession, *, search: str | None, before: User | None, limit: int
+) -> list[User]:
+    """The newest accounts, or the newest ones older than `before`.
+
+    `search` keeps only the users with this text in their name or email, in any case.
+    """
+    query = select(User)
+    if search:
+        # autoescape: a % or _ in the search is a normal character, not a wildcard.
+        query = query.where(
+            or_(
+                User.display_name.icontains(search, autoescape=True),
+                User.email.icontains(search, autoescape=True),
+            )
+        )
+    if before is not None:
+        # The same order as below, so nothing is skipped or repeated.
+        query = query.where(tuple_(User.created_at, User.id) < tuple_(before.created_at, before.id))
+    users = await session.scalars(
+        query.order_by(User.created_at.desc(), User.id.desc()).limit(limit)
+    )
+    return list(users)
