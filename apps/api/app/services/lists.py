@@ -13,6 +13,7 @@ from app.models.user import User
 from app.repositories import boards as boards_repo
 from app.repositories import lists as lists_repo
 from app.schemas.list import ListCreate, ListMove, ListRead, ListUpdate
+from app.services.activity import log_activity
 from app.services.boards import get_board
 from app.services.events import publish_event
 
@@ -34,13 +35,13 @@ async def create_list(
     list_ = await lists_repo.add_list(
         session, board_id=board_id, title=data.title, position=position
     )
+    payload = {"list": ListRead.model_validate(list_)}
+    await log_activity(
+        session, ActivityEvent.LIST_CREATED, board_id=board_id, actor_id=actor.id, payload=payload
+    )
     await session.commit()
     await publish_event(
-        redis,
-        ActivityEvent.LIST_CREATED,
-        board_id=board_id,
-        actor_id=actor.id,
-        payload={"list": ListRead.model_validate(list_)},
+        redis, ActivityEvent.LIST_CREATED, board_id=board_id, actor_id=actor.id, payload=payload
     )
     return list_
 
@@ -77,13 +78,13 @@ async def rename_list(
     """Change the title of a list (FR-LST-02)."""
     list_ = await get_list(session, board_id, list_id)
     list_.title = data.title
+    payload = {"list_id": list_id, "title": data.title}
+    await log_activity(
+        session, ActivityEvent.LIST_UPDATED, board_id=board_id, actor_id=actor.id, payload=payload
+    )
     await session.commit()
     await publish_event(
-        redis,
-        ActivityEvent.LIST_UPDATED,
-        board_id=board_id,
-        actor_id=actor.id,
-        payload={"list_id": list_id, "title": data.title},
+        redis, ActivityEvent.LIST_UPDATED, board_id=board_id, actor_id=actor.id, payload=payload
     )
     # updated_at was changed by the database, so read the list again before returning it.
     await session.refresh(list_)
@@ -111,13 +112,13 @@ async def move_list(
         await lists_repo.save_positions(session, placement.renumbered)
 
     list_.position = placement.position
+    payload = {"list_id": list_id, "after_list_id": data.after_list_id}
+    await log_activity(
+        session, ActivityEvent.LIST_MOVED, board_id=board_id, actor_id=actor.id, payload=payload
+    )
     await session.commit()
     await publish_event(
-        redis,
-        ActivityEvent.LIST_MOVED,
-        board_id=board_id,
-        actor_id=actor.id,
-        payload={"list_id": list_id, "after_list_id": data.after_list_id},
+        redis, ActivityEvent.LIST_MOVED, board_id=board_id, actor_id=actor.id, payload=payload
     )
     # updated_at was changed by the database, so read the list again before returning it.
     await session.refresh(list_)
@@ -133,6 +134,13 @@ async def delete_list(
     """
     list_ = await get_list(session, board_id, list_id)
     await lists_repo.delete_list(session, list_)
+    await log_activity(
+        session,
+        ActivityEvent.LIST_DELETED,
+        board_id=board_id,
+        actor_id=actor.id,
+        payload={"list_id": list_id, "title": list_.title},
+    )
     await session.commit()
     await publish_event(
         redis,

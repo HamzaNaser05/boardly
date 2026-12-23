@@ -19,6 +19,7 @@ from app.models.user import User
 from app.repositories import boards as boards_repo
 from app.repositories.permissions import assign_group, get_group_by_key
 from app.schemas.board import BoardCreate, BoardListItem, BoardRole, BoardUpdate
+from app.services.activity import log_activity
 from app.services.events import publish_event
 from app.services.permissions import clear_user_permissions
 
@@ -107,13 +108,13 @@ async def update_board(
     if "description" in data.model_fields_set:
         # null or an empty description (only spaces) means "no description".
         board.description = changes["description"] = data.description or None
+    payload = {"changes": changes}
+    await log_activity(
+        session, ActivityEvent.BOARD_UPDATED, board_id=board_id, actor_id=actor.id, payload=payload
+    )
     await session.commit()
     await publish_event(
-        redis,
-        ActivityEvent.BOARD_UPDATED,
-        board_id=board_id,
-        actor_id=actor.id,
-        payload={"changes": changes},
+        redis, ActivityEvent.BOARD_UPDATED, board_id=board_id, actor_id=actor.id, payload=payload
     )
     # updated_at was changed by the database, so read the board again before returning it.
     await session.refresh(board)
@@ -125,13 +126,20 @@ async def delete_board(
 ) -> None:
     """Delete the board (FR-BRD-04).
 
-    The database deletes its group assignments, lists, cards and invitations with it. Comments
-    will be deleted the same way once their table exists.
+    The database deletes its group assignments, lists, cards, comments and invitations with it.
+    The activity log stays.
     """
     board = await get_board(session, board_id)
     # Read the members first: after the delete, nobody is linked to the board any more.
     member_ids = await boards_repo.get_board_member_ids(session, board_id)
     await boards_repo.delete_board(session, board)
+    await log_activity(
+        session,
+        ActivityEvent.BOARD_DELETED,
+        board_id=board_id,
+        actor_id=actor.id,
+        payload={"title": board.title},
+    )
     await session.commit()
 
     # Their groups changed, so forget what we saved about them (docs/permissions.md).

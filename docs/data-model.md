@@ -155,7 +155,13 @@ Constraints: unique `(board_id, email)` where `status = 'pending'` (a partial un
 
 ### Activity
 
-**`activity_log`**: id, board_id (FK, **nullable**: null for admin events such as `group.assigned`), actor_id (FK → users), event (PostgreSQL enum `activity_event`), payload jsonb, created_at. Every board event (except presence) and every admin event is saved here. Shown on the admin activity page (FR-ADM-09).
+**`activity_log`**: id, board_id (uuid, **nullable**: null for admin events such as `group.assigned`; **not a foreign key**), actor_id (FK → users, `ON DELETE SET NULL`), event (PostgreSQL enum `activity_event`), payload jsonb, created_at. Every board event (except presence) and every admin event is saved here. Shown on the admin activity page (FR-ADM-09).
+
+- **Deleting a board** keeps its rows, also the one that says who deleted it. That is why `board_id` is not a foreign key: `CASCADE` would delete the rows, and `SET NULL` would make them look like admin events.
+- **Deleting a user** keeps their rows, with an empty `actor_id`. The payload holds only IDs of people, never names or emails.
+- **`created_at`** uses `clock_timestamp()` and not `now()`: `now()` is the start of the transaction, so two rows saved together would have the same time.
+- **Indexes:** `(created_at, id)`, `(board_id, created_at, id)` and `(actor_id, created_at, id)`, for "the newest first" of everything, of one board, or of one user.
+- **A new event** needs a migration (`ALTER TYPE activity_event ADD VALUE`). Alembic does not notice it, but a test does.
 
 ## Mermaid version (renders on GitHub)
 
@@ -178,6 +184,6 @@ erDiagram
   USERS ||--o{ CARD_ASSIGNEES : "assigned to"
   CARDS ||--o{ COMMENTS : has
   USERS |o--o{ COMMENTS : "writes (null = deleted user)"
-  BOARDS |o--o{ ACTIVITY_LOG : "records (null = admin event)"
-  USERS ||--o{ ACTIVITY_LOG : does
+  BOARDS |o..o{ ACTIVITY_LOG : "records (no foreign key; null = admin event)"
+  USERS |o--o{ ACTIVITY_LOG : "does (null = deleted user)"
 ```
