@@ -45,7 +45,8 @@ async def send_invitation(
     """Invite someone by email. Admin, Owner or Super Admin, with a verified email.
 
     Only the Owner or a Super Admin can offer the Admin role (FR-COL-01). 409 if the person is
-    already a member or already invited. 503 if the email cannot be sent: nothing is saved.
+    already a member or already invited. 429 after 20 invitations in an hour. 503 if the
+    email cannot be sent: nothing is saved.
     """
     return await invitations_service.send_invitation(session, redis, actor, board_id, data)
 

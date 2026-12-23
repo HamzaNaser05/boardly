@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.database import get_session_factory
 from app.core.errors import UnauthorizedError
 from app.core.logging_config import JsonFormatter
+from app.core.redis import get_redis
 from app.core.security import hash_password
 from app.core.tokens import REFRESH_TOKEN_LIFETIME, hash_refresh_token
 from app.models.refresh_token import RefreshToken
@@ -318,7 +319,7 @@ async def test_deleting_a_user_deletes_their_tokens(
 
 
 @pytest.fixture
-async def saved_token(test_database: None) -> AsyncIterator[str]:
+async def saved_token(clean_redis: None) -> AsyncIterator[str]:
     """A committed user, logged in. Returns the refresh token; cleans up afterwards."""
     factory = get_session_factory()
     async with factory() as session:
@@ -332,7 +333,9 @@ async def saved_token(test_database: None) -> AsyncIterator[str]:
     async with factory() as session:
         tokens = await auth_service.log_in(
             session,
+            get_redis(),
             LoginRequest(email="concurrency@example.com", password=PASSWORD),
+            ip="127.0.0.1",
         )
     try:
         yield tokens.refresh_token

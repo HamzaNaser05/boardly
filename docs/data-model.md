@@ -49,6 +49,8 @@ Email verification tokens are not a table: they live in Redis with a 24-hour exp
 
 The saved copies of whole boards are not a table either: they live in Redis for 10 minutes, under a version number for each board (ADR 0016). Without them the board is simply read from PostgreSQL.
 
+The rate limits (NFR-SEC-04, NFR-SEC-11) are also only in Redis: one counter per action and IP address, email or user, deleted after a minute or an hour.
+
 ### Access control
 
 **`permissions`** — one row per action, seeded from the Python permissions enum.

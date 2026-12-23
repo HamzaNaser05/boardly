@@ -270,6 +270,7 @@ Each quality requirement has a number or a pass/fail check, so it can be verifie
 | NFR-SEC-08 | Injection and XSS are prevented. | SQL only through the ORM. All user text (titles, descriptions, comments) is plain text: no Markdown or HTML is rendered, and React escapes it, so no sanitizer library is needed. |
 | NFR-SEC-09 | Traffic and secrets are protected. | Secrets only in environment variables, never in git: `.env` is git-ignored and `.env.example` has placeholders. Secret scanning (gitleaks) in CI. **(after AWS deployment)** HTTPS only, secrets in AWS Parameter Store or Secrets Manager. |
 | NFR-SEC-10 | Invitation and verification links cannot be guessed or reused. | Random token; only its SHA-256 hash is stored (in `invitations.token_hash`, and as the Redis key for verification). Single use. Invitations expire in 7 days, verification links in 24 hours. |
+| NFR-SEC-11 | Invitations cannot be used to send spam. | At most 20 invitation emails per hour per user, counted in Redis. |
 
 ### Reliability and data
 
@@ -394,7 +395,7 @@ The targets above come from published standards and guidance rather than guesses
 | [AWS: SES sandbox and production access](https://docs.aws.amazon.com/ses/latest/dg/getting-started-sending.html) | New accounts can only send to verified addresses, up to 200 messages a day, until production access is granted. | FR-COL-03, FR-AUTH-08, the email assumption |
 | [Nielsen Norman Group: response time limits](https://www.nngroup.com/articles/website-response-times/) | About 0.1 s feels instant, 1 s keeps the user's flow, and after 10 s attention drifts. | NFR-PERF-01, NFR-RT-01, FR-RT-02 |
 | [web.dev: Core Web Vitals thresholds](https://web.dev/articles/defining-core-web-vitals-thresholds) | Google's "good" thresholds are LCP 2.5 s or less, INP 200 ms or less and CLS 0.1 or less, at the 75th percentile. | NFR-PERF-05 |
-| [OWASP ASVS](https://owasp.org/www-project-application-security-verification-standard/) | A checklist of testable security requirements for web apps. The current stable version is 5.0.0, released in May 2025. | NFR-SEC-01 to NFR-SEC-10, used as the security review checklist |
+| [OWASP ASVS](https://owasp.org/www-project-application-security-verification-standard/) | A checklist of testable security requirements for web apps. The current stable version is 5.0.0, released in May 2025. | NFR-SEC-01 to NFR-SEC-11, used as the security review checklist |
 | [Auth0: refresh token rotation](https://auth0.com/docs/secure/tokens/refresh-tokens/refresh-token-rotation) | Every refresh issues a new refresh token. If an old one is used again, the whole token family is revoked, because that signals theft. | NFR-SEC-02, NFR-SEC-03 |
 | [W3C WCAG 2.2](https://www.w3.org/TR/WCAG22/) and [What's new in 2.2](https://www.w3.org/WAI/standards-guidelines/wcag/new-in-22/) | WCAG 2.2 is the current W3C Recommendation. It adds 9 criteria over 2.1, including visible keyboard focus and an alternative for people who cannot drag accurately. | NFR-UX-01, FR-RT-10, FR-RT-11 |
 | [AWS Well-Architected Framework](https://docs.aws.amazon.com/wellarchitected/latest/framework/definitions.html) | Six pillars: operational excellence, security, reliability, performance efficiency, cost optimization and sustainability. | The non-functional categories, NFR-OPS-01 to NFR-OPS-04 |

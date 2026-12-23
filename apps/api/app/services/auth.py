@@ -5,6 +5,7 @@ import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
 
+from redis.asyncio import Redis
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -33,6 +34,7 @@ from app.repositories.refresh_tokens import (
 from app.repositories.users import create_user, get_user_by_email, get_user_by_id
 from app.schemas.auth import LoginRequest
 from app.schemas.user import UserCreate
+from app.services.rate_limits import LOG_IN_LIMIT, SIGN_UP_LIMIT, limit_by_ip_and_email
 
 logger = logging.getLogger(__name__)
 
@@ -54,8 +56,10 @@ class AuthTokens:
     refresh_token: str
 
 
-async def sign_up(session: AsyncSession, data: UserCreate) -> User:
+async def sign_up(session: AsyncSession, redis: Redis, data: UserCreate, ip: str) -> User:
     """Create a new, unverified account (FR-AUTH-01, FR-AUTH-07)."""
+    await limit_by_ip_and_email(redis, SIGN_UP_LIMIT, ip, data.email)
+
     # Upper/lower case does not matter: the email column is citext (FR-AUTH-02).
     if await get_user_by_email(session, data.email) is not None:
         raise EmailTakenError("An account with this email already exists.")
@@ -84,8 +88,11 @@ async def sign_up(session: AsyncSession, data: UserCreate) -> User:
     return user
 
 
-async def log_in(session: AsyncSession, data: LoginRequest) -> AuthTokens:
+async def log_in(session: AsyncSession, redis: Redis, data: LoginRequest, ip: str) -> AuthTokens:
     """Check the email and password, then give out an access and a refresh token (FR-AUTH-03)."""
+    # Before the password check, so a refused attempt learns nothing (NFR-SEC-04).
+    await limit_by_ip_and_email(redis, LOG_IN_LIMIT, ip, data.email)
+
     user = await get_user_by_email(session, data.email)
 
     # Always check a password, even when the email is unknown (then against a fake

@@ -22,12 +22,29 @@ The cookie is `HttpOnly` (page scripts cannot read it), `Secure` (HTTPS only; br
 
 | Endpoint | What it does | Answers |
 |---|---|---|
-| `POST /api/v1/auth/login` | Checks email and password. | 200 with the access token, and sets the cookie. 401 `invalid_credentials`, 403 `account_disabled`. |
+| `POST /api/v1/auth/login` | Checks email and password. | 200 with the access token, and sets the cookie. 401 `invalid_credentials`, 403 `account_disabled`. 429 `too_many_requests` (see "Rate limits"). |
 | `POST /api/v1/auth/refresh` | Swaps the cookie's refresh token for a new access token and a new refresh token (rotation: each refresh token works once). | 200 with the access token, and a new cookie. 401 `unauthorized` if the cookie is missing, unknown, expired or already used. 403 `account_disabled`. |
 | `POST /api/v1/auth/logout` | Revokes the cookie's refresh token and deletes the cookie. | Always 204, also with no cookie or an already revoked one, so it is safe to call twice. |
 
 - **Reuse alarm:** if a refresh token that was already used comes back, someone may have stolen it. All of that user's refresh tokens are revoked (every device must log in again), a warning is logged with the user ID (never the token), and the answer is 401.
 - Two refreshes with the same token at the same moment: the second waits for the first (the row is locked with `SELECT ... FOR UPDATE`), then sees the token already used and sets off the reuse alarm. The frontend must therefore send only one refresh at a time.
+### Rate limits (NFR-SEC-04, NFR-SEC-11)
+
+| Action | At most | Counted by |
+|---|---|---|
+| Log-in | 5 per minute | IP address, and separately email |
+| Sign-up | 5 per minute | IP address, and separately email |
+| Sending invitations | 20 per hour | The user who sends them |
+
+- **Two counters, because each stops what the other misses:** by email, many computers cannot guess the password of one account. By IP address, one computer cannot try one password on many accounts.
+- **How it counts:** each attempt adds 1 to a counter in Redis, which Redis deletes when its time is over. The time starts with the first attempt, and more attempts do not make the wait longer. Known limit of this simple way: 5 attempts at the end of one minute and 5 at the start of the next are allowed.
+- **Every attempt counts,** also a correct log-in. An invitation counts only when an email is about to be sent, so a 409 costs nothing, but a mail server that fails does.
+- **The answer** is 429 `too_many_requests`, with the seconds to wait in the `Retry-After` header and a readable message. The password is not checked.
+- **The IP address is counted first.** When it is refused, the email is not counted, so a blocked computer cannot use up the attempts of somebody else's email.
+- **The visitor's real address:** the API is behind a proxy (Vite, while developing), which adds the address in `X-Forwarded-For`. uvicorn believes this header only from a proxy it trusts (`FORWARDED_ALLOW_IPS`, by default this computer), so a visitor cannot invent an address. A proxy on another computer or in another container must be added there, or all visitors share one counter.
+- **If Redis is down,** the attempt is allowed and the error is logged (`rate limit not checked`). Otherwise a problem with Redis would lock everybody out.
+- **Known:** people behind one shared address share its attempts. Somebody who knows your email can block its log-in for as long as they keep trying; people who are already logged in are not affected.
+
 ### Email verification (FR-AUTH-08, FR-AUTH-09, FR-AUTH-11)
 
 | Endpoint | What it does | Answers |
@@ -109,7 +126,7 @@ Every endpoint needs a valid access token (401 otherwise). Sending, listing and 
 
 | Endpoint | What it does | Answers |
 |---|---|---|
-| `POST /api/v1/boards/{board_id}/invitations` | Body `{"email": "...", "role": "editor"}`. Role: `admin`, `editor` or `viewer`, never `owner`. Emails the person a single-use link, valid for 7 days. | 201 with the invitation. 403 `email_not_verified` if the sender has not verified their email. 403 `forbidden` without the permission. 404 `not_found` if the user cannot see the board, **and** if the board does not exist. 409 `conflict` if the person is already a member or already has a pending invitation (the message says which). 422 `validation_error`. 503 `email_unavailable` if the email cannot be sent: nothing is saved, so the user can try again at once. |
+| `POST /api/v1/boards/{board_id}/invitations` | Body `{"email": "...", "role": "editor"}`. Role: `admin`, `editor` or `viewer`, never `owner`. Emails the person a single-use link, valid for 7 days. | 201 with the invitation. 403 `email_not_verified` if the sender has not verified their email. 403 `forbidden` without the permission. 404 `not_found` if the user cannot see the board, **and** if the board does not exist. 409 `conflict` if the person is already a member or already has a pending invitation (the message says which). 422 `validation_error`. 429 `too_many_requests` after 20 invitations in an hour. 503 `email_unavailable` if the email cannot be sent: nothing is saved, so the user can try again at once. |
 | `GET /api/v1/boards/{board_id}/invitations` | The pending invitations, the newest first. Expired ones are included, with `is_expired: true`. | 200 with a list (empty if none). 403 `forbidden`, 404 `not_found` as above. |
 | `DELETE /api/v1/boards/{board_id}/invitations/{invitation_id}` | Revokes a pending invitation (also an expired one): its link stops working. | 204 with no body. 403 `forbidden`. 404 `not_found` as above, **and** if the invitation does not exist, belongs to another board, or was already accepted or revoked. |
 | `POST /api/v1/invitations/accept` | Body `{"token": "..."}`, the token from the link. The logged-in user joins the board with the offered role. | 200 with `board_id` and `role`. 400 `invalid_token` if the link is wrong, expired, revoked or already used (one answer for all). 403 `email_not_verified`. 403 `wrong_account` if the invitation was sent to another email address. 409 `conflict` if the user is already a member. 422 `validation_error`. |
@@ -124,7 +141,7 @@ Every endpoint needs a valid access token (401 otherwise). Sending, listing and 
 - **A refused accept changes nothing,** so the link still works: a new user can sign up, verify, and open it again.
 - **Accepting twice, or accepting while someone revokes, at the same moment:** both lock the invitation row, so the second waits and then finds that it is not pending any more.
 - An invitation keeps working if the person who sent it leaves the board or loses their role. An Admin can still revoke it.
-- Not built yet: a limit on how many invitations a user can send (rate limits come in M6).
+- A user can send 20 invitations in an hour, on all boards together (see "Rate limits").
 
 ## Lists (FR-LST-01 to FR-LST-04, FR-BRD-05)
 
@@ -338,7 +355,7 @@ Every error response has the same shape:
 | 409 | `already_verified` | The user asked to verify an account that is already verified. |
 | 409 | `email_taken` | Sign-up with an email that already has an account, in any upper/lower case. |
 | 422 | `validation_error` | The input is invalid. `details` lists each wrong field. Sent values are never echoed back. |
-| 429 | `too_many_requests` | The user repeated something too soon, e.g. asked for a second verification email within a minute. |
+| 429 | `too_many_requests` | The user did something again too soon or too often, e.g. asked for a second verification email within a minute, or tried to log in 6 times. After a rate limit, the `Retry-After` header has the seconds to wait. |
 | 500 | `internal_error` | A bug on the server. The message is general; the details are only in the logs. |
 | 503 | `email_unavailable` | The mail server could not be reached or refused the email. |
 

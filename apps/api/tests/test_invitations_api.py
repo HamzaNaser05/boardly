@@ -428,6 +428,37 @@ async def test_nothing_is_saved_if_the_email_cannot_be_sent(
     assert GUEST not in caplog.text
 
 
+# --- The limit of 20 in an hour (NFR-SEC-11) ---
+
+
+async def test_a_user_can_send_twenty_invitations_in_an_hour(
+    client: AsyncClient,
+    db_session: AsyncSession,
+    board: Board,
+    owner: User,
+    outbox: list[SentEmail],
+) -> None:
+    other_board = await board_owned_by(db_session, owner)
+    admin = await person_with(db_session, BOARD_ADMIN_GROUP_KEY, board)
+    for number in range(20):
+        sent = await invite(client, board, owner, f"guest{number}@example.com")
+        assert sent.status_code == 201
+        # Refused before an email would be sent, so it is not counted.
+        assert (await invite(client, board, owner, "guest0@example.com")).status_code == 409
+
+    # The limit belongs to the user, so another board does not help.
+    refused = await invite(client, other_board, owner)
+
+    assert refused.status_code == 429
+    assert refused.json()["error"]["message"] == (
+        "Too many attempts. Please try again in 60 minutes."
+    )
+    assert len(outbox) == 20
+    assert await count_invitations(db_session) == 20
+    # Another person can still invite.
+    assert (await invite(client, board, admin)).status_code == 201
+
+
 # --- Listing (FR-COL-07) ---
 
 

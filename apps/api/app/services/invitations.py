@@ -34,6 +34,7 @@ from app.services.activity import log_activity
 from app.services.boards import ROLE_BY_GROUP_KEY, get_board, get_role_group
 from app.services.events import publish_event
 from app.services.permissions import clear_user_permissions, get_user_permissions
+from app.services.rate_limits import INVITATION_LIMIT, limit_by_user
 
 logger = logging.getLogger(__name__)
 
@@ -87,6 +88,9 @@ async def send_invitation(
     )
     if await invitations_repo.get_pending_invitation(session, board_id=board_id, email=data.email):
         raise ConflictError(ALREADY_INVITED_MESSAGE)
+
+    # Last, so only invitations that would really send an email are counted (NFR-SEC-11).
+    await limit_by_user(redis, INVITATION_LIMIT, actor.id)
 
     group = await get_role_group(session, data.role)
 
