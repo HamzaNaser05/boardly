@@ -28,6 +28,9 @@ async def get_members_with_role_key(
         .where(UserGroupAssignment.board_id == board_id)
         # lower(): "ada" and "Ada" sort together. The id breaks a tie between equal names.
         .order_by(func.lower(User.display_name), User.id)
+        # The session already holds the logged-in user, from the log-in check. Without this, it
+        # would keep the name it read then, even if the name has changed since.
+        .execution_options(populate_existing=True)
     )
     return [(user, group_key) for user, group_key in rows]
 

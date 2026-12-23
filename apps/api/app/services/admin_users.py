@@ -20,6 +20,7 @@ from app.repositories.refresh_tokens import revoke_all_user_tokens
 from app.schemas.admin_user import AdminUserPage, AdminUserRead, UserGroupRead
 from app.schemas.user import UserRead, UserUpdate
 from app.services.activity import log_activity
+from app.services.board_view import forget_boards_of_user
 from app.services.members import leave_all_boards_without_commit, tell_left_boards
 from app.services.permissions import (
     check_actor_has,
@@ -59,6 +60,7 @@ async def update_user(
         # Which field, but not the old or new name: the log has no names of people.
         await _log_user(session, actor, ActivityEvent.USER_UPDATED, user, changed=["display_name"])
         await session.commit()
+        await forget_boards_of_user(session, redis, user.id)
     return (await _to_read(session, [user]))[0]
 
 

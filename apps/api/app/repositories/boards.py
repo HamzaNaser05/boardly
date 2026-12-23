@@ -74,6 +74,16 @@ async def get_board_member_ids(session: AsyncSession, board_id: uuid.UUID) -> li
     return list(user_ids)
 
 
+async def get_board_ids_of_member(session: AsyncSession, user_id: uuid.UUID) -> list[uuid.UUID]:
+    """Every board this user is on (their own boards included)."""
+    board_ids = await session.scalars(
+        select(UserGroupAssignment.board_id).where(
+            UserGroupAssignment.user_id == user_id, UserGroupAssignment.board_id.is_not(None)
+        )
+    )
+    return [board_id for board_id in board_ids if board_id is not None]
+
+
 async def delete_board(session: AsyncSession, board: Board) -> None:
     """Delete the board. The database deletes its group assignments too (ON DELETE CASCADE)."""
     await session.delete(board)

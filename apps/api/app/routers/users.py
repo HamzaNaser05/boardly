@@ -27,7 +27,7 @@ async def update_me(
     data: UserUpdate, user: CurrentUserDep, session: SessionDep, redis: RedisDep
 ) -> CurrentUserRead:
     """Change the display name."""
-    user = await users_service.update_display_name(session, user, data.display_name)
+    user = await users_service.update_display_name(session, redis, user, data.display_name)
     return await users_service.read_current_user(session, redis, user)
 
 
