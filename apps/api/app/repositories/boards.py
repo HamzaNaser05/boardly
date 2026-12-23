@@ -4,12 +4,15 @@ Like every repository, these functions never commit: the service decides when.
 """
 
 import uuid
+from collections.abc import Collection
 
-from sqlalchemy import select
+from sqlalchemy import func, or_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.board import Board
+from app.models.card import Card
 from app.models.permission_group import PermissionGroup
+from app.models.user import User
 from app.models.user_group_assignment import UserGroupAssignment
 
 
@@ -93,3 +96,60 @@ async def get_boards_with_role_key(
         .order_by(Board.updated_at.desc(), Board.id)
     )
     return [(board, group_key) for board, group_key in rows]
+
+
+async def get_all_boards_with_owner(
+    session: AsyncSession,
+    *,
+    search: str | None,
+    search_emails: bool,
+    before: Board | None,
+    limit: int,
+) -> list[tuple[Board, User]]:
+    """The newest boards of everyone, or the newest ones older than `before`.
+
+    `search` keeps only the boards with this text in their title or in the name of their Owner,
+    in any case. With `search_emails`, also in the email of their Owner.
+    """
+    query = select(Board, User).join(User, User.id == Board.owner_id)
+    if search:
+        columns = [Board.title, User.display_name]
+        if search_emails:
+            columns.append(User.email)
+        # autoescape: a % or _ in the search is a normal character, not a wildcard.
+        query = query.where(or_(*(column.icontains(search, autoescape=True) for column in columns)))
+    if before is not None:
+        # The same order as below, so nothing is skipped or repeated.
+        query = query.where(
+            tuple_(Board.created_at, Board.id) < tuple_(before.created_at, before.id)
+        )
+    rows = await session.execute(
+        query.order_by(Board.created_at.desc(), Board.id.desc()).limit(limit)
+    )
+    return [(board, owner) for board, owner in rows]
+
+
+async def count_members(
+    session: AsyncSession, board_ids: Collection[uuid.UUID]
+) -> dict[uuid.UUID, int]:
+    """How many members each of these boards has, the Owner included."""
+    rows = await session.execute(
+        # A user has one group per board (a database rule), so nobody is counted twice.
+        select(UserGroupAssignment.board_id, func.count())
+        .where(UserGroupAssignment.board_id.in_(board_ids))
+        .group_by(UserGroupAssignment.board_id)
+    )
+    # The column can be null (system groups), but not in these rows.
+    return {board_id: count for board_id, count in rows if board_id}
+
+
+async def count_cards(
+    session: AsyncSession, board_ids: Collection[uuid.UUID]
+) -> dict[uuid.UUID, int]:
+    """How many cards each of these boards has. A board without cards is not in the answer."""
+    rows = await session.execute(
+        select(Card.board_id, func.count())
+        .where(Card.board_id.in_(board_ids))
+        .group_by(Card.board_id)
+    )
+    return {board_id: count for board_id, count in rows}

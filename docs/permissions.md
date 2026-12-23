@@ -100,7 +100,7 @@ The keys are one Python enum, `PermissionKey` in `apps/api/app/core/permissions.
 How the groups use them:
 
 - **Super Admin:** every key.
-- **Auditor:** `board.view`, `user.view`, `group.view`, `activity.read`. A system group counts on every board, so `board.view` lets an Auditor open any board. It has no key that creates, changes or deletes anything.
+- **Auditor:** `board.view`, `user.view`, `group.view`, `activity.read`. A system group counts on every board, so `board.view` lets an Auditor open any board, and read the admin list of every board. It has no key that creates, changes or deletes anything.
 - **User:** `board.create` only. Changing your own name and settings needs a log-in, not a key.
 - **Owner, Admin, Editor, Viewer:** the board table above. Each one has everything the one below it has.
 
