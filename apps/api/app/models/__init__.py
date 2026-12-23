@@ -3,6 +3,7 @@
 Every model is imported here, so that importing `app.models` registers all tables.
 """
 
+from app.models.activity_log import ActivityLog
 from app.models.base import Base
 from app.models.board import Board
 from app.models.card import Card
@@ -17,6 +18,7 @@ from app.models.user import User
 from app.models.user_group_assignment import UserGroupAssignment
 
 __all__ = [
+    "ActivityLog",
     "Base",
     "Board",
     "Card",

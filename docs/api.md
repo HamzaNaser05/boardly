@@ -194,6 +194,7 @@ After every saved change on a board, the service publishes one event to Redis, o
 }
 ```
 
+- Every change is also saved in the `activity_log` table, in the same transaction (`app/services/activity.py`, ADR 0012). The admin activity page will read it.
 - The event keys are the `ActivityEvent` enum (`app/core/events.py`), and the payload of each one is in `docs/requirements.md`. `actor_id` is the user who made the change.
 - **After the commit, never before:** otherwise people could see a change that was then not saved. A refused change (403, 404, 409) publishes nothing.
 - **If Redis cannot take the event, the request still succeeds,** because the change is already saved. The error is logged (`event not published`), and the others see the change when they load the board again.

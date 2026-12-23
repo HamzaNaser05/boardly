@@ -196,6 +196,16 @@ Each live message carries the event key, board ID, the user who made the change,
 | `group.assigned` | A system group is given to a user | user ID, group ID |
 | `group.unassigned` | A system group is taken from a user | user ID, group ID |
 
+**What the activity log saves.** The payload is the same as in the tables above, except:
+
+| Event key | Payload in the log | Why |
+| --- | --- | --- |
+| `board.deleted` | title | Nothing else remembers it |
+| `list.deleted`, `card.deleted` | also the title | The same |
+| `card.updated` when somebody is assigned or unassigned | card ID, `assigned_user_id` or `unassigned_user_id` | Says what happened, without names |
+| `comment.created`, `comment.updated` | card ID, comment ID | The text of a deleted comment must really be gone |
+| `member.added` | user ID, role | No names |
+
 ### Comments
 
 | ID | Requirement | Priority |

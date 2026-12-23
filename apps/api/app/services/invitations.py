@@ -30,6 +30,7 @@ from app.repositories.users import get_user_by_email
 from app.schemas.board import BoardRole
 from app.schemas.invitation import InvitationAccepted, InvitationCreate, InvitationRead
 from app.schemas.member import MemberRead
+from app.services.activity import log_activity
 from app.services.boards import ROLE_BY_GROUP_KEY, get_board, get_role_group
 from app.services.events import publish_event
 from app.services.permissions import clear_user_permissions, get_user_permissions
@@ -228,11 +229,18 @@ async def accept_invitation(
     invitation.status = InvitationStatus.ACCEPTED
     invitation.accepted_by = user.id
     invitation.responded_at = now
+    role = ROLE_BY_GROUP_KEY[group_key]
+    await log_activity(
+        session,
+        ActivityEvent.MEMBER_ADDED,
+        board_id=invitation.board_id,
+        actor_id=user.id,
+        payload={"user_id": user.id, "role": role},
+    )
     await session.commit()
 
     # The user's groups changed, so forget what we saved about them (docs/permissions.md).
     await clear_user_permissions(redis, user.id)
-    role = ROLE_BY_GROUP_KEY[group_key]
     await publish_event(
         redis,
         ActivityEvent.MEMBER_ADDED,

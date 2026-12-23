@@ -3,7 +3,10 @@
 Named `resource.action`, like the permission keys. There are two kinds:
 - Board events are sent live to everyone viewing the board (FR-RT-04, FR-RT-05).
 - Admin events (`group.*`) belong to no board and are never sent live. They are only saved in
-  the activity log (M6).
+  the activity log.
+Board events are saved there too, except presence.
+
+A new event needs a migration too: PostgreSQL has its own copy of this list.
 """
 
 import enum

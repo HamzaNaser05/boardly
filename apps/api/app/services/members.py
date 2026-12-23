@@ -20,6 +20,7 @@ from app.repositories.card_assignees import remove_assignee_from_board
 from app.repositories.users import get_user_by_id
 from app.schemas.board import BoardRole
 from app.schemas.member import MemberRead, MemberUpdate
+from app.services.activity import log_activity
 from app.services.boards import ROLE_BY_GROUP_KEY, delete_board, get_board, get_role_group
 from app.services.events import publish_event
 from app.services.permissions import clear_user_permissions, get_user_permissions
@@ -69,6 +70,9 @@ async def change_role(
         group = await get_role_group(session, data.role)
         membership.group_id = group.id
         membership.granted_by = actor.id
+        if new_owner_id is not None:
+            await _log_role_changed(session, actor, board_id, new_owner_id, BoardRole.OWNER)
+        await _log_role_changed(session, actor, board_id, user_id, data.role)
         await session.commit()
 
         if new_owner_id is not None:
@@ -186,6 +190,19 @@ async def _check_may_manage(
             raise ForbiddenError("Only the board Owner can add, change or remove Admins.")
 
 
+async def _log_role_changed(
+    session: AsyncSession, actor: User, board_id: uuid.UUID, user_id: uuid.UUID, role: BoardRole
+) -> None:
+    """Before the commit: write the new role in the activity log."""
+    await log_activity(
+        session,
+        ActivityEvent.MEMBER_ROLE_CHANGED,
+        board_id=board_id,
+        actor_id=actor.id,
+        payload={"user_id": user_id, "role": role},
+    )
+
+
 async def _tell_role_changed(
     redis: Redis, actor: User, board_id: uuid.UUID, user_id: uuid.UUID, role: BoardRole
 ) -> None:
@@ -216,6 +233,12 @@ async def _end_membership(
     # After the lock on the membership: nobody can assign them to a card any more.
     await remove_assignee_from_board(session, board_id=board_id, user_id=user_id)
     await members_repo.delete_membership(session, membership)
+    if new_owner_id is not None:
+        await _log_role_changed(session, actor, board_id, new_owner_id, BoardRole.OWNER)
+    payload = {"user_id": user_id}
+    await log_activity(
+        session, ActivityEvent.MEMBER_REMOVED, board_id=board_id, actor_id=actor.id, payload=payload
+    )
     await session.commit()
 
     if new_owner_id is not None:
@@ -224,9 +247,5 @@ async def _end_membership(
     # checks them again when it gets this event (app/routers/live.py).
     await clear_user_permissions(redis, user_id)
     await publish_event(
-        redis,
-        ActivityEvent.MEMBER_REMOVED,
-        board_id=board_id,
-        actor_id=actor.id,
-        payload={"user_id": user_id},
+        redis, ActivityEvent.MEMBER_REMOVED, board_id=board_id, actor_id=actor.id, payload=payload
     )

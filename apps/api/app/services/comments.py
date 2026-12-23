@@ -12,6 +12,7 @@ from app.models.comment import Comment
 from app.models.user import User
 from app.repositories import comments as comments_repo
 from app.schemas.comment import CommentCreate, CommentPage, CommentRead, CommentUpdate
+from app.services.activity import log_activity
 from app.services.cards import get_card
 from app.services.events import publish_event
 from app.services.permissions import get_user_permissions
@@ -32,6 +33,13 @@ async def create_comment(
     card = await get_card(session, board_id, card_id)
     comment = await comments_repo.add_comment(
         session, card_id=card.id, author_id=actor.id, body=data.body
+    )
+    await log_activity(
+        session,
+        ActivityEvent.COMMENT_CREATED,
+        board_id=board_id,
+        actor_id=actor.id,
+        payload={"card_id": card_id, "comment_id": comment.id},
     )
     await session.commit()
     await publish_event(
@@ -94,6 +102,13 @@ async def update_comment(
     if updated is None:
         # Someone deleted it a moment ago.
         raise NotFoundError("Comment not found.")
+    await log_activity(
+        session,
+        ActivityEvent.COMMENT_UPDATED,
+        board_id=board_id,
+        actor_id=actor.id,
+        payload={"card_id": card_id, "comment_id": comment_id},
+    )
     await session.commit()
     await publish_event(
         redis,
@@ -124,11 +139,15 @@ async def delete_comment(
         raise ForbiddenError("You do not have permission to delete this comment.")
 
     await comments_repo.delete_comment(session, comment)
-    await session.commit()
-    await publish_event(
-        redis,
+    payload = {"card_id": card_id, "comment_id": comment_id}
+    await log_activity(
+        session,
         ActivityEvent.COMMENT_DELETED,
         board_id=board_id,
         actor_id=actor.id,
-        payload={"card_id": card_id, "comment_id": comment_id},
+        payload=payload,
+    )
+    await session.commit()
+    await publish_event(
+        redis, ActivityEvent.COMMENT_DELETED, board_id=board_id, actor_id=actor.id, payload=payload
     )

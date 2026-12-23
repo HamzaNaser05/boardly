@@ -15,6 +15,7 @@ from app.repositories import card_assignees as card_assignees_repo
 from app.repositories import cards as cards_repo
 from app.repositories.permissions import is_board_member
 from app.schemas.card import CardCreate, CardMove, CardRead, CardUpdate
+from app.services.activity import log_activity
 from app.services.boards import get_board
 from app.services.events import publish_event
 from app.services.lists import get_list
@@ -45,13 +46,13 @@ async def create_card(
         title=data.title,
         position=position_after(last_position),
     )
+    payload = {"card": CardRead.model_validate(card)}
+    await log_activity(
+        session, ActivityEvent.CARD_CREATED, board_id=board_id, actor_id=actor.id, payload=payload
+    )
     await session.commit()
     await publish_event(
-        redis,
-        ActivityEvent.CARD_CREATED,
-        board_id=board_id,
-        actor_id=actor.id,
-        payload={"card": CardRead.model_validate(card)},
+        redis, ActivityEvent.CARD_CREATED, board_id=board_id, actor_id=actor.id, payload=payload
     )
     return card
 
@@ -102,13 +103,13 @@ async def update_card(
         values["due_date"] = data.due_date
 
     card = await save_card(session, board_id, card_id, data.version, values)
+    payload = {"card_id": card_id, "version": card.version, "changes": values}
+    await log_activity(
+        session, ActivityEvent.CARD_UPDATED, board_id=board_id, actor_id=actor.id, payload=payload
+    )
     await session.commit()
     await publish_event(
-        redis,
-        ActivityEvent.CARD_UPDATED,
-        board_id=board_id,
-        actor_id=actor.id,
-        payload={"card_id": card_id, "version": card.version, "changes": values},
+        redis, ActivityEvent.CARD_UPDATED, board_id=board_id, actor_id=actor.id, payload=payload
     )
     return card
 
@@ -140,19 +141,19 @@ async def move_card(
 
     values = {"list_id": list_.id, "position": placement.position}
     card = await save_card(session, board_id, card_id, data.version, values)
+    payload = {
+        "card_id": card_id,
+        "from_list_id": from_list_id,
+        "to_list_id": list_.id,
+        "after_card_id": data.after_card_id,
+        "version": card.version,
+    }
+    await log_activity(
+        session, ActivityEvent.CARD_MOVED, board_id=board_id, actor_id=actor.id, payload=payload
+    )
     await session.commit()
     await publish_event(
-        redis,
-        ActivityEvent.CARD_MOVED,
-        board_id=board_id,
-        actor_id=actor.id,
-        payload={
-            "card_id": card_id,
-            "from_list_id": from_list_id,
-            "to_list_id": list_.id,
-            "after_card_id": data.after_card_id,
-            "version": card.version,
-        },
+        redis, ActivityEvent.CARD_MOVED, board_id=board_id, actor_id=actor.id, payload=payload
     )
     return card
 
@@ -190,6 +191,13 @@ async def delete_card(
     """
     card = await get_card(session, board_id, card_id)
     await cards_repo.delete_card(session, card)
+    await log_activity(
+        session,
+        ActivityEvent.CARD_DELETED,
+        board_id=board_id,
+        actor_id=actor.id,
+        payload={"card_id": card_id, "title": card.title},
+    )
     await session.commit()
     await publish_event(
         redis,
@@ -219,6 +227,13 @@ async def assign_user(
         raise NotFoundError("This user is not a member of the board.")
 
     await card_assignees_repo.add_assignee(session, card_id=card.id, user_id=user_id)
+    await log_activity(
+        session,
+        ActivityEvent.CARD_UPDATED,
+        board_id=board_id,
+        actor_id=actor.id,
+        payload={"card_id": card_id, "assigned_user_id": user_id},
+    )
     await session.commit()
     return await publish_assignees(session, redis, actor, board_id, card_id)
 
@@ -237,6 +252,13 @@ async def unassign_user(
     """
     card = await get_card(session, board_id, card_id)
     await card_assignees_repo.remove_assignee(session, card_id=card.id, user_id=user_id)
+    await log_activity(
+        session,
+        ActivityEvent.CARD_UPDATED,
+        board_id=board_id,
+        actor_id=actor.id,
+        payload={"card_id": card_id, "unassigned_user_id": user_id},
+    )
     await session.commit()
     await publish_assignees(session, redis, actor, board_id, card_id)
 

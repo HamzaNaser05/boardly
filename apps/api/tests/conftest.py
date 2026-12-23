@@ -56,6 +56,7 @@ from app.core.database import (  # noqa: E402  (after the env is set)
 )
 from app.core.redis import get_redis  # noqa: E402
 from app.main import app  # noqa: E402
+from app.models.activity_log import ActivityLog  # noqa: E402
 from app.models.board import Board  # noqa: E402
 from app.models.user import User  # noqa: E402
 from app.repositories.users import create_user  # noqa: E402
@@ -174,6 +175,8 @@ async def saved_board(test_database: None) -> AsyncIterator[SavedBoard]:
     finally:
         async with factory() as session:
             await session.execute(delete(Board).where(Board.id == board.id))
+            # The log stays when its board is deleted, so it needs its own delete.
+            await session.execute(delete(ActivityLog).where(ActivityLog.board_id == board.id))
             await session.execute(delete(User).where(User.id == user.id))
             await session.commit()
 
