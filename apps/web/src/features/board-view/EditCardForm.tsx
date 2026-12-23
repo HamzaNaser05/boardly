@@ -56,7 +56,7 @@ export function EditCardForm({
       }}
       className="space-y-5"
     >
-      <DialogTitle className="text-lg font-semibold">Edit card</DialogTitle>
+      <DialogTitle>Edit card</DialogTitle>
       {hasConflict && (
         <Alert variant="destructive">
           <AlertTitle>Someone else changed this card</AlertTitle>

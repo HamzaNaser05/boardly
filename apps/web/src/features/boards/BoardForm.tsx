@@ -43,7 +43,8 @@ export function BoardForm({
       onSubmit={(event) => {
         void handleSubmit(onSave)(event)
       }}
-      className="space-y-4"
+      // Fills the window, so the buttons are at the bottom.
+      className="flex grow flex-col gap-5"
     >
       {error && (
         <Alert variant="destructive">
@@ -60,8 +61,8 @@ export function BoardForm({
       <TextareaField
         id="board-description"
         label="Description (optional)"
-        // Grows with the text, but never taller than this: then it scrolls.
-        className="max-h-48"
+        // Grows with the text up to max-h, and then it scrolls.
+        className="max-h-48 min-h-32"
         error={errors.description?.message}
         {...register('description')}
       />

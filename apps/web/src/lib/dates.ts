@@ -20,6 +20,22 @@ export function dayIn(timeZone: string, moment = new Date()): string {
   }).format(moment)
 }
 
+// A moment from the API ("2026-12-23T11:05:00Z") as the day and time in the user's time zone and
+// date format: "23/12/2026 14:05".
+export function formatMoment(
+  iso: string,
+  settings: Pick<Settings, 'date_format' | 'time_zone'>,
+): string {
+  const moment = new Date(iso)
+  const time = new Intl.DateTimeFormat('en-GB', {
+    timeZone: settings.time_zone,
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(moment)
+  const day = dayIn(settings.time_zone, moment)
+  return `${formatDay(day, settings.date_format)} ${time}`
+}
+
 // Overdue starts the day after the due date, in the user's time zone (FR-CRD-05).
 // Dates written as year-month-day sort correctly as plain text, so "<" is enough.
 export function isOverdue(dueDate: string, timeZone: string, now?: Date) {

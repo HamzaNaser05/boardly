@@ -104,12 +104,12 @@ export function MemberRow({
     : member.role
 
   return (
-    <li className="flex items-center gap-3">
+    <li className="flex items-center gap-3 py-3">
       {/* The name is written next to it, so screen readers skip the circle. */}
       <span aria-hidden>
         <UserAvatar name={name} />
       </span>
-      <span className="min-w-0 grow wrap-anywhere">
+      <span className="min-w-0 grow text-base wrap-anywhere">
         {name}
         {isCurrentUser && <span className="text-muted-foreground"> (you)</span>}
       </span>
@@ -121,8 +121,7 @@ export function MemberRow({
           disabled={roleMutation.isPending}
         >
           <SelectTrigger
-            size="sm"
-            className="w-24 shrink-0"
+            className="w-28 shrink-0"
             aria-label={`Role of ${name}`}
           >
             <SelectValue>{ROLE_LABELS[shownRole]}</SelectValue>
@@ -142,7 +141,7 @@ export function MemberRow({
       {actions.canRemove && (
         <Button
           variant="ghost"
-          size="icon-sm"
+          size="icon"
           className="shrink-0"
           aria-label={`Remove ${name}`}
           title="Remove from board"
@@ -154,6 +153,7 @@ export function MemberRow({
 
       <Dialog open={question !== null} onOpenChange={closeQuestion}>
         <DialogContent
+          size="small"
           // Otherwise the Enter key that chose a role in the dropdown would also press "Cancel".
           onOpenAutoFocus={focusDialogItself}
         >

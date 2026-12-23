@@ -32,7 +32,7 @@ export function LeaveBoard({ board }: { board: Board }) {
           Leave board
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent size="small">
         <ConfirmContent
           title="Leave this board?"
           action="Leave board"

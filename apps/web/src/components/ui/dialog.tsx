@@ -47,12 +47,23 @@ function DialogOverlay({
   )
 }
 
+// The two sizes of a window. "large" is the standard, so every window has the same size without
+// extra classes. "small" is for a short question, like "Log out?".
+// The large one is never taller than the screen: then the inside scrolls.
+const DIALOG_SIZES = {
+  large:
+    'flex max-h-[85vh] min-h-[min(32rem,85vh)] flex-col overflow-y-auto sm:max-w-4xl',
+  small: 'grid sm:max-w-md',
+}
+
 function DialogContent({
   className,
+  size = 'large',
   children,
   showCloseButton = true,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
+  size?: keyof typeof DIALOG_SIZES
   showCloseButton?: boolean
 }) {
   return (
@@ -61,7 +72,8 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          'fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-6 rounded-xl bg-popover p-6 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-md data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
+          'fixed top-1/2 left-1/2 z-50 w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-6 rounded-xl bg-popover p-6 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95',
+          DIALOG_SIZES[size],
           className,
         )}
         {...props}
@@ -106,7 +118,8 @@ function DialogFooter({
     <div
       data-slot="dialog-footer"
       className={cn(
-        'flex flex-col-reverse gap-2 sm:flex-row sm:justify-end',
+        // mt-auto: at the bottom, also when the window is taller than what is in it.
+        'mt-auto flex flex-col-reverse gap-2 sm:flex-row sm:justify-end',
         className,
       )}
       {...props}
@@ -128,7 +141,7 @@ function DialogTitle({
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn('font-heading leading-none font-medium', className)}
+      className={cn('font-heading text-2xl leading-none font-bold', className)}
       {...props}
     />
   )

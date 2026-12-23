@@ -10,6 +10,9 @@ export const boardKeys = {
   lists: (boardId: string) => ['board', boardId, 'lists'] as const,
   cards: (boardId: string) => ['board', boardId, 'cards'] as const,
   members: (boardId: string) => ['board', boardId, 'members'] as const,
+  // Loaded by the card window only, when it opens.
+  comments: (boardId: string, cardId: string) =>
+    ['board', boardId, 'comments', cardId] as const,
   // Loaded by the Share window only, when it opens.
   invitations: (boardId: string) => ['board', boardId, 'invitations'] as const,
 }

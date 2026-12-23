@@ -42,8 +42,6 @@ export function ShareDialog({
       </DialogTrigger>
       {/* The keyboard focus goes to the first field, so the user can type an email at once. */}
       <DialogContent
-        // Never taller than the screen: then the part under the title scrolls.
-        className="flex max-h-[85vh] flex-col sm:max-w-xl"
         // Closing a toast is also a click outside, and must not close the window.
         onInteractOutside={(event) => {
           if (isInToast(event.target)) event.preventDefault()
@@ -57,7 +55,7 @@ export function ShareDialog({
         </DialogHeader>
         {/* The negative margin and the padding leave room for the focus rings, which the
             scrolling area would cut off. */}
-        <div className="-mx-2 min-h-0 space-y-6 overflow-y-auto p-2">
+        <div className="-mx-2 min-h-0 grow space-y-8 overflow-y-auto p-2">
           <InviteForm
             boardId={board.id}
             roles={roles}

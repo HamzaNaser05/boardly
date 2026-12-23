@@ -126,6 +126,22 @@ function receive(event: BoardEvent['event']) {
 }
 
 describe('a live board', () => {
+  it('does not load the board again for a comment', async () => {
+    await openLiveBoard('/cards/c1')
+
+    act(() =>
+      FakeWebSocket.last().message({
+        event: 'comment.created',
+        board_id: BOARD_ID,
+        payload: { card_id: 'c1' },
+      }),
+    )
+    // Something that does load, so we know the first event was handled too.
+    receive('board.updated')
+
+    await waitFor(() => expect(calls).toEqual(['board']))
+  })
+
   it('loads everything again once it is connected, so nothing is missed', async () => {
     renderBoard()
     await waitFor(() => expect(FakeWebSocket.all).toHaveLength(1))

@@ -80,7 +80,7 @@ export function ListMenu({
         </DialogContent>
       </Dialog>
       <Dialog open={openDialog === 'delete'} onOpenChange={closeDialog}>
-        <DialogContent onCloseAutoFocus={returnFocus}>
+        <DialogContent size="small" onCloseAutoFocus={returnFocus}>
           <DeleteListContent
             list={list}
             cardCount={cardCount}

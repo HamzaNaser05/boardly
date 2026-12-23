@@ -43,8 +43,6 @@ export function MembersDialog({
         <MemberAvatars members={members} />
       </DialogTrigger>
       <DialogContent
-        // Never taller than the screen: then the part under the title scrolls.
-        className="flex max-h-[85vh] flex-col sm:max-w-lg"
         onOpenAutoFocus={focusDialogItself}
         // Closing a toast is also a click outside, and must not close the window.
         onInteractOutside={(event) => {
@@ -80,13 +78,14 @@ function MembersContent({
       {/* The negative margin and the padding leave room for the focus rings, which the
           scrolling area would cut off. */}
       {user && (
-        <div className="-mx-2 min-h-0 space-y-6 overflow-y-auto p-2">
+        <div className="-mx-2 min-h-0 grow space-y-6 overflow-y-auto p-2">
           {error && (
             <Alert variant="destructive">
               <AlertDescription>{authErrorMessage(error)}</AlertDescription>
             </Alert>
           )}
-          <ul aria-label="Members" className="space-y-3">
+          {/* The lines lead the eye from a name to its role, across the wide window. */}
+          <ul aria-label="Members" className="divide-y">
             {members.map((member) => (
               <MemberRow
                 key={member.id}

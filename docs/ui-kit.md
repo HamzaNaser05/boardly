@@ -54,7 +54,7 @@ All are in `src/components/ui/`. Import them with the `@/` shortcut, e.g. `impor
 | `Badge` | `default` (soft blue), `solid`, `warning`, `secondary`, `destructive`, `outline` | Roles (Owner, Admin, Editor, Viewer), due dates, "Not verified" |
 | `Avatar` | `AvatarFallback` with the initials. For a user, use `UserAvatar` (`src/components/`): it adds the initials and the full name as the label | Members, presence (see the rule below) |
 | `Alert` | `AlertTitle`, `AlertDescription` | Banners, error messages |
-| `Dialog` | `DialogTrigger`, `DialogContent`, `DialogHeader`, `DialogTitle`, `DialogDescription`, `DialogFooter` | Card modal, members window, confirmations |
+| `Dialog` | `DialogTrigger`, `DialogContent`, `DialogHeader`, `DialogTitle`, `DialogDescription`, `DialogFooter` | Every window. `DialogContent` has two sizes: `large` (the standard, nothing to add) for windows to read or fill in, and `size="small"` for a short question like "Log out?" |
 | `DropdownMenu` | `DropdownMenuTrigger`, `DropdownMenuContent`, `DropdownMenuItem` (`default`, `destructive`), `DropdownMenuCheckboxItem` (on or off, with a check mark) | The "..." menus of the board, a list and a card; choosing who is assigned to a card |
 | `Toaster` (sonner) | `Toaster` is mounted once, in `App.tsx` (as `AppToaster`). Pages call `notifySuccess` and `notifyError` from `src/lib/notify.ts`. | "Saved" and server errors after an action |
 | `Skeleton` | A grey pulsing block. Wrap the blocks in `LoadingPlaceholder` (`src/components/`), which adds `role="status"` and the words "Loading..." for screen readers | Placeholders while data loads (Settings cards, the dashboard, the board) |
@@ -74,7 +74,7 @@ Parts we may need later: tooltip.
 ## Loading states
 
 - While data loads, show a **skeleton** with the **same shape and size** as the finished content, so nothing on the page jumps when the data arrives (NFR-UX-03). Example: `ProfileSkeleton` and `PreferencesSkeleton` in `src/features/settings/`, built from `Skeleton` blocks inside `LoadingPlaceholder`.
-- Take the heights from the real components (input 40 px, dropdown 36 px, button 40 px, label 14 px) and check in the browser that the loading and loaded heights match.
+- Take the heights from the real components (input 40 px, dropdown 40 px, button 40 px, label 14 px) and check in the browser that the loading and loaded heights match.
 - Where the finished size depends on the data (the Account card is taller for a user who is not verified), the skeleton matches the common case.
 - A page-wide wait (the app is checking the session) uses `LoadingScreen` instead.
 
