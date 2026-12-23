@@ -12,14 +12,14 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.errors import ConflictError, ForbiddenError, NotFoundError
 from app.core.events import ActivityEvent
-from app.core.permissions import PermissionKey
+from app.core.permissions import PermissionKey, in_order
 from app.models.permission_group import PermissionGroup
 from app.models.user import User
 from app.repositories import groups as groups_repo
 from app.repositories import permissions as permissions_repo
 from app.schemas.group import GroupCreate, GroupRead, GroupUpdate
 from app.services.activity import log_activity
-from app.services.permissions import clear_group_permissions, get_user_permissions
+from app.services.permissions import check_actor_has, clear_group_permissions
 
 # The database rule that stops deleting a group somebody still has.
 GROUP_IN_USE_CONSTRAINT = "fk_user_group_assignments_group_id_permission_groups"
@@ -36,7 +36,7 @@ async def create_group(
     session: AsyncSession, redis: Redis, actor: User, data: GroupCreate
 ) -> GroupRead:
     """Create a custom system group (FR-ADM-03)."""
-    await _check_actor_has(session, redis, actor, data.permissions)
+    await check_actor_has(session, redis, actor, data.permissions)
     await _check_name_is_free(session, data.name)
 
     group = await groups_repo.add_custom_group(session, name=data.name, created_by=actor.id)
@@ -51,7 +51,7 @@ async def create_group(
         payload={
             "group_id": group.id,
             "name": group.name,
-            "permissions": _in_order(data.permissions),
+            "permissions": in_order(data.permissions),
         },
     )
     await session.commit()
@@ -69,7 +69,7 @@ async def update_group(
     removed = current - wanted
 
     # Only what is added: renaming, or taking a permission away, gives nobody more power.
-    await _check_actor_has(session, redis, actor, added)
+    await check_actor_has(session, redis, actor, added)
 
     changes: dict[str, object] = {}
     if data.name is not None and data.name != group.name:
@@ -79,7 +79,7 @@ async def update_group(
         await permissions_repo.add_group_permissions(
             session, group_id, await _permission_ids(session, added)
         )
-        changes["added_permissions"] = _in_order(added)
+        changes["added_permissions"] = in_order(added)
     if removed:
         await permissions_repo.remove_group_permissions(
             session, group_id, await _permission_ids(session, removed)
@@ -138,22 +138,6 @@ async def _get_custom_group(session: AsyncSession, group_id: uuid.UUID) -> Permi
     return group
 
 
-async def _check_actor_has(
-    session: AsyncSession, redis: Redis, actor: User, permissions: Collection[PermissionKey]
-) -> None:
-    """You can only give what you have yourself.
-
-    Otherwise someone with only `group.update` could add any permission to their own group, and
-    so make themselves a Super Admin. Only system groups count here, like the group itself.
-    """
-    missing = set(permissions) - await get_user_permissions(session, redis, actor.id)
-    if missing:
-        raise ForbiddenError(
-            "You can only give permissions that you have yourself.",
-            details={"missing_permissions": _in_order(missing)},
-        )
-
-
 async def _check_name_is_free(
     session: AsyncSession, name: str, *, except_id: uuid.UUID | None = None
 ) -> None:
@@ -167,17 +151,11 @@ async def _permission_ids(session: AsyncSession, keys: Collection[str]) -> set[u
     return {rows[key].id for key in keys}
 
 
-def _in_order(keys: Collection[str]) -> list[PermissionKey]:
-    """The keys in the order of the PermissionKey enum. A key the code does not know any more
-    (the seed never deletes one) is left out."""
-    return [key for key in PermissionKey if key.value in keys]
-
-
 def _to_read(group: PermissionGroup, keys: Collection[str]) -> GroupRead:
     return GroupRead(
         id=group.id,
         name=group.name,
         scope=group.scope,
         is_builtin=group.is_builtin,
-        permissions=_in_order(keys),
+        permissions=in_order(keys),
     )

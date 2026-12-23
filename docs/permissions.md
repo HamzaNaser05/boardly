@@ -34,6 +34,9 @@ Extra rules that depend on the target user stay in the service layer:
 - An invitation can offer Admin, Editor or Viewer, never Owner.
 - Only the Owner or a Super Admin (`member.manage_admins`) can send an invitation that offers Admin, or revoke one.
 - You can only put a permission in a custom group if you have it yourself, system-wide. Otherwise someone with only `group.update` could add any permission to their own group and make themselves as strong as a Super Admin. Renaming a group and taking a permission away do not need it: they give nobody more power.
+- You can only give a system group to a user, or take it away, if you have all its permissions yourself. Otherwise someone with only `group.assign` could make themselves a Super Admin, or take the group from another Super Admin.
+- At least one Super Admin with an active account must always stay (FR-ADM-06). A deactivated one does not count, because they cannot log in.
+- Nobody can take away the User group: the seed would give it back at the next start.
 - Built-in groups cannot be changed or deleted, not even by a Super Admin: the seed would set them back at the next start.
 - An assignment's group scope must match its `board_id` (board group → board set, system group → no board).
 
@@ -141,7 +144,7 @@ uv run python -m scripts.create_super_admin you@example.com
 - The password is never a command-line option, because the command line is kept in the shell history.
 - It runs the seed first, so it also works on a fresh database.
 
-The code is in `apps/api/app/services/super_admin.py` and `apps/api/scripts/create_super_admin.py`. The rule "at least one Super Admin must always exist" (FR-ADM-06) belongs to the admin pages that remove groups (M6).
+The code is in `apps/api/app/services/super_admin.py` and `apps/api/scripts/create_super_admin.py`. The rule "at least one Super Admin must always exist" (FR-ADM-06) is in `apps/api/app/services/admin_users.py`.
 
 ## Worked example
 

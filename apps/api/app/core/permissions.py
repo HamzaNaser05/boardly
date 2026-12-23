@@ -7,6 +7,7 @@ Keys are named `resource.action`. A group is a set of keys: see app/core/builtin
 """
 
 import enum
+from collections.abc import Collection
 
 
 class PermissionKey(enum.StrEnum):
@@ -82,3 +83,9 @@ PERMISSION_DESCRIPTIONS: dict[PermissionKey, str] = {
     PermissionKey.GROUP_ASSIGN: "Give system groups to users and take them away",
     PermissionKey.ACTIVITY_READ: "Read the admin activity log",
 }
+
+
+def in_order(keys: Collection[str]) -> list[PermissionKey]:
+    """The keys in the order of the enum. A key the code does not know any more (the seed never
+    deletes one from the database) is left out."""
+    return [key for key in PermissionKey if key.value in keys]
