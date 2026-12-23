@@ -1,6 +1,6 @@
 # Roadmap
 
-Current milestone: **M7 — Release (local)**. M0 to M6 are done (tags `v0.1.0` to `v0.7.0`).
+All milestones up to the first release, **`v1.0.0`**, are done (tags `v0.1.0` to `v1.0.0`). What comes next is under "After v1.0.0".
 
 Everything runs locally with Docker Compose. AWS deployment is not planned yet; it comes later, when Hamza asks (ADR 0011).
 
@@ -13,8 +13,9 @@ Everything runs locally with Docker Compose. AWS deployment is not planned yet; 
 | M4 Drag-and-drop + live sync | Fractional positions, move endpoint, optimistic UI, WebSockets, Redis pub/sub, activity events enum. Tag `v0.5.0`. | Done |
 | M5 Collaboration | Invitations by email (Mailpit by default, Gmail when configured), accept flow for verified users, member management, ownership transfer (FR-BRD-06), all member events live. Tag `v0.6.0`. | Done |
 | M6 Comments, admin, caching | Comments, admin pages for groups, users and boards (FR-ADM-10, added on 23 Dec 2026), activity log + admin activity page, Redis caching and rate limits. Tag `v0.7.0`. | Done |
-| M7 Release (local) | E2E tests, 2 API containers in Docker Compose, docs pass, demo rehearsal. Tag `v1.0.0`. | Planned |
-| Later: invite by name | Suggest people who already share a board with the user, without showing their email (FR-COL-11). There is no search over all accounts, on purpose: any user could look up who has an account. The pending invitations must show the name instead of the email, which needs a small data model change. After M7, if time allows. | Planned |
+| M7 Release (local) | The whole app in Docker Compose with 2 API containers, docs pass, demo. Tag `v1.0.0`. | Done |
+| After v1.0.0: tests and speed | 5 end-to-end tests with Playwright (NFR-MNT-06), a load test (NFR-PERF-02, NFR-PERF-03, NFR-RT-01) and Lighthouse (NFR-PERF-05, NFR-UX-01). Moved out of M7 on 23 Dec 2026. | Planned |
+| Later: invite by name | Suggest people who already share a board with the user, without showing their email (FR-COL-11). There is no search over all accounts, on purpose: any user could look up who has an account. The pending invitations must show the name instead of the email, which needs a small data model change. After v1.0.0, if time allows. | Planned |
 | Later: AWS | Deployment to AWS (ECS, RDS, auto-scaling, budgets; email through Gmail, or SES with a domain). Planned only when Hamza asks. | Planned |
 
 ## M0 checklist (done)
@@ -152,3 +153,22 @@ Left for later on purpose, and what M7 must remember:
 - Not measured yet: the load test (NFR-PERF-02, NFR-PERF-03) and Lighthouse (NFR-PERF-05). k6 and Locust are not in the stack, so ask first.
 - The activity log is never cleaned up, so it only grows.
 - The activity page updates every 30 seconds, not live: the live events are for one board.
+
+## M7 checklist (done)
+
+The numbers are the squash-merged PRs on `main`.
+
+1. ✅ The whole app starts with one command: nginx in front of 2 API containers, and a CI check that builds and starts it (#99), NFR-OPS-01, NFR-OPS-03, ADR 0017.
+2. ✅ Live events between 2 API containers, checked by hand with 2 browsers (#99), NFR-RT-02.
+3. ✅ Test coverage of the backend measured: 99% of the lines (the goal is 80%), NFR-MNT-05.
+4. ✅ Docs compared with the real app, and a demo tour (`docs/demo.md`).
+5. ✅ Tag `v1.0.0` on the commit that merges this checklist.
+
+## After v1.0.0
+
+On 23 Dec 2026 the plan of M7 changed: the features and the release came first, and these moved out of it. `docs/requirements.md` lists everything that is not built or not checked.
+
+1. **End-to-end tests with Playwright** (NFR-MNT-06), five journeys: a new account, the first board, a live card move between two browsers, an invitation, and a Viewer who becomes an Editor. They should run against their own copy of the app, and empty the rate limit counters in its Redis, because all of them share one IP address.
+2. **A load test** with 50 users (NFR-PERF-02, NFR-PERF-03), which also measures the live events (NFR-RT-01). Needs a new tool: Locust or k6.
+3. **Lighthouse** for speed (NFR-PERF-05) and accessibility (NFR-UX-01).
+4. Then the "Later" rows of the table above.

@@ -36,7 +36,7 @@ Boardly is a Trello-style Kanban app (boards → lists → cards) where every ch
 | Release (local) | nginx in Docker: serves the built web app and shares the API calls between 2 API containers (ADR 0017) |
 | Cloud | **Later, only when Hamza asks** (ADR 0011). Planned: AWS ECS Fargate, ECR, RDS, a hosted Redis, S3 + CloudFront, CloudWatch, email through Gmail (or SES with a domain); deploy with GitHub Actions using OIDC. Do not add AWS code or config until then. |
 
-## Repository layout (planned)
+## Repository layout
 
 ```
 apps/api/        FastAPI backend
@@ -48,14 +48,14 @@ docker-compose.yml
 
 Backend layers inside `apps/api`: `routers/` (HTTP only) → `services/` (business rules, publish live events) → `repositories/` (all DB queries) → `models/` (SQLAlchemy) and `schemas/` (Pydantic). Routers never touch the database directly.
 
-Frontend: one folder per feature under `src/features/` (auth, boards, board-view, cards, members, settings, admin, realtime), shared code in `src/components`, `src/lib`, `src/hooks`.
+Frontend: one folder per feature under `src/features/` (auth, boards, board-view, comments, members, settings, admin, realtime), shared code in `src/components`, `src/lib`, `src/hooks`.
 
 ## Key design decisions (do not change without asking)
 
 - **Permissions are RBAC with permission groups**, not a role column on board membership. Tables: `permissions`, `permission_groups` (scope `system` or `board`), `permission_group_permissions`, `user_group_assignments` (`board_id` null = system-wide). Every endpoint checks a permission key through a dependency, never a role name. See `docs/permissions.md`.
 - **Built-in groups (all seeded):** system — Super Admin, Auditor (read-only), User; board — Owner, Admin, Editor, Viewer. Only the Owner or a Super Admin can delete a board or add/remove Admins. Only a Super Admin can remove the Owner. Admins cannot remove other Admins. Viewers are read-only. A Super Admin can do anything on any board.
 - **Ownership:** stored in `boards.owner_id` and as an Owner assignment; only `transfer_ownership` changes it, both in one transaction. When the Owner is removed or deleted, it passes to the longest-standing Admin → Editor → Viewer; if nobody is left, the board is deleted.
-- **Permission keys and activity events are Python enums**, defined once and generated into frontend types. Permissions are also seeded into the `permissions` table. Activity events = board events (sent live) + admin events (`group.*`, logged only), stored as the PostgreSQL enum `activity_event` in `activity_log` (`board_id` null for admin events).
+- **Permission keys and activity events are Python enums**, defined once and generated into frontend types. Permissions are also seeded into the `permissions` table. Activity events = board events (sent live) + admin events (`group.*` and `user.*`, logged only), stored as the PostgreSQL enum `activity_event` in `activity_log` (`board_id` null for admin events).
 - **Email verification:** `users.is_verified` flag. Unverified users cannot send or accept invitations. Verification tokens live in Redis for 24 hours; only the SHA-256 hash is stored, as the key.
 - **Invitations:** offer Admin, Editor or Viewer only; one pending invitation per board + email (partial unique index); "expired" is not stored — a pending invitation past `expires_at` counts as expired.
 - **User settings:** one JSONB column `users.settings`, validated by a Pydantic schema, with defaults.

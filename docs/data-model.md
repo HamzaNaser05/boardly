@@ -2,9 +2,30 @@
 
 PostgreSQL, 13 tables. Every `id` is a UUID. All times are `timestamptz` in UTC. The one exception is `cards.due_date`, which is a `date` (a day with no time).
 
-![Boardly ERD](images/boardly-erd-v3.png)
+```mermaid
+erDiagram
+  USERS ||--o{ REFRESH_TOKENS : has
+  USERS ||--o{ USER_GROUP_ASSIGNMENTS : holds
+  PERMISSION_GROUPS ||--o{ USER_GROUP_ASSIGNMENTS : "assigned as"
+  BOARDS |o--o{ USER_GROUP_ASSIGNMENTS : "scopes (null = system)"
+  PERMISSION_GROUPS ||--o{ PERMISSION_GROUP_PERMISSIONS : contains
+  PERMISSIONS ||--o{ PERMISSION_GROUP_PERMISSIONS : "included in"
+  USERS ||--o{ BOARDS : owns
+  BOARDS ||--o{ INVITATIONS : has
+  USERS ||--o{ INVITATIONS : sends
+  PERMISSION_GROUPS ||--o{ INVITATIONS : "role offered"
+  BOARDS ||--o{ LISTS : has
+  LISTS ||--o{ CARDS : has
+  BOARDS ||--o{ CARDS : has
+  CARDS ||--o{ CARD_ASSIGNEES : has
+  USERS ||--o{ CARD_ASSIGNEES : "assigned to"
+  CARDS ||--o{ COMMENTS : has
+  USERS |o--o{ COMMENTS : "writes (null = deleted user)"
+  BOARDS |o..o{ ACTIVITY_LOG : "records (no foreign key; null = admin event)"
+  USERS |o--o{ ACTIVITY_LOG : "does (null = deleted user)"
+```
 
-> The ERD image (v3) is older than the changes of 16 Dec 2026. The tables below are correct. The image still shows `due_date` as a timestamp, `expired` as an invitation status, `activity_log.board_id` as required and the enum name `board_event`. Regenerate it as v4.
+The first drawing, with every field, is [boardly-erd-v3](images/boardly-erd-v3.png). It is from before 16 Dec 2026, so where it differs, the tables below are right: `due_date` is a date, `expired` is not a status, `activity_log.board_id` can be empty, and the enum is called `activity_event`.
 
 ## Conventions in the code
 
@@ -166,28 +187,3 @@ Constraints: unique `(board_id, email)` where `status = 'pending'` (a partial un
 - **`created_at`** uses `clock_timestamp()` and not `now()`: `now()` is the start of the transaction, so two rows saved together would have the same time.
 - **Indexes:** `(created_at, id)`, `(board_id, created_at, id)` and `(actor_id, created_at, id)`, for "the newest first" of everything, of one board, or of one user.
 - **A new event** needs a migration (`ALTER TYPE activity_event ADD VALUE`). Alembic does not notice it, but a test does.
-
-## Mermaid version (renders on GitHub)
-
-```mermaid
-erDiagram
-  USERS ||--o{ REFRESH_TOKENS : has
-  USERS ||--o{ USER_GROUP_ASSIGNMENTS : holds
-  PERMISSION_GROUPS ||--o{ USER_GROUP_ASSIGNMENTS : "assigned as"
-  BOARDS |o--o{ USER_GROUP_ASSIGNMENTS : "scopes (null = system)"
-  PERMISSION_GROUPS ||--o{ PERMISSION_GROUP_PERMISSIONS : contains
-  PERMISSIONS ||--o{ PERMISSION_GROUP_PERMISSIONS : "included in"
-  USERS ||--o{ BOARDS : owns
-  BOARDS ||--o{ INVITATIONS : has
-  USERS ||--o{ INVITATIONS : sends
-  PERMISSION_GROUPS ||--o{ INVITATIONS : "role offered"
-  BOARDS ||--o{ LISTS : has
-  LISTS ||--o{ CARDS : has
-  BOARDS ||--o{ CARDS : has
-  CARDS ||--o{ CARD_ASSIGNEES : has
-  USERS ||--o{ CARD_ASSIGNEES : "assigned to"
-  CARDS ||--o{ COMMENTS : has
-  USERS |o--o{ COMMENTS : "writes (null = deleted user)"
-  BOARDS |o..o{ ACTIVITY_LOG : "records (no foreign key; null = admin event)"
-  USERS |o--o{ ACTIVITY_LOG : "does (null = deleted user)"
-```
