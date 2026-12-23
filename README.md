@@ -8,7 +8,7 @@ A Trello-style Kanban app where teams share boards, lists and cards, and every c
 
 Internship capstone project (Reconess): FastAPI, PostgreSQL, Redis, React + TypeScript.
 
-**Version 1.0.0.** What it can do:
+**Version 1.0.1.** What it can do:
 
 - Boards, lists and cards, with drag-and-drop, due dates, assigned people and comments
 - Every change appears live for everyone on the board

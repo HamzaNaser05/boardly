@@ -14,7 +14,7 @@ Not everyone who runs the app has a Gmail password: automated tests on GitHub (C
 The API sends all email over SMTP. Six settings in `.env` decide where it goes: `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_USE_TLS`, `MAIL_FROM`. When the API itself runs in Docker, `DOCKER_SMTP_HOST` is used instead of `SMTP_HOST`, because Mailpit has another address there (ADR 0017).
 
 - **Mailpit (default).** A local container that catches every email and shows it at http://localhost:8025. Used for coding, automated tests, CI and anyone who clones the repo. `.env.example` uses these values.
-- **Gmail (when configured).** `smtp.gmail.com`, port 587, with TLS and a Gmail App Password in `.env`. Used for demos and inviting real people.
+- **Gmail (when configured).** `smtp.gmail.com`, port 587, with TLS and a Gmail App Password in `.env`. The API checks the server's certificate before it sends the password, so a fake Gmail cannot read it. Used for demos and inviting real people.
 - **Later, on AWS:** the same settings are set in AWS, with the password in Secrets Manager. Switching to SES is possible if a domain is bought; it is only new setting values.
 
 ## Consequences

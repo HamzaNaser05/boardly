@@ -812,6 +812,21 @@ async def test_a_version_from_the_future_is_rejected_with_409(
     assert card.version == 1
 
 
+async def test_a_version_too_big_for_the_database_is_wrong_input_and_not_a_crash(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    owner = await make_user(db_session, "owner")
+    board, list_ = await board_with_list(db_session, owner)
+    card = await make_card(db_session, list_)
+
+    response = await client.patch(
+        card_url(board.id, card.id), json={"version": 10**30, "title": "B"}, headers=auth(owner)
+    )
+
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "validation_error"
+
+
 async def test_a_viewer_with_a_stale_version_gets_403_not_409(
     client: AsyncClient, db_session: AsyncSession
 ) -> None:

@@ -174,6 +174,20 @@ async def test_a_bad_body_is_rejected_and_nothing_is_saved(
     assert await count(db_session, Board) == 0
 
 
+async def test_a_text_the_database_cannot_store_is_wrong_input_and_not_a_crash(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    # PostgreSQL has no place for the invisible "zero" character.
+    user = await make_user(db_session)
+
+    response = await client.post(BOARDS_URL, json={"title": "Road\x00map"}, headers=auth(user))
+
+    assert response.status_code == 422
+    error = response.json()["error"]
+    assert (error["code"], error["message"]) == ("validation_error", "Some fields are invalid.")
+    assert error["request_id"] == response.headers["X-Request-ID"]
+
+
 async def test_the_longest_allowed_title_and_description_work(
     client: AsyncClient, db_session: AsyncSession
 ) -> None:

@@ -6,6 +6,7 @@ http://localhost:8025). With a Gmail App Password in .env, the email reaches a r
 """
 
 import smtplib
+import ssl
 from email.message import EmailMessage
 
 from anyio import to_thread
@@ -28,7 +29,10 @@ def _send(message: EmailMessage) -> None:
         ) as smtp:
             if settings.smtp_use_tls:
                 # Switch the connection to encrypted before sending the password (Gmail).
-                smtp.starttls()
+                # The context also checks the certificate, so we know it is really Gmail.
+                # Python does not check it by default, and somebody on the same network could
+                # then pretend to be Gmail and read the password.
+                smtp.starttls(context=ssl.create_default_context())
             if settings.smtp_user:
                 smtp.login(settings.smtp_user, settings.smtp_password.get_secret_value())
             smtp.send_message(message)
