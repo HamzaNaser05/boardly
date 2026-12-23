@@ -1,4 +1,5 @@
-// What is inside the "are you sure?" dialogs of the members window. The API acts at once.
+// What is inside an "are you sure?" dialog, for the members window and the admin pages. The API
+// acts at once, so this is the only question.
 import type { ReactNode } from 'react'
 
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -15,6 +16,8 @@ import { authErrorMessage } from '@/features/auth/auth-errors'
 export function ConfirmContent({
   title,
   children,
+  field,
+  canConfirm = true,
   action,
   onConfirm,
   isPending,
@@ -23,6 +26,9 @@ export function ConfirmContent({
   title: string
   // What will happen.
   children: ReactNode
+  // Something to fill in first. The red button waits for `canConfirm`.
+  field?: ReactNode
+  canConfirm?: boolean
   // The words on the red button.
   action: string
   onConfirm: () => void
@@ -44,11 +50,16 @@ export function ConfirmContent({
           <AlertDescription>{authErrorMessage(error)}</AlertDescription>
         </Alert>
       )}
+      {field}
       <DialogFooter>
         <DialogClose asChild>
           <Button variant="outline">Cancel</Button>
         </DialogClose>
-        <Button variant="destructive" onClick={onConfirm} disabled={isPending}>
+        <Button
+          variant="destructive"
+          onClick={onConfirm}
+          disabled={isPending || !canConfirm}
+        >
           {isPending ? 'One moment...' : action}
         </Button>
       </DialogFooter>

@@ -57,6 +57,8 @@ All are in `src/components/ui/`. Import them with the `@/` shortcut, e.g. `impor
 | `Dialog` | `DialogTrigger`, `DialogContent`, `DialogHeader`, `DialogTitle`, `DialogDescription`, `DialogFooter` | Every window. `DialogContent` has two sizes: `large` (the standard, nothing to add) for windows to read or fill in, and `size="small"` for a short question like "Log out?" |
 | `DropdownMenu` | `DropdownMenuTrigger`, `DropdownMenuContent`, `DropdownMenuItem` (`default`, `destructive`), `DropdownMenuCheckboxItem` (on or off, with a check mark) | The "..." menus of the board, a list and a card; choosing who is assigned to a card |
 | `Toaster` (sonner) | `Toaster` is mounted once, in `App.tsx` (as `AppToaster`). Pages call `notifySuccess` and `notifyError` from `src/lib/notify.ts`. | "Saved" and server errors after an action |
+| `Checkbox` | Always with a `Label` (`htmlFor`) | The groups of a user |
+| `ConfirmContent` | What is inside an "are you sure?" window (`src/components/`): title, text, Cancel and a red button. It can hold a field to fill in first | Removing a member, leaving a board, deactivating or deleting an account |
 | `SearchField` | A search box with a magnifying glass (`src/components/`). Its label is also the hint inside the box | The dashboard, the admin list of users |
 | `Skeleton` | A grey pulsing block. Wrap the blocks in `LoadingPlaceholder` (`src/components/`), which adds `role="status"` and the words "Loading..." for screen readers | Placeholders while data loads (Settings cards, the dashboard, the board) |
 

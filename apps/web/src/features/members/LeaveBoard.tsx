@@ -9,7 +9,7 @@ import { leavePageKey } from '@/features/board-view/useBoardView'
 import { useLeavePage } from '@/features/board-view/useLeavePage'
 import { notifySuccess } from '@/lib/notify'
 
-import { ConfirmContent } from './ConfirmContent'
+import { ConfirmContent } from '@/components/ConfirmContent'
 import { leaveBoard } from './members-api'
 
 export function LeaveBoard({ board }: { board: Board }) {

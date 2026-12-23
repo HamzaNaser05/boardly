@@ -11,7 +11,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { UserAvatar } from '@/components/UserAvatar'
 import { authErrorMessage } from '@/features/auth/auth-errors'
-import { useCurrentUser } from '@/features/auth/useCurrentUser'
+import { useCurrentUser, type User } from '@/features/auth/useCurrentUser'
 import { useDebouncedValue } from '@/hooks/useDebouncedValue'
 
 import {
@@ -20,6 +20,7 @@ import {
   SEARCH_MAX_LENGTH,
   type AdminUser,
 } from './admin-api'
+import { UserMenu } from './UserMenu'
 
 const SEARCH_DELAY_MS = 300
 const SKELETON_ROWS = 5
@@ -72,11 +73,7 @@ function Users({ search }: { search: string }) {
           <CardContent>
             <ul className="divide-y">
               {users.map((user) => (
-                <UserRow
-                  key={user.id}
-                  user={user}
-                  isCurrentUser={user.id === currentUser?.id}
-                />
+                <UserRow key={user.id} user={user} currentUser={currentUser} />
               ))}
             </ul>
           </CardContent>
@@ -114,37 +111,40 @@ function Users({ search }: { search: string }) {
 
 function UserRow({
   user,
-  isCurrentUser,
+  currentUser,
 }: {
   user: AdminUser
-  isCurrentUser: boolean
+  currentUser: User | undefined
 }) {
   return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3">
-      <div className="flex min-w-60 flex-1 items-center gap-3">
-        {/* The name is written next to it, so screen readers skip the circle. */}
-        <span aria-hidden>
-          <UserAvatar name={user.display_name} />
-        </span>
-        {/* wrap-anywhere: a very long name or email must not push the badges out. */}
-        <div className="min-w-0 wrap-anywhere">
-          <p className="text-base">
-            {user.display_name}
-            {isCurrentUser && (
-              <span className="text-muted-foreground"> (you)</span>
-            )}
-          </p>
-          <p className="text-sm text-muted-foreground">{user.email}</p>
+    <li className="flex items-start gap-2 py-3 sm:items-center">
+      <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          {/* The name is written next to it, so screen readers skip the circle. */}
+          <span aria-hidden>
+            <UserAvatar name={user.display_name} />
+          </span>
+          {/* wrap-anywhere: a very long name or email must not push the badges out. */}
+          <div className="min-w-0 wrap-anywhere">
+            <p className="text-base">
+              {user.display_name}
+              {user.id === currentUser?.id && (
+                <span className="text-muted-foreground"> (you)</span>
+              )}
+            </p>
+            <p className="text-sm text-muted-foreground">{user.email}</p>
+          </div>
+        </div>
+        {/* On a phone they are below the name: start where the name starts. */}
+        <div className="flex flex-wrap gap-2 pl-11 sm:max-w-1/2 sm:justify-end sm:pl-0">
+          {!user.is_active && <Badge variant="destructive">Deactivated</Badge>}
+          {!user.is_verified && <Badge variant="warning">Not verified</Badge>}
+          {user.groups.map((group) => (
+            <Badge key={group.id}>{group.name}</Badge>
+          ))}
         </div>
       </div>
-      {/* On a phone they are below the name: start where the name starts. */}
-      <div className="flex flex-wrap gap-2 pl-11 sm:pl-0">
-        {!user.is_active && <Badge variant="destructive">Deactivated</Badge>}
-        {!user.is_verified && <Badge variant="warning">Not verified</Badge>}
-        {user.groups.map((group) => (
-          <Badge key={group.id}>{group.name}</Badge>
-        ))}
-      </div>
+      {currentUser && <UserMenu user={user} currentUser={currentUser} />}
     </li>
   )
 }

@@ -21,7 +21,7 @@ import { focusDialogItself } from '@/lib/focus-dialog'
 import { notifySuccess } from '@/lib/notify'
 import { ROLE_LABELS } from '@/lib/role-labels'
 
-import { ConfirmContent } from './ConfirmContent'
+import { ConfirmContent } from '@/components/ConfirmContent'
 import type { MemberActions } from './member-rules'
 import { changeRole, removeMember, type AssignableRole } from './members-api'
 
