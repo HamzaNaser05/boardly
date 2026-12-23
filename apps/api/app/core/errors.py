@@ -8,15 +8,19 @@ Services raise our own errors, e.g. `raise NotFoundError("Board not found.")`.
 The handlers below turn those, and FastAPI's own errors, into that shape.
 """
 
+import logging
 from collections.abc import Mapping
 from typing import Any
 
 from fastapi import FastAPI, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from sqlalchemy.exc import DataError
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.request_id import get_request_id
+
+logger = logging.getLogger(__name__)
 
 
 class AppError(Exception):
@@ -168,6 +172,19 @@ async def handle_validation_error(request: Request, exc: Exception) -> JSONRespo
     )
 
 
+async def handle_data_error(request: Request, exc: Exception) -> JSONResponse:
+    """PostgreSQL cannot store a value that our schemas let through.
+
+    For example a text with the invisible "zero" character, or a number that is far too big.
+    Nothing was saved. It is wrong input and not a bug, so 422 and not 500. We still log it,
+    without the value (NFR-OBS-02), in case our own code made it.
+    """
+    logger.warning("the database refused a value", extra={"data": {"path": request.url.path}})
+    return error_response(
+        status.HTTP_422_UNPROCESSABLE_CONTENT, "validation_error", "Some fields are invalid."
+    )
+
+
 # Status codes FastAPI raises by itself, e.g. for a URL that does not exist.
 HTTP_ERROR_CODES = {
     status.HTTP_404_NOT_FOUND: "not_found",
@@ -197,4 +214,5 @@ def register_error_handlers(app: FastAPI) -> None:
     """Connect the handlers above to the app."""
     app.add_exception_handler(AppError, handle_app_error)
     app.add_exception_handler(RequestValidationError, handle_validation_error)
+    app.add_exception_handler(DataError, handle_data_error)
     app.add_exception_handler(StarletteHTTPException, handle_http_error)

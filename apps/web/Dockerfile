@@ -11,5 +11,7 @@ RUN npm run build
 
 # Step 2: the final image has only nginx and the finished files.
 FROM nginx:1.30-alpine
+# The newest security fixes for the system packages. The base image can be some weeks old.
+RUN apk upgrade --no-cache
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html

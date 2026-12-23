@@ -166,6 +166,15 @@ The numbers are the squash-merged PRs on `main`.
 
 ## After v1.0.0
 
+**Version 1.0.1** is a small security fix, made after a security check on 23 Dec 2026 (libraries, secrets, code, container images, and attack attempts on a separate copy of the app):
+
+- The API checks the mail server's certificate before it sends the password.
+- A text or number that the database cannot store gets a 422, not a 500.
+- Other websites cannot show Boardly inside their own page (`X-Frame-Options`).
+- The web image installs the newest system packages when it is built.
+
+Known and left open: a Content-Security-Policy, and warnings about system packages in the API image that have no fix yet.
+
 On 23 Dec 2026 the plan of M7 changed: the features and the release came first, and these moved out of it. `docs/requirements.md` lists everything that is not built or not checked.
 
 1. **End-to-end tests with Playwright** (NFR-MNT-06), five journeys: a new account, the first board, a live card move between two browsers, an invitation, and a Viewer who becomes an Editor. They should run against their own copy of the app, and empty the rate limit counters in its Redis, because all of them share one IP address.

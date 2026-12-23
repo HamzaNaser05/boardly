@@ -354,7 +354,7 @@ Every error response has the same shape:
 | 409 | `conflict` | The request clashes with the current state, e.g. a stale card version. |
 | 409 | `already_verified` | The user asked to verify an account that is already verified. |
 | 409 | `email_taken` | Sign-up with an email that already has an account, in any upper/lower case. |
-| 422 | `validation_error` | The input is invalid. `details` lists each wrong field. Sent values are never echoed back. |
+| 422 | `validation_error` | The input is invalid. `details` lists each wrong field, or is `null` when only the database could not store a value (for example a text with the invisible "zero" character). Sent values are never echoed back. |
 | 429 | `too_many_requests` | The user did something again too soon or too often, e.g. asked for a second verification email within a minute, or tried to log in 6 times. After a rate limit, the `Retry-After` header has the seconds to wait. |
 | 500 | `internal_error` | A bug on the server. The message is general; the details are only in the logs. |
 | 503 | `email_unavailable` | The mail server could not be reached or refused the email. |

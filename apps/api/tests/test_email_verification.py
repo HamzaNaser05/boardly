@@ -8,6 +8,7 @@ import json
 import logging
 import re
 import smtplib
+import ssl
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -380,6 +381,7 @@ class FakeSMTP:
         self.calls: list[str] = []
         self.login_args: tuple[str, str] | None = None
         self.message: Any = None
+        self.tls_context: ssl.SSLContext | None = None
         FakeSMTP.instances.append(self)
 
     def __enter__(self) -> "FakeSMTP":
@@ -388,8 +390,9 @@ class FakeSMTP:
     def __exit__(self, *args: object) -> None:
         pass
 
-    def starttls(self) -> None:
+    def starttls(self, *, context: ssl.SSLContext | None = None) -> None:
         self.calls.append("starttls")
+        self.tls_context = context
 
     def login(self, user: str, password: str) -> None:
         self.calls.append("login")
@@ -453,6 +456,11 @@ async def test_the_sender_uses_tls_and_a_password_for_gmail(
     # The connection must be encrypted before the password is sent.
     assert smtp.calls == ["starttls", "login", "send"]
     assert smtp.login_args == ("me@gmail.com", "app-password")
+    # And the server must prove who it is. Otherwise anybody on the same network could pretend
+    # to be Gmail and read the password.
+    assert smtp.tls_context is not None
+    assert smtp.tls_context.verify_mode is ssl.CERT_REQUIRED
+    assert smtp.tls_context.check_hostname is True
 
 
 async def test_the_sender_turns_connection_errors_into_email_send_error(
