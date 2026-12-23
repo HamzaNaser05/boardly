@@ -232,6 +232,7 @@ Each live message carries the event key, board ID, the user who made the change,
 | FR-ADM-07 | An admin page lists users with their system groups and verification status. | Should |
 | FR-ADM-08 | Every change of a group, an assignment or somebody's account records who made it and when, as an admin event in the activity log. | Should |
 | FR-ADM-09 | An admin activity page lists board events and admin events, newest first, filterable by board, user and event type. Only groups with the `activity.read` permission (Super Admin, Auditor) can open it. | Should |
+| FR-ADM-10 | An admin page lists every board, newest first, with its Owner and how many members and cards it has. A search looks in the title and in the name and email of the Owner. Only system groups with the `board.view` permission (Super Admin, Auditor) can open it. | Should |
 
 ## Non-functional requirements
 
@@ -388,7 +389,7 @@ The targets above come from published standards and guidance rather than guesses
 
 | Source | What I found | Requirements it shaped |
 | --- | --- | --- |
-| [NIST: Role-Based Access Control FAQ](https://csrc.nist.gov/projects/role-based-access-control/faqs) | In RBAC a role is a collection of permissions, and users get permissions only through the roles assigned to them. | Users, roles and permissions; FR-ADM-01 to FR-ADM-09; NFR-SEC-05, NFR-SEC-06 |
+| [NIST: Role-Based Access Control FAQ](https://csrc.nist.gov/projects/role-based-access-control/faqs) | In RBAC a role is a collection of permissions, and users get permissions only through the roles assigned to them. | Users, roles and permissions; FR-ADM-01 to FR-ADM-10; NFR-SEC-05, NFR-SEC-06 |
 | [PostgreSQL: JSON types](https://www.postgresql.org/docs/current/datatype-json.html) | `jsonb` is stored in a binary format that is faster to process than `json` and supports indexing. | FR-SET-01 to FR-SET-04, the `users.settings` column |
 | [AWS: SES sandbox and production access](https://docs.aws.amazon.com/ses/latest/dg/getting-started-sending.html) | New accounts can only send to verified addresses, up to 200 messages a day, until production access is granted. | FR-COL-03, FR-AUTH-08, the email assumption |
 | [Nielsen Norman Group: response time limits](https://www.nngroup.com/articles/website-response-times/) | About 0.1 s feels instant, 1 s keeps the user's flow, and after 10 s attention drifts. | NFR-PERF-01, NFR-RT-01, FR-RT-02 |

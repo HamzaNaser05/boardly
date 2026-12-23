@@ -836,6 +836,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/boards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Boards
+         * @description Every board with its Owner, newest first. Super Admin or Auditor.
+         *
+         *     `search` looks in the title and the name of the Owner, and in their email if the user may see
+         *     users. For older boards, send the last board ID as `before`.
+         */
+        get: operations["read_boards_api_v1_admin_boards_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/activity": {
         parameters: {
             query?: never;
@@ -906,6 +929,39 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * AdminBoardPage
+         * @description Some of the boards, newest first.
+         */
+        AdminBoardPage: {
+            /** Boards */
+            boards: components["schemas"]["AdminBoardRead"][];
+            /** Has More */
+            has_more: boolean;
+        };
+        /**
+         * AdminBoardRead
+         * @description A board as an admin sees it in the list.
+         */
+        AdminBoardRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            owner: components["schemas"]["BoardOwnerRead"];
+            /** Member Count */
+            member_count: number;
+            /** Card Count */
+            card_count: number;
         };
         /**
          * AdminUserPage
@@ -1018,6 +1074,19 @@ export interface components {
              */
             updated_at: string;
             role: components["schemas"]["BoardRole"];
+        };
+        /**
+         * BoardOwnerRead
+         * @description The Owner of a board. No email: a person who may see boards may not always see users.
+         */
+        BoardOwnerRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Display Name */
+            display_name: string;
         };
         /**
          * BoardRead
@@ -3312,6 +3381,38 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_boards_api_v1_admin_boards_get: {
+        parameters: {
+            query?: {
+                search?: string | null;
+                before?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminBoardPage"];
+                };
             };
             /** @description Validation Error */
             422: {

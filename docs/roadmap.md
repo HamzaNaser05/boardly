@@ -12,7 +12,7 @@ Everything runs locally with Docker Compose. AWS deployment is not planned yet; 
 | M3 Boards, lists, cards | CRUD, dashboard, board view, card modal, version check on cards. Tag `v0.4.0`. | Done |
 | M4 Drag-and-drop + live sync | Fractional positions, move endpoint, optimistic UI, WebSockets, Redis pub/sub, activity events enum. Tag `v0.5.0`. | Done |
 | M5 Collaboration | Invitations by email (Mailpit by default, Gmail when configured), accept flow for verified users, member management, ownership transfer (FR-BRD-06), all member events live. Tag `v0.6.0`. | Done |
-| M6 Comments, admin, caching | Comments, admin pages for groups and users, activity log + admin activity page, Redis caching and rate limits. | Planned |
+| M6 Comments, admin, caching | Comments, admin pages for groups, users and boards (FR-ADM-10, added on 23 Dec 2026), activity log + admin activity page, Redis caching and rate limits. | Planned |
 | M7 Release (local) | E2E tests, 2 API containers in Docker Compose, docs pass, demo rehearsal. Tag `v1.0.0`. | Planned |
 | Later: invite by name | Suggest people who already share a board with the user, without showing their email (FR-COL-11). There is no search over all accounts, on purpose: any user could look up who has an account. The pending invitations must show the name instead of the email, which needs a small data model change. After M7, if time allows. | Planned |
 | Later: AWS | Deployment to AWS (ECS, RDS, auto-scaling, budgets; email through Gmail, or SES with a domain). Planned only when Hamza asks. | Planned |

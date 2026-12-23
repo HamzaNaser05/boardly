@@ -220,6 +220,16 @@ Admin endpoints, like the ones above: only system groups count, and a missing pe
 - A change counts at once, and is saved in the activity log as `group.assigned`, `group.unassigned`, `user.updated`, `user.deactivated`, `user.activated` or `user.deleted`. These are never sent live.
 - **At the same moment:** giving or taking a group locks that group, and deactivating or deleting locks the Super Admin group. So two Super Admins who remove, deactivate or delete each other take turns, and the second one is refused.
 
+## Admin: every board (FR-ADM-10)
+
+| Endpoint | What it does | Answers |
+|---|---|---|
+| `GET /api/v1/admin/boards` | The newest 20 boards of everyone, newest first. With `?search=...` (up to 100 characters): only boards with this text in their title or in the name of their Owner, in any upper/lower case. With `?before={board_id}`: the next 20, older than that board. Needs `board.view` from a **system** group. | 200 with `{"boards": [...], "has_more": true}`. 403 `forbidden`, also for a member of a board. 404 `not_found` if the `before` board does not exist (for example, just deleted). 422 `validation_error`. |
+
+- Each board has `id`, `title`, `created_at`, `owner` (`id` and `display_name`), `member_count` (the Owner counts too) and `card_count`.
+- **Emails:** the answer never has the email of the Owner. The search looks in emails too, but only if the user also has `user.view`. Otherwise somebody could find out an email by searching for it.
+- Opening, editing and deleting a board, and changing its members, work with the normal board endpoints: a system group counts on every board.
+
 ## Admin: the activity log (FR-ADM-08, FR-ADM-09, ADR 0012)
 
 | Endpoint | What it does | Answers |
