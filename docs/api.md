@@ -220,6 +220,18 @@ Admin endpoints, like the ones above: only system groups count, and a missing pe
 - A change counts at once, and is saved in the activity log as `group.assigned`, `group.unassigned`, `user.updated`, `user.deactivated`, `user.activated` or `user.deleted`. These are never sent live.
 - **At the same moment:** giving or taking a group locks that group, and deactivating or deleting locks the Super Admin group. So two Super Admins who remove, deactivate or delete each other take turns, and the second one is refused.
 
+## Admin: the activity log (FR-ADM-08, FR-ADM-09, ADR 0012)
+
+| Endpoint | What it does | Answers |
+|---|---|---|
+| `GET /api/v1/admin/activity` | The newest 50 changes, newest first. Filters, alone or together: `?board_id=...`, `?actor_id=...` (the user who **made** the change) and `?event=card.moved`. With `?before={activity_id}`: the next 50, older than that one (send the same filters). Needs `activity.read`. | 200 with `{"activities": [...], "names": {...}, "has_more": true}`. 403 `forbidden`. 404 `not_found` if the `before` row does not exist. 422 `validation_error`, also for an unknown event. |
+
+- Each activity has `id`, `event`, `board_id` (null for admin events), `actor_id` (null if the account was deleted later), `payload` and `created_at`. The payload of each event is in `docs/requirements.md`.
+- **`names`**: the log saves only IDs, so the answer has the name or title behind every ID on the page, as it is today: `{"<id>": "Ada"}`. It covers people, boards, lists, cards and groups, never emails. An ID that is not there was deleted. Only a deleted board keeps its last title, from its `board.deleted` row.
+- A filter that matches nothing, or an ID that does not exist, gives an empty list and not a 404. So the changes of a deleted board can still be found by its ID.
+- **Why `before` and not page numbers:** new changes arrive all the time, and with page numbers they would push rows you already saw onto the next page.
+- Reading the log is not saved in the log.
+
 ## Live events (FR-RT-04, FR-RT-05, ADR 0007)
 
 After every saved change on a board, the service publishes one event to Redis, on the channel `board_events:{board_id}`. The WebSocket below sends them to the browsers.
@@ -234,7 +246,7 @@ After every saved change on a board, the service publishes one event to Redis, o
 }
 ```
 
-- Every change is also saved in the `activity_log` table, in the same transaction (`app/services/activity.py`, ADR 0012). The admin activity page will read it.
+- Every change is also saved in the `activity_log` table, in the same transaction (`app/services/activity.py`, ADR 0012). `GET /admin/activity` reads it.
 - The event keys are the `ActivityEvent` enum (`app/core/events.py`), and the payload of each one is in `docs/requirements.md`. `actor_id` is the user who made the change.
 - **After the commit, never before:** otherwise people could see a change that was then not saved. A refused change (403, 404, 409) publishes nothing.
 - **If Redis cannot take the event, the request still succeeds,** because the change is already saved. The error is logged (`event not published`), and the others see the change when they load the board again.
