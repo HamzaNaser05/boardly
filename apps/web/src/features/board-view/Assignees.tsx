@@ -34,7 +34,7 @@ export function Assignees({
       setAssigned(card.board_id, card.id, change.userId, change.isAssigned),
     onSuccess: async (_, { userId, isAssigned }) => {
       await queryClient.invalidateQueries({
-        queryKey: boardKeys.cards(card.board_id),
+        queryKey: boardKeys.view(card.board_id),
       })
       const name = members.find((member) => member.id === userId)?.display_name
       notifySuccess(

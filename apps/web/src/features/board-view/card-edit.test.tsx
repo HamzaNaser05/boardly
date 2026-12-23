@@ -8,6 +8,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { startSession } from '@/lib/session-store'
+import { answerBoardView } from '@/test/board-view'
 import { renderWithQuery } from '@/test/render'
 import { server, startFakeApi } from '@/test/server'
 import { resetSession } from '@/test/session'
@@ -67,8 +68,8 @@ function fakeBoardApi(
         dashboard_sort: 'last_activity',
       }),
     ),
-    http.get(BOARD_URL, () =>
-      HttpResponse.json({
+    answerBoardView(BOARD_URL, () => ({
+      board: {
         id: BOARD_ID,
         owner_id: 'owner',
         title: 'Roadmap',
@@ -76,11 +77,8 @@ function fakeBoardApi(
         created_at: NOW,
         updated_at: NOW,
         permissions,
-      }),
-    ),
-    http.get(`${BOARD_URL}/members`, () => HttpResponse.json([])),
-    http.get(`${BOARD_URL}/lists`, () =>
-      HttpResponse.json([
+      },
+      lists: [
         {
           id: 'todo',
           board_id: BOARD_ID,
@@ -88,9 +86,9 @@ function fakeBoardApi(
           created_at: NOW,
           updated_at: NOW,
         },
-      ]),
-    ),
-    http.get(`${BOARD_URL}/cards`, () => HttpResponse.json([card])),
+      ],
+      cards: [card],
+    })),
     http.patch(`${BOARD_URL}/cards/write`, async ({ request }) => {
       const body = (await request.json()) as Partial<BoardCard>
       sent.push(body)

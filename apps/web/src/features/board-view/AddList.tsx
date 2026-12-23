@@ -28,7 +28,7 @@ export function AddList({
         onAdd={async (title) => {
           await createList(boardId, { title })
           await queryClient.invalidateQueries({
-            queryKey: boardKeys.lists(boardId),
+            queryKey: boardKeys.view(boardId),
           })
           notifySuccess('List added.')
         }}

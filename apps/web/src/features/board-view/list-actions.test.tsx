@@ -7,6 +7,7 @@ import { MemoryRouter, Route, Routes } from 'react-router'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { startSession } from '@/lib/session-store'
+import { answerBoardView } from '@/test/board-view'
 import { renderWithQuery } from '@/test/render'
 import { server, startFakeApi } from '@/test/server'
 import { resetSession } from '@/test/session'
@@ -66,8 +67,8 @@ function fakeBoardApi({
         dashboard_sort: 'last_activity',
       }),
     ),
-    http.get(BOARD_URL, () =>
-      HttpResponse.json({
+    answerBoardView(BOARD_URL, () => ({
+      board: {
         id: BOARD_ID,
         owner_id: 'owner',
         title: 'Roadmap',
@@ -75,11 +76,10 @@ function fakeBoardApi({
         created_at: NOW,
         updated_at: NOW,
         permissions,
-      }),
-    ),
-    http.get(`${BOARD_URL}/members`, () => HttpResponse.json([])),
-    http.get(`${BOARD_URL}/cards`, () => HttpResponse.json(allCards)),
-    http.get(`${BOARD_URL}/lists`, () => HttpResponse.json(lists)),
+      },
+      lists,
+      cards: allCards,
+    })),
     http.post(`${BOARD_URL}/lists`, async ({ request }) => {
       const { title } = (await request.json()) as { title: string }
       const created = makeList(title)

@@ -43,7 +43,7 @@ export function RenameListContent({
       renameList(list.board_id, list.id, values),
     onSuccess: async () => {
       await queryClient.invalidateQueries({
-        queryKey: boardKeys.lists(list.board_id),
+        queryKey: boardKeys.view(list.board_id),
       })
       onRenamed()
       notifySuccess('List renamed.')

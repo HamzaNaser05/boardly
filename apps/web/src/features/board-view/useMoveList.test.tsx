@@ -2,19 +2,19 @@
 // Saving a new order of the lists: the screen first, then the API (FR-LST-04).
 //
 // As in useMoveCard.test.tsx, a button makes the move that a drop would make.
-import { useQuery } from '@tanstack/react-query'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it } from 'vitest'
 
 import { startSession } from '@/lib/session-store'
+import { answerBoardView } from '@/test/board-view'
 import { renderWithQuery } from '@/test/render'
 import { server, startFakeApi } from '@/test/server'
 import { resetSession } from '@/test/session'
 
-import { getLists, type BoardList } from './board-view-api'
+import type { BoardList } from './board-view-api'
 import { moveList, type ListMove } from './move-list'
-import { boardKeys } from './useBoardView'
+import { useBoardView } from './useBoardView'
 import { useMoveList } from './useMoveList'
 
 startFakeApi()
@@ -41,7 +41,10 @@ let answers: (() => void)[]
 
 function fakeApi({ refuseWith }: { refuseWith?: number } = {}) {
   server.use(
-    http.get(LISTS_URL, () => HttpResponse.json(saved)),
+    answerBoardView(`/api/v1/boards/${BOARD_ID}`, () => ({
+      board: {},
+      lists: saved,
+    })),
     http.post(`${LISTS_URL}/:listId/move`, async ({ request, params }) => {
       const body = (await request.json()) as { after_list_id: string | null }
       requests.push(body)
@@ -67,11 +70,8 @@ function fakeApi({ refuseWith }: { refuseWith?: number } = {}) {
 }
 
 function TestBoard({ moves }: { moves: ListMove[] }) {
-  const { data } = useQuery({
-    queryKey: boardKeys.lists(BOARD_ID),
-    queryFn: () => getLists(BOARD_ID),
-  })
-  const { lists, move } = useMoveList(BOARD_ID, data ?? [])
+  const { data } = useBoardView(BOARD_ID)
+  const { lists, move } = useMoveList(BOARD_ID, data?.lists ?? [])
   return (
     <>
       <p data-testid="lists">{lists.map((item) => item.id).join('')}</p>
@@ -105,6 +105,21 @@ beforeEach(() => {
 })
 
 describe('useMoveList', () => {
+  it('keeps a saved move when the board cannot be loaded again', async () => {
+    fakeApi()
+    await renderBoard(C_FIRST)
+    server.use(
+      http.get(`/api/v1/boards/${BOARD_ID}/view`, () => HttpResponse.error()),
+    )
+
+    press('Move 1')
+    await waitFor(() => expect(answers).toHaveLength(1))
+    answers[0]()
+
+    await screen.findByText('List moved.')
+    expect(shownLists()).toBe('CAB')
+  })
+
   it('moves the list on screen before the API has answered', async () => {
     fakeApi()
     await renderBoard(C_FIRST)

@@ -14,31 +14,28 @@ import { connectToBoard, type BoardEvent } from './live-connection'
 
 export type LiveState = 'connecting' | 'live' | 'reconnecting'
 
-function partsToReload({ event, board_id, payload }: BoardEvent): QueryKey[] {
+// What to load again after this event.
+function keyToReload({ event, board_id, payload }: BoardEvent): QueryKey {
   switch (event) {
     case 'card.created':
     case 'card.updated':
     case 'card.moved':
     case 'card.deleted':
-      return [boardKeys.cards(board_id)]
     case 'list.created':
     case 'list.updated':
     case 'list.moved':
-      return [boardKeys.lists(board_id)]
     case 'list.deleted':
-      // Its cards are gone too.
-      return [boardKeys.lists(board_id), boardKeys.cards(board_id)]
     case 'board.updated':
-      return [boardKeys.board(board_id)]
+      return boardKeys.view(board_id)
     case 'comment.created':
     case 'comment.updated':
     case 'comment.deleted':
       // Only the comments of that card, and only if its window is open now.
-      return [boardKeys.comments(board_id, String(payload.card_id))]
+      return boardKeys.comments(board_id, String(payload.card_id))
     default:
-      // The members changed, or an event from a later milestone. A new role changes the board's
-      // permissions too, and a removed member is gone from the cards, so load everything.
-      return [boardKeys.all(board_id)]
+      // The members changed, or an event from a later milestone. Load everything, also what the
+      // open windows show: somebody who joined is gone from the pending invitations.
+      return boardKeys.all(board_id)
   }
 }
 
@@ -76,7 +73,7 @@ export function useLiveBoard(boardId: string, isLoaded: boolean): LiveState {
       onEvent: (event) => {
         if (event.event === 'board.deleted')
           void leave('This board was deleted.')
-        else partsToReload(event).forEach(reload)
+        else reload(keyToReload(event))
       },
       onLost: () => setState('reconnecting'),
       onGone: () => void leave('This board is no longer available.'),

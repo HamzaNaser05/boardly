@@ -32,7 +32,7 @@ export function DeleteCardContent({
       // Not awaited: the card window closes right away, before the card is gone from the
       // board. Otherwise it would show "Card not found" for a moment.
       void queryClient.invalidateQueries({
-        queryKey: boardKeys.cards(card.board_id),
+        queryKey: boardKeys.view(card.board_id),
       })
       notifySuccess('Card deleted.')
     },

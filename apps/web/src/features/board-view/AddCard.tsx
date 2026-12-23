@@ -27,7 +27,7 @@ export function AddCard({
       onAdd={async (title) => {
         await createCard(list.board_id, list.id, { title })
         await queryClient.invalidateQueries({
-          queryKey: boardKeys.cards(list.board_id),
+          queryKey: boardKeys.view(list.board_id),
         })
         notifySuccess('Card added.')
       }}

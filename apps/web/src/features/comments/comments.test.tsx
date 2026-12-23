@@ -11,6 +11,7 @@ import { BoardPage } from '@/features/board-view/BoardPage'
 import { CardWindow } from '@/features/board-view/CardWindow'
 import { startSession } from '@/lib/session-store'
 import { FakeWebSocket } from '@/test/fake-websocket'
+import { answerBoardView } from '@/test/board-view'
 import { renderWithQuery } from '@/test/render'
 import { server, startFakeApi } from '@/test/server'
 import { resetSession } from '@/test/session'
@@ -72,24 +73,17 @@ function fakeApi(permissions: PermissionKey[]) {
         dashboard_sort: 'last_activity',
       }),
     ),
-    http.get(BOARD_URL, () =>
-      HttpResponse.json({
+    answerBoardView(BOARD_URL, () => ({
+      board: {
         ...dates,
         id: BOARD_ID,
         owner_id: 'sara',
         title: 'Roadmap',
         description: null,
         permissions,
-      }),
-    ),
-    http.get(`${BOARD_URL}/members`, () => HttpResponse.json([])),
-    http.get(`${BOARD_URL}/lists`, () =>
-      HttpResponse.json([
-        { ...dates, id: 'todo', board_id: BOARD_ID, title: 'To do' },
-      ]),
-    ),
-    http.get(`${BOARD_URL}/cards`, () =>
-      HttpResponse.json([
+      },
+      lists: [{ ...dates, id: 'todo', board_id: BOARD_ID, title: 'To do' }],
+      cards: [
         {
           ...dates,
           id: 'write',
@@ -101,8 +95,8 @@ function fakeApi(permissions: PermissionKey[]) {
           version: 1,
           assignees: [],
         },
-      ]),
-    ),
+      ],
+    })),
     http.get(COMMENTS_URL, ({ request }) => {
       const before = new URL(request.url).searchParams.get('before')
       calls.push(before ? `GET before ${before}` : 'GET')

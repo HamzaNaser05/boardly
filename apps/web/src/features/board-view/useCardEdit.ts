@@ -29,7 +29,7 @@ export function useCardEdit(
   const [startVersion] = useState(card.version)
 
   const reloadCards = () =>
-    queryClient.invalidateQueries({ queryKey: boardKeys.cards(card.board_id) })
+    queryClient.invalidateQueries({ queryKey: boardKeys.view(card.board_id) })
 
   const mutation = useMutation({
     mutationFn: (data: CardChanges & { version: number }) =>

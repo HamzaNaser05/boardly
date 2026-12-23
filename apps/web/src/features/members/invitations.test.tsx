@@ -13,6 +13,7 @@ import type {
 import { BoardPage } from '@/features/board-view/BoardPage'
 import { startSession } from '@/lib/session-store'
 import { FakeWebSocket } from '@/test/fake-websocket'
+import { answerBoardView } from '@/test/board-view'
 import { renderWithQuery } from '@/test/render'
 import { server, startFakeApi } from '@/test/server'
 import { resetSession } from '@/test/session'
@@ -90,8 +91,8 @@ function fakeApi(
         dashboard_sort: 'last_activity',
       }),
     ),
-    http.get(BOARD_URL, () =>
-      HttpResponse.json({
+    answerBoardView(BOARD_URL, () => ({
+      board: {
         id: BOARD_ID,
         owner_id: 'ola',
         title: 'Roadmap',
@@ -99,11 +100,9 @@ function fakeApi(
         created_at: NOW,
         updated_at: NOW,
         permissions,
-      }),
-    ),
-    http.get(`${BOARD_URL}/lists`, () => HttpResponse.json([])),
-    http.get(`${BOARD_URL}/cards`, () => HttpResponse.json([])),
-    http.get(`${BOARD_URL}/members`, () => HttpResponse.json(saved.members)),
+      },
+      members: saved.members,
+    })),
     http.get(`${BOARD_URL}/invitations`, () => {
       calls.push('load')
       return HttpResponse.json(saved.invitations)

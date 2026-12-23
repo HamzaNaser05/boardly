@@ -22,6 +22,8 @@ Each board has a version number in Redis, and a copy is saved under the number i
 
 ## Consequences
 
+The board page loads the whole board again after every change, and not only the part that changed. This is simpler, and usually only the first viewer needs PostgreSQL. The price is a bigger answer for a small change, like a new title. The four separate endpoints stay in the API.
+
 One place raises the number for all board events, so a new event cannot forget it. A new field in the answer that changes without a board event must raise the number too.
 
 The version numbers never expire: if one started again at 0, it could reach the number of an old copy. This leaves one very small key per changed board, also after the board is deleted.
