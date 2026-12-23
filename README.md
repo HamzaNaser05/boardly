@@ -12,7 +12,28 @@ Internship capstone project (Reconess): FastAPI, PostgreSQL, Redis, React + Type
 
 ## Run locally
 
-You need [Docker](https://docs.docker.com/get-docker/) with Docker Compose.
+You need [Docker](https://docs.docker.com/get-docker/) (version 25 or newer) with Docker Compose.
+
+### The whole app with one command
+
+```bash
+cp .env.example .env                             # first time only
+docker compose --profile app up -d --build       # build and start everything
+```
+
+Open **http://localhost:8080** and create an account. The emails arrive in Mailpit: http://localhost:8025.
+
+This starts nginx, which serves the web pages and shares the API calls between two API containers ([ADR 0017](docs/adr/0017-app-in-docker-nginx.md)). To make your account a Super Admin:
+
+```bash
+docker compose --profile app exec api python -m scripts.create_super_admin you@example.com
+```
+
+To see which API container answers each call: `docker compose --profile app logs -f web`. Stop everything with `docker compose --profile app down`.
+
+### For developing
+
+Docker runs only PostgreSQL, Redis and Mailpit. You run the API and the web app yourself, so every change in the code shows at once. Both ways use the same database.
 
 ```bash
 cp .env.example .env      # first time only
@@ -71,7 +92,7 @@ Commit the changed file with the API change.
 
 ### Emails
 
-By default every email goes to **Mailpit** and stays on your computer: open http://localhost:8025 to read it. To send real emails through Gmail, follow the comments in `.env` (you need a Gmail App Password). See [ADR 0014](docs/adr/0014-email-mailpit-and-gmail.md).
+By default every email goes to **Mailpit** and stays on your computer: open http://localhost:8025 to read it. To send real emails through Gmail, follow the comments in `.env` (you need a Gmail App Password). After a change in `.env`, stop the API and start it again; for the app in Docker, run `docker compose --profile app up -d` (`restart` keeps the old values). See [ADR 0014](docs/adr/0014-email-mailpit-and-gmail.md).
 
 ## Documentation
 

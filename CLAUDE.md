@@ -31,8 +31,9 @@ Boardly is a Trello-style Kanban app (boards → lists → cards) where every ch
 | Frontend | npm, Vite, React, TypeScript (strict; 6.0 until typescript-eslint supports 7), React Router, TanStack Query (server state), Zustand (client state), react-hook-form + zod, dnd-kit |
 | UI kit | Tailwind v4 + shadcn/ui (Radix, lucide-react icons, sonner toasts, Inter font); see ADR 0015 and `docs/ui-kit.md` |
 | Tooling | uv, ruff, mypy, pytest, httpx (test client); ESLint, Prettier, Vitest, MSW, Playwright; openapi-typescript (frontend types from the API's OpenAPI schema); gitleaks (secret scanning in CI) |
-| Local dev | docker compose: postgres, redis, mailpit (catches emails locally). **This is the only target for now.** |
-| Email | SMTP, chosen by `.env` (ADR 0014): Mailpit by default (tests, CI, fresh clones); Gmail with an App Password for real inboxes. Tests must never send real emails. |
+| Local dev | docker compose: postgres, redis, mailpit (catches emails locally); with `--profile app` also nginx and 2 API containers (ADR 0017). **This is the only target for now.** |
+| Email | SMTP, chosen by `.env` (ADR 0014; `DOCKER_SMTP_HOST` for the API in Docker): Mailpit by default (tests, CI, fresh clones); Gmail with an App Password for real inboxes. Tests must never send real emails. |
+| Release (local) | nginx in Docker: serves the built web app and shares the API calls between 2 API containers (ADR 0017) |
 | Cloud | **Later, only when Hamza asks** (ADR 0011). Planned: AWS ECS Fargate, ECR, RDS, a hosted Redis, S3 + CloudFront, CloudWatch, email through Gmail (or SES with a domain); deploy with GitHub Actions using OIDC. Do not add AWS code or config until then. |
 
 ## Repository layout (planned)
@@ -93,6 +94,9 @@ Add the real commands here as they are created (e.g. `make test`, `make lint`, `
 - `docker compose ps` — check they are running and healthy
 - `docker compose down` — stop (add `-v` to also delete the data)
 - Mailpit inbox: http://localhost:8025
+- `docker compose --profile app up -d --build` — build and start the whole app on http://localhost:8080 (nginx + 2 API containers)
+- `docker compose --profile app logs -f web` — see which API container answers each call
+- `docker compose --profile app down` — stop the whole app
 
 Backend (run inside `apps/api/`):
 

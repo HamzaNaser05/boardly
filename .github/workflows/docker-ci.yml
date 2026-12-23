@@ -1,0 +1,48 @@
+# Builds the containers and starts the whole app, like someone with a fresh clone (NFR-OPS-01).
+name: Docker CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+# Read-only: this workflow can read the code but cannot change the repo.
+permissions:
+  contents: read
+
+# A new push to the same PR cancels the run that is still going.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  start:
+    name: the whole app starts
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      # The example values are enough: emails go to Mailpit.
+      - name: Create .env
+        run: cp .env.example .env
+
+      # --wait: only succeeds when every container is healthy.
+      - name: Build and start
+        run: docker compose --profile app up -d --build --wait
+
+      - name: The web page answers
+        run: curl --fail --silent --show-error http://localhost:8080/ | grep "<title>Boardly</title>"
+
+      # Without a log-in the API must say 401. nginx would say 502 if it could not reach the API.
+      - name: The API answers through nginx
+        run: test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://localhost:8080/api/v1/users/me)" = 401
+
+      - name: Two API containers are running
+        run: test "$(docker compose --profile app ps --quiet api | wc -l)" = 2
+
+      - name: Show the logs if something failed
+        if: failure()
+        run: docker compose --profile app logs

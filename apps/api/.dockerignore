@@ -1,0 +1,10 @@
+# Only what the Dockerfile needs goes into the image. Everything is left out, then allowed again.
+*
+!pyproject.toml
+!uv.lock
+!.python-version
+!alembic.ini
+!app
+!migrations
+!scripts
+**/__pycache__
