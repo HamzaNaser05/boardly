@@ -245,11 +245,51 @@ async def test_searching_in_names_and_emails(
     assert len(await names(client, root, search="")) == 3
 
 
+async def test_only_the_users_with_a_group(
+    client: AsyncClient, db_session: AsyncSession, root: User, ada: User
+) -> None:
+    bob = await make_user(db_session, "bob", system_group=AUDITOR_GROUP_KEY)
+    await make_user(db_session, "sara", system_group=AUDITOR_GROUP_KEY)
+    # A role on a board is not a group for the whole app.
+    board = await board_owned_by(db_session, ada)
+    await give(db_session, bob, BOARD_VIEWER_GROUP_KEY, board)
+
+    async def with_group(key: str, **params: str) -> set[str]:
+        group = str(await group_id(db_session, key))
+        return set(await names(client, root, group_id=group, **params))
+
+    assert await with_group(SUPER_ADMIN_GROUP_KEY) == {"root"}
+    assert await with_group(AUDITOR_GROUP_KEY) == {"bob", "sara"}
+    # Together with the search.
+    assert await with_group(AUDITOR_GROUP_KEY, search="SAR") == {"sara"}
+    assert await with_group(AUDITOR_GROUP_KEY, search="ada") == set()
+    assert await with_group(BOARD_VIEWER_GROUP_KEY) == set()
+    assert await names(client, root, group_id=str(uuid.uuid4())) == []
+
+
+async def test_the_users_with_a_group_load_in_pages(
+    client: AsyncClient, db_session: AsyncSession, root: User
+) -> None:
+    for number in range(USERS_PER_PAGE + 1):
+        await make_user(db_session, f"auditor{number}", system_group=AUDITOR_GROUP_KEY)
+        await make_user(db_session, f"user{number}")
+    group = str(await group_id(db_session, AUDITOR_GROUP_KEY))
+
+    first = await read(client, root, group_id=group)
+    second = await read(client, root, group_id=group, before=first["users"][-1]["id"])
+
+    assert (len(first["users"]), first["has_more"]) == (USERS_PER_PAGE, True)
+    assert (len(second["users"]), second["has_more"]) == (1, False)
+    found = {user["display_name"] for user in first["users"] + second["users"]}
+    assert found == {f"auditor{number}" for number in range(USERS_PER_PAGE + 1)}
+
+
 async def test_bad_list_parameters(client: AsyncClient, root: User) -> None:
     async def status_of(**params: str) -> int:
         return (await client.get(USERS_URL, params=params, headers=auth(root))).status_code
 
     assert await status_of(search="x" * (SEARCH_MAX_LENGTH + 1)) == 422
+    assert await status_of(group_id="abc") == 422
     assert await status_of(before="abc") == 422
     assert await status_of(before=str(uuid.uuid4())) == 404
 

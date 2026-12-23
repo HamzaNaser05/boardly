@@ -1,6 +1,8 @@
-// The admin list of users: newest accounts first, 20 at a time, with a search (FR-ADM-07).
+// The admin list of users: newest accounts first, 20 at a time, with a search and a filter by group
+// (FR-ADM-07).
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router'
 
 import { LoadingPlaceholder } from '@/components/LoadingPlaceholder'
 import { SearchField } from '@/components/SearchField'
@@ -21,6 +23,7 @@ import {
   SEARCH_MAX_LENGTH,
   type AdminUser,
 } from './admin-api'
+import { GroupFilter } from './GroupFilter'
 import { UserMenu } from './UserMenu'
 
 const SEARCH_DELAY_MS = 300
@@ -28,29 +31,53 @@ const SKELETON_ROWS = 5
 
 export function UsersPage() {
   usePageTitle('Users')
+  const { data: currentUser } = useCurrentUser()
   const [search, setSearch] = useState('')
+  // The group is in the address, so the groups page can link to it.
+  const [params, setParams] = useSearchParams()
+  // Without this permission there is no dropdown, so nobody could see or remove the filter.
+  const canFilter = currentUser?.permissions.includes('group.view') ?? false
+  const groupId = canFilter ? (params.get('group_id') ?? undefined) : undefined
 
   return (
     <main className="mx-auto w-full max-w-4xl space-y-6 px-6 py-10">
       <h1 className="text-3xl font-bold tracking-tight">Users</h1>
-      <SearchField
-        label="Search by name or email"
-        value={search}
-        onChange={setSearch}
-        maxLength={SEARCH_MAX_LENGTH}
+      <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+        <SearchField
+          label="Search by name or email"
+          value={search}
+          onChange={setSearch}
+          maxLength={SEARCH_MAX_LENGTH}
+        />
+        {canFilter && (
+          <GroupFilter
+            groupId={groupId}
+            onChange={(id) => setParams(id ? { group_id: id } : {})}
+          />
+        )}
+      </div>
+      <Users
+        search={useDebouncedValue(search.trim(), SEARCH_DELAY_MS)}
+        groupId={groupId}
       />
-      <Users search={useDebouncedValue(search.trim(), SEARCH_DELAY_MS)} />
     </main>
   )
 }
 
-function Users({ search }: { search: string }) {
+function Users({
+  search,
+  groupId,
+}: {
+  search: string
+  groupId: string | undefined
+}) {
   const { data: currentUser } = useCurrentUser()
 
   // Page after page, like the comments of a card. `pageParam` is the last user we have.
   const query = useInfiniteQuery({
-    queryKey: adminKeys.users(search),
-    queryFn: ({ pageParam, signal }) => getUsers(search, pageParam, signal),
+    queryKey: adminKeys.users(search, groupId),
+    queryFn: ({ pageParam, signal }) =>
+      getUsers(search, groupId, pageParam, signal),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) =>
       lastPage.has_more ? lastPage.users.at(-1)?.id : undefined,
@@ -68,7 +95,8 @@ function Users({ search }: { search: string }) {
     <div className="space-y-4">
       {/* Always on the page, so screen readers notice when the text appears. */}
       <p role="status" className="text-muted-foreground empty:hidden">
-        {users?.length === 0 && 'No user matches your search.'}
+        {users?.length === 0 &&
+          (search ? 'No user matches your search.' : 'Nobody has this group.')}
       </p>
       {users && users.length > 0 && (
         <Card className="py-2">

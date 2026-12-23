@@ -229,7 +229,7 @@ Each live message carries the event key, board ID, the user who made the change,
 | FR-ADM-04 | A Super Admin can assign system groups to users and remove them. Nobody can give or take away a group with a permission that they do not have themselves. The User group cannot be taken away. | Must |
 | FR-ADM-05 | A user with a read-only system group, such as Auditor, can open any board or user, but every create, update and delete is rejected. | Must |
 | FR-ADM-06 | Built-in groups (Super Admin, Auditor, User, Owner, Admin, Editor, Viewer) cannot be changed or deleted, and at least one Super Admin with an active account must always exist. | Must |
-| FR-ADM-07 | An admin page lists users with their system groups and verification status. | Should |
+| FR-ADM-07 | An admin page lists users with their system groups and verification status. It has a search by name and email, and a filter that shows only the users with one system group. The groups page has a link to the users of each system group. | Should |
 | FR-ADM-08 | Every change of a group, an assignment or somebody's account records who made it and when, as an admin event in the activity log. | Should |
 | FR-ADM-09 | An admin activity page lists board events and admin events, newest first, filterable by board, user and event type. Only groups with the `activity.read` permission (Super Admin, Auditor) can open it. | Should |
 | FR-ADM-10 | An admin page lists every board, newest first, with its Owner and how many members and cards it has. A search looks in the title and in the name and email of the Owner. A click opens the board, with a link back to this list, and another link opens its activity. Only system groups with the `board.view` permission (Super Admin, Auditor) can open it. | Should |
