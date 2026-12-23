@@ -5,6 +5,7 @@ import { AppLayout } from '@/components/AppLayout'
 import { NotFoundPage } from '@/components/NotFoundPage'
 import { ActivityPage } from '@/features/admin/ActivityPage'
 import { AdminHome, AdminLayout } from '@/features/admin/AdminLayout'
+import { BoardsAdminPage } from '@/features/admin/BoardsAdminPage'
 import { GroupsPage } from '@/features/admin/GroupsPage'
 import { RequirePermission } from '@/features/admin/RequirePermission'
 import { UsersPage } from '@/features/admin/UsersPage'
@@ -58,6 +59,12 @@ export const router = createBrowserRouter([
               {
                 element: <RequirePermission permission="group.view" />,
                 children: [{ path: '/admin/groups', element: <GroupsPage /> }],
+              },
+              {
+                element: <RequirePermission permission="board.view" />,
+                children: [
+                  { path: '/admin/boards', element: <BoardsAdminPage /> },
+                ],
               },
               {
                 element: <RequirePermission permission="activity.read" />,

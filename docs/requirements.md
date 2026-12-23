@@ -232,7 +232,7 @@ Each live message carries the event key, board ID, the user who made the change,
 | FR-ADM-07 | An admin page lists users with their system groups and verification status. | Should |
 | FR-ADM-08 | Every change of a group, an assignment or somebody's account records who made it and when, as an admin event in the activity log. | Should |
 | FR-ADM-09 | An admin activity page lists board events and admin events, newest first, filterable by board, user and event type. Only groups with the `activity.read` permission (Super Admin, Auditor) can open it. | Should |
-| FR-ADM-10 | An admin page lists every board, newest first, with its Owner and how many members and cards it has. A search looks in the title and in the name and email of the Owner. Only system groups with the `board.view` permission (Super Admin, Auditor) can open it. | Should |
+| FR-ADM-10 | An admin page lists every board, newest first, with its Owner and how many members and cards it has. A search looks in the title and in the name and email of the Owner. A click opens the board, with a link back to this list, and another link opens its activity. Only system groups with the `board.view` permission (Super Admin, Auditor) can open it. | Should |
 
 ## Non-functional requirements
 
