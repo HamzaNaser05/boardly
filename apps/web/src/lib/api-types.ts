@@ -272,6 +272,28 @@ export interface paths {
         patch: operations["update_board_api_v1_boards__board_id__patch"];
         trace?: never;
     };
+    "/api/v1/boards/{board_id}/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read Board View
+         * @description The whole board in one call: its lists, cards and members too (NFR-PERF-04).
+         *
+         *     The answer comes from Redis if nothing changed since somebody last opened the board.
+         */
+        get: operations["read_board_view_api_v1_boards__board_id__view_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/boards/{board_id}/lists": {
         parameters: {
             query?: never;
@@ -1136,6 +1158,19 @@ export interface components {
             title?: string | null;
             /** Description */
             description?: string | null;
+        };
+        /**
+         * BoardView
+         * @description The whole board, with the permissions of the user who asks.
+         */
+        BoardView: {
+            board: components["schemas"]["BoardDetail"];
+            /** Lists */
+            lists: components["schemas"]["ListRead"][];
+            /** Cards */
+            cards: components["schemas"]["CardRead"][];
+            /** Members */
+            members: components["schemas"]["MemberRead"][];
         };
         /**
          * CardAssigneeRead
@@ -2200,6 +2235,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BoardRead"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    read_board_view_api_v1_boards__board_id__view_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                board_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BoardView"];
                 };
             };
             /** @description Validation Error */

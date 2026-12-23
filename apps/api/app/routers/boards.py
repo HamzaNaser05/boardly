@@ -11,7 +11,9 @@ from app.core.permissions import PermissionKey
 from app.core.redis import RedisDep
 from app.models.user import User
 from app.schemas.board import BoardCreate, BoardDetail, BoardListItem, BoardRead, BoardUpdate
+from app.schemas.board_view import BoardView
 from app.services import boards as boards_service
+from app.services.board_view import get_shared_board_view
 from app.services.permissions import get_user_permissions
 
 router = APIRouter(prefix="/boards", tags=["boards"])
@@ -56,6 +58,25 @@ async def read_board(
         **BoardRead.model_validate(board).model_dump(),
         # A set has no order. Sorted, the same user always gets the same answer.
         permissions=sorted(permissions),
+    )
+
+
+@router.get("/{board_id}/view")
+async def read_board_view(
+    board_id: uuid.UUID, user: CanViewBoard, session: SessionDep, redis: RedisDep
+) -> BoardView:
+    """The whole board in one call: its lists, cards and members too (NFR-PERF-04).
+
+    The answer comes from Redis if nothing changed since somebody last opened the board.
+    """
+    shared = await get_shared_board_view(session, redis, board_id)
+    # Not in the shared copy: these are different for every user.
+    permissions = await get_user_permissions(session, redis, user.id, board_id)
+    return BoardView(
+        board=BoardDetail(**shared.board.model_dump(), permissions=sorted(permissions)),
+        lists=shared.lists,
+        cards=shared.cards,
+        members=shared.members,
     )
 
 

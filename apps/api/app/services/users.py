@@ -7,6 +7,7 @@ from app.core.permissions import in_order
 from app.models.user import User
 from app.schemas.settings import UserSettings, UserSettingsUpdate
 from app.schemas.user import CurrentUserRead, UserRead
+from app.services.board_view import forget_boards_of_user
 from app.services.permissions import get_user_permissions
 
 
@@ -41,8 +42,11 @@ async def update_settings(
     return settings
 
 
-async def update_display_name(session: AsyncSession, user: User, display_name: str) -> User:
+async def update_display_name(
+    session: AsyncSession, redis: Redis, user: User, display_name: str
+) -> User:
     """Change the user's display name (FR-AUTH-12)."""
     user.display_name = display_name
     await session.commit()
+    await forget_boards_of_user(session, redis, user.id)
     return user

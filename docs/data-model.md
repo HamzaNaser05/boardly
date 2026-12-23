@@ -47,6 +47,8 @@ Rows are kept after use, so a reused token can be recognised (NFR-SEC-03).
 
 Email verification tokens are not a table: they live in Redis with a 24-hour expiry. The Redis key is the SHA-256 hash of the token, never the token itself, and the value is the user ID. Using the link deletes the key, so it works only once.
 
+The saved copies of whole boards are not a table either: they live in Redis for 10 minutes, under a version number for each board (ADR 0016). Without them the board is simply read from PostgreSQL.
+
 ### Access control
 
 **`permissions`** — one row per action, seeded from the Python permissions enum.
