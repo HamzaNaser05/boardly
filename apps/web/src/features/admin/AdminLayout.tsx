@@ -1,5 +1,6 @@
 // The frame of the admin pages: a menu to go from one to the other, above the page.
-import { Navigate, NavLink, Outlet } from 'react-router'
+import { useEffect, useRef } from 'react'
+import { Navigate, NavLink, Outlet, useLocation } from 'react-router'
 
 import { LoadingPlaceholder } from '@/components/LoadingPlaceholder'
 import { useCurrentUser } from '@/features/auth/useCurrentUser'
@@ -11,6 +12,15 @@ export function AdminLayout() {
   const { data: user } = useCurrentUser()
   const pages = user ? adminPagesFor(user.permissions) : []
 
+  // On a phone the menu is wider than the screen: show the name of the open page.
+  const { pathname } = useLocation()
+  const menuRef = useRef<HTMLUListElement>(null)
+  useEffect(() => {
+    menuRef.current
+      ?.querySelector('[aria-current="page"]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [pathname, pages.length])
+
   return (
     <>
       {pages.length > 0 && (
@@ -18,7 +28,12 @@ export function AdminLayout() {
           aria-label="Admin pages"
           className="mx-auto w-full max-w-4xl px-6 pt-6"
         >
-          <ul className="flex gap-4 border-b sm:gap-6">
+          {/* No scrollbar: it would cover the line under the open page. The menu still scrolls
+              with a finger, and the name that is cut off shows that there is more. */}
+          <ul
+            ref={menuRef}
+            className="flex gap-4 [scrollbar-width:none] overflow-x-auto border-b pt-1 sm:gap-6"
+          >
             {pages.map((page) => (
               <li key={page.path}>
                 {/* NavLink also tells screen readers which page is open (aria-current). */}
@@ -26,7 +41,7 @@ export function AdminLayout() {
                   to={page.path}
                   className={({ isActive }) =>
                     cn(
-                      '-mb-px flex items-center gap-2 whitespace-nowrap rounded-t-md border-b-2 px-1 py-2 font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                      'flex items-center gap-2 whitespace-nowrap rounded-t-md border-b-2 px-1 py-2 font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
                       isActive
                         ? 'border-primary text-foreground'
                         : 'border-transparent text-muted-foreground hover:text-foreground',

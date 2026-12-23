@@ -296,14 +296,24 @@ describe('creating', () => {
   })
 
   it('scrolls up to the message under the name', async () => {
-    const scroll = vi.spyOn(HTMLElement.prototype, 'scrollIntoView')
     const { user, form } = await openForm()
+    // From now on: the menu of the admin pages scrolls too, when the page opens.
+    const scroll = vi.spyOn(HTMLElement.prototype, 'scrollIntoView')
     await user.type(form.getByLabelText('Name'), 'Support')
     await user.click(form.getByRole('button', { name: 'Create' }))
 
     const message = await form.findByText('Choose at least one permission.')
     expect(isUnderTheName(message)).toBe(true)
     expect(scroll).toHaveBeenCalledTimes(1)
+    scroll.mockRestore()
+  })
+
+  it('scrolls the menu to the open page, for phones', async () => {
+    const scroll = vi.spyOn(HTMLElement.prototype, 'scrollIntoView')
+    await openForm()
+    expect(scroll.mock.contexts).toEqual([
+      screen.getByRole('link', { name: 'Groups', hidden: true }),
+    ])
     scroll.mockRestore()
   })
 
@@ -385,8 +395,9 @@ describe('creating', () => {
     server.use(
       http.post('/api/v1/admin/groups', () => refuse(409, 'conflict', message)),
     )
-    const scroll = vi.spyOn(HTMLElement.prototype, 'scrollIntoView')
     const { user, form } = await openForm()
+    // From now on: the menu of the admin pages scrolls too, when the page opens.
+    const scroll = vi.spyOn(HTMLElement.prototype, 'scrollIntoView')
     await user.type(form.getByLabelText('Name'), 'Support')
     await user.click(form.getByLabelText('Delete cards'))
     await user.click(form.getByRole('button', { name: 'Create' }))

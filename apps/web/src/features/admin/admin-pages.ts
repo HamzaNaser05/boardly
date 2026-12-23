@@ -3,6 +3,7 @@
 import {
   HistoryIcon,
   KeyRoundIcon,
+  LayoutDashboardIcon,
   UsersIcon,
   type LucideIcon,
 } from 'lucide-react'
@@ -28,6 +29,12 @@ export const ADMIN_PAGES: AdminPage[] = [
     label: 'Groups',
     Icon: KeyRoundIcon,
     permission: 'group.view',
+  },
+  {
+    path: '/admin/boards',
+    label: 'Boards',
+    Icon: LayoutDashboardIcon,
+    permission: 'board.view',
   },
   {
     path: '/admin/activity',

@@ -19,6 +19,7 @@ import { usePageTitle } from '@/hooks/usePageTitle'
 import { ApiError } from '@/lib/api-client'
 import { DEFAULT_DATE_SETTINGS } from '@/lib/dates'
 
+import { useBoardHome } from './board-home'
 import { BoardLists } from './BoardLists'
 import { BoardMenu } from './BoardMenu'
 import type { Board, Member, PermissionKey } from './board-view-api'
@@ -149,13 +150,14 @@ function BoardFrame({ children }: { children: ReactNode }) {
 }
 
 function BackLink() {
+  const home = useBoardHome()
   return (
     <Link
-      to="/boards"
+      to={home.path}
       className="inline-flex items-center gap-1 rounded-md text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
     >
       <ArrowLeftIcon aria-hidden className="size-4" />
-      Your boards
+      {home.label}
     </Link>
   )
 }

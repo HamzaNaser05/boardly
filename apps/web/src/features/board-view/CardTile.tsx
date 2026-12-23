@@ -1,11 +1,12 @@
 // One card in a list: its title, due date and the people assigned to it. Clicking it opens the
 // card window.
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 
 import { UserAvatar } from '@/components/UserAvatar'
 import { cn } from '@/lib/utils'
 
 import type { BoardCard } from './board-view-api'
+import type { BoardLinkState } from './board-home'
 import { cardLinkId, type CardLinkState } from './card-link'
 import { DueDate, type DateSettings } from './DueDate'
 
@@ -22,6 +23,7 @@ export function CardTile({
   isCopy?: boolean
   className?: string
 }) {
+  const boardState = useLocation().state as BoardLinkState | null
   const hasFooter = card.due_date !== null || card.assignees.length > 0
 
   return (
@@ -41,7 +43,7 @@ export function CardTile({
           <Link
             id={cardLinkId(card.id)}
             to={`/boards/${card.board_id}/cards/${card.id}`}
-            state={{ fromBoard: true } satisfies CardLinkState}
+            state={{ ...boardState, fromBoard: true } satisfies CardLinkState}
             draggable={false}
             className="outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset"
           >

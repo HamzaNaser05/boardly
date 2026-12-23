@@ -6,6 +6,7 @@ import { useQueryClient, type QueryKey } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 
+import { useBoardHome } from '@/features/board-view/board-home'
 import { boardKeys, leavePageKey } from '@/features/board-view/useBoardView'
 import { notifyInfo } from '@/lib/notify'
 
@@ -46,6 +47,7 @@ function partsToReload({ event, board_id, payload }: BoardEvent): QueryKey[] {
 export function useLiveBoard(boardId: string, isLoaded: boolean): LiveState {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
+  const { path: home } = useBoardHome()
   const [state, setState] = useState<LiveState>('connecting')
 
   useEffect(() => {
@@ -60,7 +62,7 @@ export function useLiveBoard(boardId: string, isLoaded: boolean): LiveState {
       const mutationKey = leavePageKey(boardId)
       if (queryClient.isMutating({ mutationKey }) > 0) return
       // Leave the page first, then forget the board, so the page does not ask for it again.
-      await navigate('/boards', { replace: true })
+      await navigate(home, { replace: true })
       queryClient.removeQueries({ queryKey: boardKeys.all(boardId) })
       notifyInfo(message)
     }
@@ -84,7 +86,7 @@ export function useLiveBoard(boardId: string, isLoaded: boolean): LiveState {
       disconnect()
       setState('connecting')
     }
-  }, [boardId, isLoaded, navigate, queryClient])
+  }, [boardId, home, isLoaded, navigate, queryClient])
 
   return state
 }

@@ -55,11 +55,20 @@ it.each([
 it.each([
   ['/boards', 'Your boards | Boardly'],
   ['/settings', 'Settings | Boardly'],
-  ['/admin/users', 'Users | Boardly'],
-  ['/admin/groups', 'Groups | Boardly'],
-  ['/admin/activity', 'Activity log | Boardly'],
 ])('with a log-in, %s is "%s"', async (path, title) => {
-  logInWith('user.view', 'group.view', 'activity.read')
+  logInWith()
+  await open(path)
+  await waitFor(() => expect(document.title).toBe(title))
+})
+
+// Each admin page opens with only its own permission.
+it.each([
+  ['/admin/users', 'Users | Boardly', 'user.view'],
+  ['/admin/groups', 'Groups | Boardly', 'group.view'],
+  ['/admin/boards', 'Boards | Boardly', 'board.view'],
+  ['/admin/activity', 'Activity log | Boardly', 'activity.read'],
+])('%s is "%s" for somebody with %s', async (path, title, permission) => {
+  logInWith(permission)
   await open(path)
   await waitFor(() => expect(document.title).toBe(title))
 })

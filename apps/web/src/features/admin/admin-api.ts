@@ -7,9 +7,11 @@ export type Group = components['schemas']['GroupRead']
 export type Permission = components['schemas']['PermissionRead']
 type GroupCreate = components['schemas']['GroupCreate']
 type GroupUpdate = components['schemas']['GroupUpdate']
+export type AdminBoard = components['schemas']['AdminBoardRead']
 export type Activity = components['schemas']['ActivityRead']
 export type ActivityEvent = components['schemas']['ActivityEvent']
 type ActivityPage = components['schemas']['ActivityPage']
+type AdminBoardPage = components['schemas']['AdminBoardPage']
 type AdminUserPage = components['schemas']['AdminUserPage']
 
 // The API refuses a longer search (docs/api.md).
@@ -29,6 +31,8 @@ export const adminKeys = {
   permissions: ['admin', 'permissions'] as const,
   // Every search has its own list.
   users: (search: string) => ['admin', 'users', search] as const,
+  allBoards: ['admin', 'boards'] as const,
+  boards: (search: string) => ['admin', 'boards', search] as const,
   activity: (filters: ActivityFilters) =>
     ['admin', 'activity', filters] as const,
 }
@@ -44,6 +48,18 @@ export function getUsers(
   if (search) params.set('search', search)
   if (before) params.set('before', before)
   return apiFetch<AdminUserPage>(`/admin/users?${params}`, { signal })
+}
+
+// The newest boards of everyone, or the ones older than the board `before` (FR-ADM-10).
+export function getAllBoards(
+  search: string,
+  before: string | undefined,
+  signal?: AbortSignal,
+) {
+  const params = new URLSearchParams()
+  if (search) params.set('search', search)
+  if (before) params.set('before', before)
+  return apiFetch<AdminBoardPage>(`/admin/boards?${params}`, { signal })
 }
 
 // Changes the display name (FR-ADM-02).
