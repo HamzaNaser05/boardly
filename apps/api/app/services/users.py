@@ -1,9 +1,21 @@
 """Business rules for the logged-in user's own profile and settings."""
 
+from redis.asyncio import Redis
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.permissions import in_order
 from app.models.user import User
 from app.schemas.settings import UserSettings, UserSettingsUpdate
+from app.schemas.user import CurrentUserRead, UserRead
+from app.services.permissions import get_user_permissions
+
+
+async def read_current_user(session: AsyncSession, redis: Redis, user: User) -> CurrentUserRead:
+    """The logged-in user, with the permissions of their system groups."""
+    return CurrentUserRead(
+        **UserRead.model_validate(user).model_dump(),
+        permissions=in_order(await get_user_permissions(session, redis, user.id)),
+    )
 
 
 def read_settings(user: User) -> UserSettings:

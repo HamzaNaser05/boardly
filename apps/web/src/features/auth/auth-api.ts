@@ -2,16 +2,15 @@
 import { apiFetch } from '@/lib/api-client'
 import type { components } from '@/lib/api-types'
 
-import type { User } from './useCurrentUser'
-
 type SignUpBody = components['schemas']['UserCreate']
+type NewUser = components['schemas']['UserRead']
 type LogInBody = components['schemas']['LoginRequest']
 type Token = components['schemas']['TokenRead']
 type VerifyEmailBody = components['schemas']['VerifyEmailRequest']
 
 // POST /auth/sign-up: creates an unverified account. It does not log the user in.
-export function signUp(body: SignUpBody): Promise<User> {
-  return apiFetch<User>('/auth/sign-up', { method: 'POST', body })
+export function signUp(body: SignUpBody): Promise<NewUser> {
+  return apiFetch<NewUser>('/auth/sign-up', { method: 'POST', body })
 }
 
 // POST /auth/login: the answer holds the access token. The API also sets the

@@ -57,6 +57,7 @@ All are in `src/components/ui/`. Import them with the `@/` shortcut, e.g. `impor
 | `Dialog` | `DialogTrigger`, `DialogContent`, `DialogHeader`, `DialogTitle`, `DialogDescription`, `DialogFooter` | Every window. `DialogContent` has two sizes: `large` (the standard, nothing to add) for windows to read or fill in, and `size="small"` for a short question like "Log out?" |
 | `DropdownMenu` | `DropdownMenuTrigger`, `DropdownMenuContent`, `DropdownMenuItem` (`default`, `destructive`), `DropdownMenuCheckboxItem` (on or off, with a check mark) | The "..." menus of the board, a list and a card; choosing who is assigned to a card |
 | `Toaster` (sonner) | `Toaster` is mounted once, in `App.tsx` (as `AppToaster`). Pages call `notifySuccess` and `notifyError` from `src/lib/notify.ts`. | "Saved" and server errors after an action |
+| `SearchField` | A search box with a magnifying glass (`src/components/`). Its label is also the hint inside the box | The dashboard, the admin list of users |
 | `Skeleton` | A grey pulsing block. Wrap the blocks in `LoadingPlaceholder` (`src/components/`), which adds `role="status"` and the words "Loading..." for screen readers | Placeholders while data loads (Settings cards, the dashboard, the board) |
 
 They are used by the real pages, for example the sign-up and log-in forms in `src/features/auth/`. Run `npm run dev` and open http://localhost:5173/login to see Input, Label, Button and Alert in use. There is no separate demo page: the other components appear on the pages that need them.
