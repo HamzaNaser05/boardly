@@ -84,10 +84,12 @@ async def group_names(client: AsyncClient, actor: User, user: User) -> list[str]
 
 
 async def send(client: AsyncClient, actor: User, user_id: uuid.UUID, action: str) -> Response:
-    """Rename, deactivate or activate this account."""
+    """Rename, deactivate, activate or delete this account."""
     url = f"{USERS_URL}/{user_id}"
     if action == "rename":
         return await client.patch(url, json={"display_name": "New"}, headers=auth(actor))
+    if action == "delete":
+        return await client.delete(url, headers=auth(actor))
     return await client.post(f"{url}/{action}", headers=auth(actor))
 
 
@@ -117,13 +119,14 @@ async def test_only_a_super_admin_changes_users_and_an_auditor_may_look(
         await change(client, actor, ada, "rename"),
         await change(client, actor, ada, "deactivate"),
         await change(client, actor, ada, "activate"),
+        await change(client, actor, ada, "delete"),
     ]
 
     expected = {
-        SUPER_ADMIN_GROUP_KEY: [200, 204, 204, 200, 200, 200],
-        AUDITOR_GROUP_KEY: [200, 403, 403, 403, 403, 403],
+        SUPER_ADMIN_GROUP_KEY: [200, 204, 204, 200, 200, 200, 204],
+        AUDITOR_GROUP_KEY: [200, 403, 403, 403, 403, 403, 403],
     }
-    assert statuses == expected.get(group_key, [403] * 6)
+    assert statuses == expected.get(group_key, [403] * 7)
 
 
 async def test_every_endpoint_needs_a_log_in(client: AsyncClient) -> None:
@@ -136,8 +139,9 @@ async def test_every_endpoint_needs_a_log_in(client: AsyncClient) -> None:
         await client.patch(user, json={"display_name": "New"}),
         await client.post(f"{user}/deactivate"),
         await client.post(f"{user}/activate"),
+        await client.delete(user),
     ]
-    assert [response.status_code for response in responses] == [401] * 6
+    assert [response.status_code for response in responses] == [401] * 7
 
 
 # --- The list (FR-ADM-07) ---
@@ -446,7 +450,14 @@ async def two_super_admins(test_database: None) -> AsyncIterator[list[User]]:
 
 
 @pytest.mark.parametrize(
-    "actions", [("take", "take"), ("deactivate", "deactivate"), ("take", "deactivate")]
+    "actions",
+    [
+        ("take", "take"),
+        ("deactivate", "deactivate"),
+        ("take", "deactivate"),
+        ("delete", "delete"),
+        ("delete", "take"),
+    ],
 )
 async def test_two_super_admins_cannot_remove_each_other_at_the_same_moment(
     actions: tuple[str, str],
@@ -472,6 +483,9 @@ async def test_two_super_admins_cannot_remove_each_other_at_the_same_moment(
         async with get_session_factory()() as session:
             if action == "deactivate":
                 await admin_users_service.deactivate_user(session, get_redis(), actor, target.id)
+                return
+            if action == "delete":
+                await admin_users_service.delete_user(session, get_redis(), actor, target.id)
                 return
             super_admin = await group_id(session, SUPER_ADMIN_GROUP_KEY)
             await admin_users_service.take_group(
@@ -597,17 +611,18 @@ async def test_doing_it_twice_changes_and_logs_nothing(
     assert [event for event, _ in await log(db_session)] == ["user.deactivated", "user.activated"]
 
 
-async def test_nobody_can_deactivate_themselves(
+async def test_nobody_can_deactivate_or_delete_themselves(
     client: AsyncClient, db_session: AsyncSession, root: User, ada: User
 ) -> None:
     # Another Super Admin is left, so only this rule says no.
     await give(db_session, ada, SUPER_ADMIN_GROUP_KEY)
 
     assert await change(client, root, root, "deactivate") == 403
+    assert await change(client, root, root, "delete") == 403
     assert await change(client, ada, root, "deactivate") == 200
 
 
-async def test_the_last_active_super_admin_cannot_be_deactivated(
+async def test_the_last_active_super_admin_cannot_be_deactivated_or_deleted(
     client: AsyncClient, db_session: AsyncSession, root: User
 ) -> None:
     # Every permission, but not the Super Admin group: only then can somebody else try this.
@@ -615,10 +630,11 @@ async def test_the_last_active_super_admin_cannot_be_deactivated(
     strong = await user_with(client, db_session, root, "strong", *everything)
 
     assert await change(client, strong, root, "deactivate") == 409
+    assert await change(client, strong, root, "delete") == 409
     assert await change(client, root, strong, "deactivate") == 200
 
 
-@pytest.mark.parametrize("action", ["rename", "deactivate", "activate"])
+@pytest.mark.parametrize("action", ["rename", "deactivate", "activate", "delete"])
 async def test_nobody_can_change_a_user_with_more_permissions(
     client: AsyncClient, db_session: AsyncSession, root: User, ada: User, action: str
 ) -> None:
@@ -631,10 +647,10 @@ async def test_nobody_can_change_a_user_with_more_permissions(
     refused = await send(client, manager, auditor.id, action)
 
     check_missing(refused, "board.view", "user.view", "group.view", "activity.read")
-    assert await change(client, manager, ada, action) == 200
+    assert await change(client, manager, ada, action) == (204 if action == "delete" else 200)
 
 
-@pytest.mark.parametrize("action", ["rename", "deactivate", "activate"])
+@pytest.mark.parametrize("action", ["rename", "deactivate", "activate", "delete"])
 async def test_changing_a_user_who_does_not_exist(
     client: AsyncClient, root: User, action: str
 ) -> None:

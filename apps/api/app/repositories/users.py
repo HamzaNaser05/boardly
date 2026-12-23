@@ -6,7 +6,7 @@ complete and commits once, so several changes are saved together or not at all.
 
 import uuid
 
-from sqlalchemy import or_, select, tuple_
+from sqlalchemy import delete, or_, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.user import User
@@ -41,6 +41,24 @@ async def get_user_for_update(session: AsyncSession, user_id: uuid.UUID) -> User
         # Read the row again, also if this session already holds the user.
         .execution_options(populate_existing=True)
     )
+
+
+async def stop_new_links_to_user(session: AsyncSession, user_id: uuid.UUID) -> None:
+    """Take the full lock (FOR UPDATE), before the user is deleted.
+
+    Nobody can add a row that points to the user until this transaction ends. So they cannot
+    create or join a board after we looked at their boards.
+    """
+    await session.execute(select(User.id).where(User.id == user_id).with_for_update())
+
+
+async def delete_user(session: AsyncSession, user_id: uuid.UUID) -> None:
+    """Delete the account.
+
+    The database also deletes their groups, card assignments and refresh tokens, and empties the
+    author of their comments, log rows and invitations. It refuses while they still own a board.
+    """
+    await session.execute(delete(User).where(User.id == user_id))
 
 
 async def get_user_by_email(session: AsyncSession, email: str) -> User | None:
