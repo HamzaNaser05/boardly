@@ -4,7 +4,7 @@ import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { MemoryRouter, Route, Routes } from 'react-router'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { PermissionKey } from '@/features/board-view/board-view-api'
 import { startSession } from '@/lib/session-store'
@@ -247,6 +247,17 @@ describe('the list', () => {
   })
 })
 
+// Is this message between the name and the first permission?
+function isUnderTheName(message: HTMLElement) {
+  const { DOCUMENT_POSITION_FOLLOWING: AFTER } = Node
+  const name = screen.getByLabelText('Name')
+  const firstPermission = screen.getByLabelText('Delete cards')
+  return (
+    (name.compareDocumentPosition(message) & AFTER) !== 0 &&
+    (message.compareDocumentPosition(firstPermission) & AFTER) !== 0
+  )
+}
+
 describe('creating', () => {
   async function openForm() {
     const user = userEvent.setup()
@@ -284,6 +295,77 @@ describe('creating', () => {
     expect(calls).toEqual([])
   })
 
+  it('scrolls up to the message under the name', async () => {
+    const scroll = vi.spyOn(HTMLElement.prototype, 'scrollIntoView')
+    const { user, form } = await openForm()
+    await user.type(form.getByLabelText('Name'), 'Support')
+    await user.click(form.getByRole('button', { name: 'Create' }))
+
+    const message = await form.findByText('Choose at least one permission.')
+    expect(isUnderTheName(message)).toBe(true)
+    expect(scroll).toHaveBeenCalledTimes(1)
+    scroll.mockRestore()
+  })
+
+  it('selects a whole section with one click, and clears it again', async () => {
+    const { user, form } = await openForm()
+    const section = within(form.getByRole('group', { name: 'Administration' }))
+    const ticked = () =>
+      form
+        .getAllByRole('checkbox', { checked: true })
+        .map((box) => box.getAttribute('id'))
+    await user.type(form.getByLabelText('Name'), 'Help desk')
+    await user.click(form.getByLabelText('Delete cards'))
+    // One is already ticked: it must not be sent twice.
+    await user.click(form.getByLabelText('Edit any user'))
+
+    await user.click(section.getByRole('button', { name: 'Select all' }))
+    expect(ticked()).toHaveLength(3)
+
+    // Only this section is cleared.
+    await user.click(section.getByRole('button', { name: 'Clear' }))
+    expect(ticked()).toEqual(['permission-card.delete'])
+
+    await user.click(form.getByLabelText('Edit any user'))
+    await user.click(section.getByRole('button', { name: 'Select all' }))
+    await user.click(form.getByRole('button', { name: 'Create' }))
+    await screen.findByText('Group created.')
+    expect(calls).toEqual([
+      [
+        'create',
+        {
+          name: 'Help desk',
+          permissions: ['card.delete', 'user.view', 'user.update'],
+        },
+      ],
+    ])
+  })
+
+  it('gives every section its name, also one with a space', async () => {
+    server.use(
+      http.get('/api/v1/admin/permissions', () =>
+        HttpResponse.json([
+          { key: 'member.manage', description: 'Manage members' },
+        ]),
+      ),
+    )
+    const { form } = await openForm()
+    expect(form.getByRole('group', { name: 'Board members' })).toBeTruthy()
+  })
+
+  it('"Select all" skips what you do not have', async () => {
+    myPermissions = ['group.view', 'group.create', 'user.view']
+    const { user, form } = await openForm()
+    // Nothing to select in "Cards", so there is one button and not two.
+    const button = form.getByRole('button', { name: /Select all|Clear/ })
+    await user.click(button)
+
+    expect(button.textContent).toBe('Clear')
+    expect(
+      form.getAllByRole('checkbox', { checked: true }).map((box) => box.id),
+    ).toEqual(['permission-user.view'])
+  })
+
   it('locks a permission that you do not have, and says why', async () => {
     myPermissions = ['group.view', 'group.create', 'user.view']
     const { form } = await openForm()
@@ -303,12 +385,15 @@ describe('creating', () => {
     server.use(
       http.post('/api/v1/admin/groups', () => refuse(409, 'conflict', message)),
     )
+    const scroll = vi.spyOn(HTMLElement.prototype, 'scrollIntoView')
     const { user, form } = await openForm()
     await user.type(form.getByLabelText('Name'), 'Support')
     await user.click(form.getByLabelText('Delete cards'))
     await user.click(form.getByRole('button', { name: 'Create' }))
 
-    expect(await form.findByText(message)).toBeTruthy()
+    expect(isUnderTheName(await form.findByText(message))).toBe(true)
+    expect(scroll).toHaveBeenCalledTimes(1)
+    scroll.mockRestore()
   })
 })
 
